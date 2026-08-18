@@ -1,0 +1,21 @@
+# Archivos temporales de Office
+~$*.docx
+~$*.pptx
+~$*.xlsx
+
+# Temporales del sistema y editores
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.swp
+
+# Directorios de trabajo local
+tmp/
+.cache/
+
+# Entornos y cachés de herramientas
+__pycache__/
+*.pyc
+.venv/
+node_modules/
