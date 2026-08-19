@@ -109,14 +109,89 @@ El diagrama presenta el Caso de Uso de Negocio (CUN) de alto nivel de SGO-Logic,
 - Emitir documentación fiscal (CUN-04)
 - Consultar estado de orden (CUN-05)
 - Gestionar devolución y reembolso (CUN-06)
-- Conciliar ventas con ERP (CUN-07)
+- Conciliar ventas (CUN-07) — proceso interno, sin actor externo asociado.
+- Gestionar inventario y disponibilidad (CUN-08) — proceso interno, sin actor externo asociado.
 
-Estos siete procesos constituyen el punto de partida para la primera descomposición de los CUN  y para las matrices de trazabilidad del DDA.
+Estos ocho procesos constituyen el punto de partida para la primera descomposición de los CUN y para las matrices de trazabilidad del DDA.
 
 ### 3.3 Primera descomposición de los casos de uso de negocio
 
-<!-- Responsable: Daniel Abraham | Linear: SGO-13 -->
-<!-- Insertar el diagrama y explicar la relación entre CUN y CDU. -->
+
+Cada uno de los ocho Casos de Uso de Negocio (CUN) se descompone en sub-casos de uso mediante relaciones «include»  y extend . Esta descomposición constituye la base sobre la cual se derivarán posteriormente los Casos de Uso del Sistema (CDU) expandidos.
+
+#### CUN-01 — Realizar compra omnicanal
+
+![Descomposición CUN-01](../diagramas/exportaciones/CUN01.png)
+
+| ID | Nombre | Relación | Descripción breve |
+| --- | --- | --- | --- |
+| CUN-01.1 | Verificar inventario | include | Confirma disponibilidad antes de comprometer una unidad al cliente. |
+| CUN-01.2 | Reservar inventario | include | Bloquea temporalmente la unidad seleccionada mientras se completa la compra. |
+| CUN-01.3 | Gestionar pago | include | Deriva hacia CUN-02 para orquestar el cobro. |
+| CUN-01.4 | Liberar inventario | extend | Ocurre solo si la compra no concluye, liberando la reserva. |
+
+#### CUN-02 — Gestionar pago de la orden
+
+![Descomposición CUN-02](../diagramas/exportaciones/CUN02.png)
+
+| ID | Nombre | Relación | Descripción breve |
+| --- | --- | --- | --- |
+| CUN-02.1 | Seleccionar método de pago | include | El cliente elige la forma de pago disponible. |
+| CUN-02.2 | Procesar cobro | include | Se ejecuta la transacción de pago correspondiente. |
+| CUN-02.3 | Registrar auditoría | include | Se deja constancia del intento de cobro, exitoso o no. |
+| CUN-02.4 | Reintentar cobro | extend | Ocurre solo si el primer intento de cobro falla. |
+
+#### CUN-03 — Despachar y entregar pedido
+![Descomposición CUN-02](../diagramas/exportaciones/CUN03.png)
+| ID | Nombre | Relación | Descripción breve |
+| --- | --- | --- | --- |
+| CUN-03.1 | Determinar origen de despacho | include | Se define desde qué centro de distribución o tienda se despachará. |
+| CUN-03.2 | Generar guía de envío | include | Se genera la documentación necesaria para el transporte del pedido. |
+| CUN-03.3 | Confirmar entrega | include | Se registra la recepción del pedido por parte del cliente. |
+| CUN-03.4 | Modificar método de entrega | extend | Ocurre solo si el cliente cambia la forma de entrega tras confirmar la compra. |
+
+#### CUN-04 — Emitir documentación fiscal
+![Descomposición CUN-02](../diagramas/exportaciones/CUN04.png)
+| ID | Nombre | Relación | Descripción breve |
+| --- | --- | --- | --- |
+| CUN-04.1 | Generar documento fiscal | include | Se produce el comprobante fiscal correspondiente a la orden. |
+| CUN-04.2 | Enviar documento al cliente | include | Se entrega el documento fiscal al cliente por el canal correspondiente. |
+| CUN-04.3 | Corregir documento fiscal | extend | Ocurre solo si se detecta un error en los datos del documento emitido. |
+
+#### CUN-05 — Consultar estado de orden
+![Descomposición CUN-02](../diagramas/exportaciones/CUN05.png)
+| ID | Nombre | Relación | Descripción breve |
+| --- | --- | --- | --- |
+| CUN-05.1 | Buscar orden | include | Se localiza la orden a partir de un identificador o dato del cliente. |
+| CUN-05.2 | Mostrar historial de estados | include | Se presenta la secuencia de estados por los que ha pasado la orden. |
+| CUN-05.3 | Escalar consulta a soporte | extend | Ocurre solo si el estado de la orden no resulta claro para quien consulta. |
+
+#### CUN-06 — Gestionar devolución y reembolso
+![Descomposición CUN-02](../diagramas/exportaciones/CUN06.png)
+| ID | Nombre | Relación | Descripción breve |
+| --- | --- | --- | --- |
+| CUN-06.1 | Registrar solicitud de devolución | include | Se documenta la solicitud del cliente. |
+| CUN-06.2 | Validar elegibilidad | include | Se verifica que la solicitud cumpla las condiciones establecidas. |
+| CUN-06.3 | Procesar reembolso | include | Se ejecuta la devolución del monto correspondiente. |
+| CUN-06.4 | Rechazar devolución | extend | Ocurre solo si la solicitud no cumple los criterios de elegibilidad. |
+
+#### CUN-07 — Conciliar ventas
+![Descomposición CUN-02](../diagramas/exportaciones/CUN07.png)
+| ID | Nombre | Relación | Descripción breve |
+| --- | --- | --- | --- |
+| CUN-07.1 | Consolidar ventas por canal | include | Se agrupa la información de ventas de todos los canales. |
+| CUN-07.2 | Detectar diferencias | include | Se comparan los montos consolidados contra los registros contables. |
+| CUN-07.3 | Investigar discrepancia | extend | Ocurre solo si se detecta una diferencia entre ambos registros. |
+
+#### CUN-08 — Gestionar inventario y disponibilidad
+![Descomposición CUN-02](../diagramas/exportaciones/CUN08.png)
+| ID | Nombre | Relación | Descripción breve |
+| --- | --- | --- | --- |
+| CUN-08.1 | Consultar existencias consolidadas | include | Se obtiene la disponibilidad unificada de tiendas y centros de distribución. |
+| CUN-08.2 | Actualizar inventario | include | Se reflejan entradas, salidas y reservas sobre el inventario consolidado. |
+| CUN-08.3 | Alertar quiebre de stock | extend | Ocurre solo si la existencia de un producto cae por debajo del umbral definido. |
+
+**Relación con los CDU:** cada sub-caso de uso de negocio listado en esta sección será el punto de partida para los Casos de Uso del Sistema (CDU) expandidos que se documentarán en el ticket correspondiente de otro integrante del equipo, manteniendo los mismos identificadores (CUN-0X.Y) referenciados desde el CDU respectivo.
 
 ## 4. Stakeholders y preocupaciones arquitectónicas
 
