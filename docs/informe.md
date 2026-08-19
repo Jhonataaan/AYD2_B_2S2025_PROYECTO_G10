@@ -42,12 +42,76 @@
 
 ### 3.1 Objetivo, problema, sistema de interés y alcance
 
-<!-- Responsable: Daniel Abraham | Linear: SGO-11 -->
+#### Objetivo omnicanal
+
+MegaStore busca ofrecer una experiencia de compra unificada e integrada. El objetivo estratégico consiste en permitir que un cliente inicie, continúe y complete una transacción de manera indistinta a través de cualquiera de los canales disponibles, tiendas físicas, sitio web, aplicación móvil o centro de atención telefónica. Para ello, el sistema debe garantizar el reconocimiento del cliente y la continuidad en la intención de compra, sin importar el punto de contacto inicial o posterior.
+
+Como lo establece la Dirección de Comercialización, MegaStore requiere erradicar la operación fragmentada por canales independientes. Aunque la arquitectura subyacente involucre múltiples plataformas heterogéneas, la interacción percibida por el usuario debe estructurarse como un flujo único y coherente.
+
+A partir de este imperativo estratégico surge la iniciativa SGO-Logic (Sistema de Gestión de Órdenes y Logística Omnicanal), cuyo propósito es centralizar la coordinación del ciclo de vida completo de las órdenes desde su creación hasta su entrega o devolución independientemente del canal de origen.
+
+---
+
+#### Problema por resolver
+
+La infraestructura operativa actual de MegaStore se fundamenta en sistemas y procedimientos desarrollados de forma aislada, carentes de una arquitectura unificada:
+
+- **Desconexión en el inventario y ventas locales:** Cada una de las 32 tiendas gestiona sus registros de ventas e inventario de manera independiente del canal de comercio electrónico. Ante una orden en línea, el área de logística debe realizar verificaciones telefónicas manuales tienda por tienda para confirmar existencias, lo que genera demoras operativas significativas.
+- **Ineficiencia en la atención posventa:** El procesamiento de devoluciones y cambios toma hasta siete días hábiles, debido a que el personal de servicio al cliente carece de una visibilidad consolidada que integre la compra, el pago, el despacho y la entrega de cada orden.
+- **Conciliación financiera manual:** El departamento de finanzas debe procesar manualmente hojas de cálculo procedentes de diversos canales y sucursales para consolidar las ventas. La identificación e investigación de discrepancias requiere intervención manual, retrasando el cierre contable y la emisión de reportes gerenciales.
+- **Ausencia de visibilidad centralizada:** No existe una plataforma central que provea una vista unificada del estado de los inventarios, ubicaciones, reservas y movimientos en tiempo real a través de las 32 tiendas y los dos centros de distribución.
+- **Información del cliente fragmentada:** El centro de atención telefónica carece de una herramienta consolidada para consultar el historial de compras, incidencias y devoluciones de los usuarios.
+
+Esta fragmentación impacta negativamente tanto en la eficiencia operativa como en los ingresos. Durante el último evento de Black Friday, la indisponibilidad de la pasarela de pagos por un periodo de 45 minutos resultó en pérdidas estimadas en USD 150,000. Considerando que para el próximo evento se proyecta un incremento de demanda de hasta ocho veces el volumen habitual, SGO-Logic se plantea como la solución tecnológica para orquestar y consolidar la información de órdenes, inventario, pagos y logística entre canales, eliminando la dependencia de integraciones punto a punto entre sistemas heredados.
+
+---
+
+#### Sistema de interés
+
+El sistema de interés es SGO-Logic, concebido como la capa middleware de orquestación para la gestión omnicanal de órdenes y logística. Su función principal es actuar como intermediario entre los canales de cara al cliente (sistema POS en tiendas, portal web, aplicación móvil y centro de atención) y los sistemas de soporte internos y externos de MegaStore (ERP-Core, PayKlik, LogiExpress, la SAT y el servicio de notificaciones). De este modo, SGO-Logic asegura la existencia de una única fuente de verdad para el estado de cada orden a lo largo de todo el ecosistema.
+
+Entre sus responsabilidades clave, SGO-Logic debe:
+- Mantener la persistencia unificada del carrito de compras.
+- Validar y reservar existencias de inventario con carácter previo a la confirmación de la venta.
+- Orquestar las transacciones de pago, incorporando mecanismos de tolerancia a fallas ante eventuales interrupciones de proveedores externos.
+- Coordinar la generación y flujo de la documentación fiscal exigida.
+- Asignar y gestionar el despacho desde múltiples orígenes (centro de distribución, tienda física o retiro en sucursal).
+- Exponer el estado de las órdenes en tiempo real para consulta de los clientes y del personal de atención.
+
+---
+
+#### Alcance y límites del sistema
+
+Para garantizar el cumplimiento de las restricciones operativas y presupuestarias definidas por la Junta Directiva de MegaStore, se establecen claramente las fronteras de responsabilidad de SGO-Logic respecto a los sistemas *legacy* y servicios de terceros:
+
+- **ERP-Core (AS/400):** La plataforma contable y financiera no será objeto de modificación ni reemplazo. SGO-Logic se integrará con este sistema exclusivamente mediante la transmisión asíncrona por lotes (archivos CSV o XML) a intervalos de 30 minutos.
+- **Sistemas POS:** Los sistemas de punto de venta desplegados en las 32 tiendas mantendrán su operación. SGO-Logic les notificará eventos y gestionará la reintentabilidad ante errores, sin sustituir la lógica de procesamiento interno de cada POS.
+- **Pasarela de Pagos (PayKlik):** PayKlik se mantiene como el procesador exclusivo de pagos con tarjeta. SGO-Logic no implementará un motor de procesamiento de pagos propio; únicamente auditará y orquestará las solicitudes hacia PayKlik, aplicando políticas de resiliencia operativa.
+- **Proveedor de Logística (LogiExpress):** LogiExpress conservará la responsabilidad de la logística externa, incluyendo la emisión de guías de rastreo y la gestión de entregas. SGO-Logic coordinará la transmisión de datos sin asumir operaciones de transporte directo.
+- **Emisión Fiscal (SAT):** El proceso formal de facturación electrónica se mantiene bajo los esquemas regulados por la Superintendencia de Administración Tributaria (SAT). SGO-Logic preparará y transmitirá la información requerida sin alterar el flujo normativo vigente.
+- **Servicios de Notificación de Terceros:** La infraestructura de envío de notificaciones (SMS, correo electrónico, mensajes push) opera de manera externa a MegaStore. Aunque SGO-Logic consumirá estos servicios para informar a los clientes, la eventual indisponibilidad del proveedor de notificaciones no afectará ni interrumpirá el ciclo de vida principal de las órdenes.
+
 
 ### 3.2 Diagrama de casos de uso de negocio de alto nivel
 
-<!-- Responsable: Daniel Abraham | Linear: SGO-12 -->
-<!-- Insertar imagen desde ../diagramas/exportaciones/ y explicar actores y procesos. -->
+![Texto alternativo](../diagramas/exportaciones/CUN.png)
+El diagrama presenta el Caso de Uso de Negocio (CUN) de alto nivel de SGO-Logic, delimitando la frontera del sistema y sus actores.
+
+**Actores primarios** : Cliente, Centro de Atención, Logística y Finanzas.
+
+**Actores secundarios** : PayKlik, SAT, LogiExpress y ERP-Core.
+
+**Procesos de negocio identificados:**
+
+- Realizar compra omnicanal (CUN-01)
+- Gestionar pago de la orden (CUN-02)
+- Despachar y entregar pedido (CUN-03)
+- Emitir documentación fiscal (CUN-04)
+- Consultar estado de orden (CUN-05)
+- Gestionar devolución y reembolso (CUN-06)
+- Conciliar ventas con ERP (CUN-07)
+
+Estos siete procesos constituyen el punto de partida para la primera descomposición de los CUN  y para las matrices de trazabilidad del DDA.
 
 ### 3.3 Primera descomposición de los casos de uso de negocio
 
