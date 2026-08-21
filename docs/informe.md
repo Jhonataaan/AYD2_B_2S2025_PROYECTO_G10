@@ -117,83 +117,126 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 ### 3.3 Primera descomposición de los casos de uso de negocio
 
 
-Cada uno de los ocho Casos de Uso de Negocio (CUN) se descompone en sub-casos de uso mediante relaciones «include»  y extend . Esta descomposición constituye la base sobre la cual se derivarán posteriormente los Casos de Uso del Sistema (CDU) expandidos.
-
 #### CUN-01 — Realizar compra omnicanal
 
 ![Descomposición CUN-01](../diagramas/exportaciones/CUN01.png)
 
-## Correspondencia funcional
+**Actor:** Cliente. **Canales:** POS, web, aplicación y centro de atención.
 
-| CDU | Origen |
-|---|---|
-| Reconocer al cliente | CUN-01.1 |
-| Gestionar carrito omnicanal | CUN-01.2 |
-| Crear y confirmar una orden omnicanal | CUN-01.3 |
-| Consultar y reservar inventario | CUN-08 |
-| Procesar pago | CUN-02 |
-| Emitir factura electrónica | CUN-04 |
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-01.1 | Reconocer cliente | include | CUN-01 |
+| CUN-01.2 | Gestionar carrito omnicanal | include | CUN-01 |
+| CUN-01.3 | Crear y confirmar orden | include | CUN-01 |
+
+
 
 #### CUN-02 — Gestionar pago de la orden
 
 ![Descomposición CUN-02](../diagramas/exportaciones/CUN02.png)
 
-| ID | Nombre | Relación | Descripción breve |
+**Actor:** Cliente. **Sistema externo:** PayKlik.
+
+| ID | Nombre | Relación | Relacionado con |
 | --- | --- | --- | --- |
-| CUN-02.1 | Seleccionar método de pago | include | El cliente elige la forma de pago disponible. |
-| CUN-02.2 | Procesar cobro | include | Se ejecuta la transacción de pago correspondiente. |
-| CUN-02.3 | Registrar auditoría | include | Se deja constancia del intento de cobro, exitoso o no. |
-| CUN-02.4 | Reintentar cobro | extend | Ocurre solo si el primer intento de cobro falla. |
+| CUN-02.1 | Seleccionar método de pago | include | CUN-02 |
+| CUN-02.2 | Procesar pago | include | CUN-02 |
+| CUN-02.3 | Registrar y auditar intento | include | CUN-02 |
+| CUN-02.4 | Conservar orden ante fallo | extend | CUN-02 |
+| CUN-02.5 | Reintentar pago | extend | CUN-02 |
 
 #### CUN-03 — Despachar y entregar pedido
-![Descomposición CUN-02](../diagramas/exportaciones/CUN03.png)
-| ID | Nombre | Relación | Descripción breve |
+
+![Descomposición CUN-03](../diagramas/exportaciones/CUN03.png)
+
+**Actores:** Cliente, Personal de logística. **Sistema externo:** LogiExpress.
+
+| ID | Nombre | Relación | Relacionado con |
 | --- | --- | --- | --- |
-| CUN-03.1 | Determinar origen de despacho | include | Se define desde qué centro de distribución o tienda se despachará. |
-| CUN-03.2 | Generar guía de envío | include | Se genera la documentación necesaria para el transporte del pedido. |
-| CUN-03.3 | Confirmar entrega | include | Se registra la recepción del pedido por parte del cliente. |
-| CUN-03.4 | Modificar método de entrega | extend | Ocurre solo si el cliente cambia la forma de entrega tras confirmar la compra. |
+| CUN-03.1 | Determinar origen de despacho | include | CUN-03 |
+| CUN-03.2 | Preparar pedido | include | CUN-03 |
+| CUN-03.7 | Confirmar entrega o recogida | include | CUN-03 |
+| CUN-03.3 | Despachar para entrega a domicilio | include | CUN-03.5 |
+| CUN-03.5 | Generar guía de envío | — | (incluido por CUN-03.3) |
+| CUN-03.6 | Recibir estado de entrega | include | LogiExpress |
+| CUN-03.4 | Habilitar recogida por el cliente | extend | CUN-03 |
+| CUN-03.8 | Modificar método de entrega | extend | CUN-03 |
 
 #### CUN-04 — Emitir documentación fiscal
-![Descomposición CUN-02](../diagramas/exportaciones/CUN04.png)
-| ID | Nombre | Relación | Descripción breve |
-| --- | --- | --- | --- |
-| CUN-04.1 | Generar documento fiscal | include | Se produce el comprobante fiscal correspondiente a la orden. |
-| CUN-04.2 | Enviar documento al cliente | include | Se entrega el documento fiscal al cliente por el canal correspondiente. |
-| CUN-04.3 | Corregir documento fiscal | extend | Ocurre solo si se detecta un error en los datos del documento emitido. |
 
-#### CUN-05 — Consultar estado de orden
-![Descomposición CUN-02](../diagramas/exportaciones/CUN05.png)
-| ID | Nombre | Relación | Descripción breve |
-| --- | --- | --- | --- |
-| CUN-05.1 | Buscar orden | include | Se localiza la orden a partir de un identificador o dato del cliente. |
-| CUN-05.2 | Mostrar historial de estados | include | Se presenta la secuencia de estados por los que ha pasado la orden. |
-| CUN-05.3 | Escalar consulta a soporte | extend | Ocurre solo si el estado de la orden no resulta claro para quien consulta. |
+![Descomposición CUN-04](../diagramas/exportaciones/CUN04.png)
 
-#### CUN-06 — Gestionar devolución y reembolso
-![Descomposición CUN-02](../diagramas/exportaciones/CUN06.png)
-| ID | Nombre | Relación | Descripción breve |
-| --- | --- | --- | --- |
-| CUN-06.1 | Registrar solicitud de devolución | include | Se documenta la solicitud del cliente. |
-| CUN-06.2 | Validar elegibilidad | include | Se verifica que la solicitud cumpla las condiciones establecidas. |
-| CUN-06.3 | Procesar reembolso | include | Se ejecuta la devolución del monto correspondiente. |
-| CUN-06.4 | Rechazar devolución | extend | Ocurre solo si la solicitud no cumple los criterios de elegibilidad. |
+**Actor:** Cliente. **Sistema externo:** SAT.
 
-#### CUN-07 — Conciliar ventas
-![Descomposición CUN-02](../diagramas/exportaciones/CUN07.png)
-| ID | Nombre | Relación | Descripción breve |
+| ID | Nombre | Relación | Relacionado con |
 | --- | --- | --- | --- |
-| CUN-07.1 | Consolidar ventas por canal | include | Se agrupa la información de ventas de todos los canales. |
-| CUN-07.2 | Detectar diferencias | include | Se comparan los montos consolidados contra los registros contables. |
-| CUN-07.3 | Investigar discrepancia | extend | Ocurre solo si se detecta una diferencia entre ambos registros. |
+| CUN-04.1 | Generar factura electrónica XML | include | CUN-04 |
+| CUN-04.2 | Validar CUI y serie autorizada | include | CUN-04 |
+| CUN-04.3 | Enviar XML a SAT | include | CUN-04 |
+| CUN-04.4 | Procesar respuesta de SAT | include | CUN-04 / SAT |
+| CUN-04.5 | Enviar factura al cliente | extend (si SAT autoriza) | CUN-04.4 |
+| CUN-04.6 | Manejar rechazo o indisponibilidad | extend | CUN-04.4 |
+| CUN-04.7 | Corregir documento fiscal | extend (si SAT rechaza) | CUN-04.4 |
+
+#### CUN-05 — Gestionar estado de la orden
+
+![Descomposición CUN-05](../diagramas/exportaciones/CUN05.png)
+
+**Actores:** Cliente, Centro de atención. **Sistema externo:** Proveedor de notificaciones.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-05.1 | Consultar estado de la orden | extend | CUN-05 |
+| CUN-05.2 | Buscar orden | include | CUN-05.1 |
+| CUN-05.3 | Mostrar historial de estados | include | CUN-05.1 |
+| CUN-05.6 | Escalar consulta a soporte | extend | CUN-05.1 |
+| CUN-05.4 | Notificar confirmación, preparación, tránsito y entrega | extend | CUN-05 |
+| CUN-05.5 | Notificar incidencia | extend | CUN-05.4 |
+
+#### CUN-06 — Gestionar devoluciones, cambios y reembolsos
+
+![Descomposición CUN-06](../diagramas/exportaciones/CUN06.png)
+
+**Actores:** Cliente, Centro de atención. **Sistema externo:** Proveedor de pagos.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-06.1 | Registrar solicitud | include | CUN-06 |
+| CUN-06.2 | Vincular con la venta original | include | CUN-06 |
+| CUN-06.3 | Validar elegibilidad | include | CUN-06 |
+| CUN-06.4 | Procesar devolución | extend | CUN-06 |
+| CUN-06.5 | Procesar cambio | extend | CUN-06 |
+| CUN-06.6 | Procesar reembolso | extend | CUN-06 |
+| CUN-06.7 | Rechazar solicitud | extend | CUN-06 |
+
+#### CUN-07 — Conciliar y sincronizar ventas
+
+![Descomposición CUN-07](../diagramas/exportaciones/CUN07.png)
+
+**Actores:** Finanzas, Planificador (cada 30 minutos). **Sistema externo:** ERP-Core.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-07.1 | Consolidar ventas por canal | include | CUN-07 |
+| CUN-07.2 | Generar resumen CSV o XML | include | CUN-07 |
+| CUN-07.3 | Enviar resumen a ERP-Core | include | CUN-07 / ERP-Core |
+| CUN-07.4 | Registrar evidencia de sincronización | include | CUN-07.7 |
+| CUN-07.5 | Detectar diferencias | extend | CUN-07.3 |
+| CUN-07.6 | Investigar discrepancia | extend | CUN-07.5 |
+| CUN-07.7 | Manejar error y reintentar | include | CUN-07.3, CUN-07.4 |
 
 #### CUN-08 — Gestionar inventario y disponibilidad
-![Descomposición CUN-02](../diagramas/exportaciones/CUN08.png)
-| ID | Nombre | Relación | Descripción breve |
+
+![Descomposición CUN-08](../diagramas/exportaciones/CUN08.png)
+
+**Actores:** Tiendas y POS, Centros de distribución.
+
+| ID | Nombre | Relación | Relacionado con |
 | --- | --- | --- | --- |
-| CUN-08.1 | Consultar existencias consolidadas | include | Se obtiene la disponibilidad unificada de tiendas y centros de distribución. |
-| CUN-08.2 | Actualizar inventario | include | Se reflejan entradas, salidas y reservas sobre el inventario consolidado. |
-| CUN-08.3 | Alertar quiebre de stock | extend | Ocurre solo si la existencia de un producto cae por debajo del umbral definido. |
+| CUN-08.1 | Consultar existencias, ubicaciones y reservas | include | CUN-08 |
+| CUN-08.2 | Registrar entradas y salidas de inventario | include | CUN-08 |
+| CUN-08.3 | Reservar inventario | extend | CUN-08 |
+| CUN-08.4 | Liberar inventario | extend | CUN-08.3 |
 
 **Relación con los CDU:** cada sub-caso de uso de negocio listado en esta sección será el punto de partida para los Casos de Uso del Sistema (CDU) expandidos que se documentarán en el ticket correspondiente de otro integrante del equipo, manteniendo los mismos identificadores (CUN-0X.Y) referenciados desde el CDU respectivo.
 
