@@ -261,19 +261,94 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descripción textual con objetivo, actores, precondiciones, disparador, flujo principal, alternativas, excepciones, postcondiciones y reglas de negocio.
 
 ### 6.1 Reconocer al cliente
-<!-- Responsable: Daniel Estuardo | Linear: SGO-22 -->
+
+![Reconocer al cliente - CDU-01](../diagramas/exportaciones/CDU-01.png)
+
+|Campo | Descripción |
+|:---:|---|
+| ID y nombre | CDU-01 - Reconocer al cliente|
+| CUN de origen | CUN-01 - Realizar compra omnicanal |
+| objetivo | Autenticar o identificar al cliente de forma precisa a través de cualquiera de los canales de atención, garantizando la continuidad de su contexto de compra en la capa middleware SGO-Logic sin duplicar perfiles. |
+| Actores | Cliente, Cajero/Vendedor, Agente del centro de atención, SGO-Logic |
+| Precondiciones | El canal de interacción debe tener conectividad con la API del SGO-Logic. |
+| Disparador | El cliente ingresa al canal digital o proporciona sus datos de identificación al personal en tienda física o atención telefónica. |
+| Flujo principal | 1. El canal de interacción envía la solicitud de identificación con las credenciales o llave única del cliente a la API de SGO-Logic. <br> 2. SGO-Logic valida la estructura y formato de los parámetros de entrada. <br> 3. SGO-Logic consulta el repositorio central de identidades omnicanal. <br> 4. SGO-Logic recupera la información de perfil. <br> 5. SGO-Logic genera un token de sesión omnicanal y lo asocia al canal de origen. <br> 6. SGO-Logic devuelve el estado autenticado y los datos del perfil al canal solicitante para habilitar la continuidad de la experiencia. |
+| Flujos alternativos | A1. Identificación de cliente no registrado: En el paso 3, si el cliente no existe en la base central, SGO-Logic solicita los datos mínimos requeridos Nombre, CUI/NIT, Correo, Teléfono y crea el perfil unificado y continúa en el paso 5. <br> A2. Reconocimiento por cambio de canal: El cliente inicia la atención en un canal distinto al original, SGO-Logic localiza al cliente por su CUI/NIT y sincroniza el contexto activo que traía de otros canales. |
+| Excepciones | E1. Datos de autenticación o formato inválidos: SGO-Logic notifica el error y solicita reingresar los datos de identificación. <br> E2. Indisponibilidad de conexión con SGO-Logic: El canal informa al usuario o agente que no se pudo validar la identidad de forma centralizada y permite reintentar. |
+| Postcondiciones | El cliente queda identificado con su ID único omnicanal activo en SGO-Logic, permitiendo asociar su carrito unificado, órdenes y consultas posteriores sin importar el canal.|
+| Reglas de negocio | - RN-01 (Identificador único): El CUI/NIT o correo actúan como llave única para asegurar las interacciones de los 3 países y 32 tiendas sin generar duplicados. <br> - RN-02 (Continuidad de intención): La identidad reconocida debe ser compartida en tiempo real entre tiendas, web, app y centro de atención. <br> - RN-03 (Protección de datos - RES-10): No se almacenan contraseñas sin cifrar ni datos financieros sensibles en el perfil del cliente.|
 
 ### 6.2 Gestionar carrito omnicanal
-<!-- Responsable: Daniel Estuardo | Linear: SGO-23 -->
+
+![Gestionar carrito omnicanal - CDU-02](../diagramas/exportaciones/CDU-02.png)
+
+| Campo | Descripción |
+|:---:|---|
+| ID y nombre | CDU-02 - Gestionar carrito omnicanal |
+| CUN de origen | CUN-01 - Realizar compra omnicanal  |
+| Objetivo | Crear, actualizar y mantener centralizado el carrito de compras en la capa SGO-Logic, sincronizando los productos agregados, cantidades y promociones aplicables para permitir iniciar la compra en un canal y continuarla o finalizarla en cualquier otro de forma transparente. |
+| Actores | Cliente, Vendedor/Cajero POS, Agente del centro de atención, SGO-Logic |
+| Precondiciones | El cliente debe estar identificado (CDU-01) y los canales deben tener conectividad con SGO-Logic. |
+| Disparador | El cliente o el operador agrega, modifica la cantidad o elimina productos de la selección de compra desde cualquier canal. |
+| Flujo principal | 1. El canal de interacción envía la petición de agregar ítem, modificar cantidad o eliminar luego asociada al cliente_id a la API de SGO-Logic. <br> 2. SGO-Logic valida la existencia activa del carrito del cliente o inicializa uno nuevo unificado. <br> 3. SGO-Logic evalúa las reglas comerciales del canal como las promociones estacionales, combos y opciones de financiamiento a 3, 6 y 12 meses. <br> 4. SGO-Logic actualiza las líneas de detalle, subtotales e impuestos del carrito. <br> 5. SGO-Logic persiste el estado del carrito unificado en la base de datos central. <br> 6. SGO-Logic retorna el carrito actualizado con el resumen de productos, precios y promociones al canal solicitante.|
+| Flujos alternativos | - A1. Recuperación de carrito en canal cruzado: El cliente ingresa desde un canal distinto y el canal solicita el carrito por cliente_id y SGO-Logic entrega el carrito activo para retomar la compra. <br> - A2. Aplicación de promociones o combos comerciales: Al agregar un conjunto de productos configurados como combo o temporada, SGO-Logic recalcula automáticamente los descuentos y condiciones de financiamiento. <br> - A3. Vaciado / Limpieza voluntaria del carrito: El cliente decide remover todos los ítems. SGO-Logic limpia el contenido conservando la sesión del cliente. |
+| Excepciones | - E1. Producto no disponible o descontinuado: Si el producto no es válido para venta omnicanal, SGO-Logic rechaza la adición y notifica el motivo al canal. <br> - E2. Conflicto de versión / concurrencia: Si el carrito se actualiza simultáneamente desde dos sesiones activas, SGO-Logic aplica control de concurrencia y refresca la última versión consolidada. <br> - E3. Error de comunicación con SGO-Logic: El canal notifica que no se pudo sincronizar el cambio y conserva el estado local temporal para reintentar. |
+| Postcondiciones | El carrito de compras permanece persistido y accesible en tiempo real para todos los canales de MegaStore vinculados al cliente. |
+| Reglas de negocio | - RN-04 (Persistencia omnicanal): El carrito no reside de forma aislada en el navegador o terminal local, sino en el estado central de SGO-Logic. <br> - RN-05 (Reglas comerciales y financiamiento): El sistema debe soportar promociones estacionales, combos y planes de financiamiento según el canal y catálogo vigente. <br> - RN-06 (No descuento por resta simple): Agregar un producto al carrito no descuenta stock, la reserva formal se gestiona en la fase de checkout/reserva. |
 
 ### 6.3 Consultar disponibilidad de inventario
-<!-- Responsable: Daniel Estuardo | Linear: SGO-24 -->
+
+![Consultar disponibilidad de inventario - CDU-03](../diagramas/exportaciones/CDU-03.png)
+
+| Campo | Descripción |
+|:---:|---|
+| ID y nombre | CDU-03 — Consultar disponibilidad de inventario |
+| CUN de origen | CUN-08 — Gestionar inventario y disponibilidad (derivado de CUN-08.1: Consultar existencias consolidadas y CUN-01.1: Verificar inventario) |
+| Objetivo | Proporcionar una vista centralizada, unificada y en tiempo real de las existencias, ubicaciones y reservas de productos en las 32 tiendas físicas y los dos centros de distribución para soportar las ventas omnicanal y la operación logística. |
+| Actores | Cliente, Vendedor/Cajero POS, Personal Logistico, Agente del Centro de Atencion, SGO-Logic |
+| Precondiciones | El catálogo de productos debe estar cargado y las fuentes de inventario sincronizadas con SGO-Logic. |
+| Disparador | Un usuario ya sea cliente o personal interno visualiza un producto en un canal digital, consulta en terminal POS, o el sistema requiere validar existencias para continuar un flujo de compra. |
+| Flujo principal | 1. El canal de interacción o módulo interno envía el identificador del producto y la ubicación/región a consultar hacia SGO-Logic. <br> 2. SGO-Logic consulta el estado consolidado de inventario en su base centralizada. <br> 3. SGO-Logic calcula la disponibilidad efectiva restando las unidades reservadas temporalmente del stock físico total. <br> 4. SGO-Logic desglosa las existencias por nodo logístico: tiendas físicas por país y los dos centros de distribución. <br> 5. SGO-Logic retorna el detalle de disponibilidad al canal solicitante.|
+| Flujos alternativos | - A1. Consulta por radio de cercanía de tienda fisica: Si el cliente consulta desde una ubicación específica, SGO-Logic prioriza y muestra las tiendas más cercanas que cuentan con disponibilidad inmediata. <br> - A2. Consulta masiva de existencias para preparación logística: El área de logística consulta la disponibilidad consolidada de múltiples órdenes en lote para planificar la ruta y origen de despacho. |
+| Excepciones | - E1. Inexistente o no válido: SGO-Logic responde indicando que el código de producto no existe en el catálogo omnicanal. <br> - E2. Disponibilidad 0: SGO-Logic notifica que el producto está agotado en la ubicación solicitada y sugiere otras tiendas o centros con existencias. <br> - E3. Timeout en la consulta de nodo local: Si un nodo presenta lentitud, SGO-Logic entrega la última información consolidada con marca de tiempo garantizando la continuidad operativa. |
+| Postcondiciones | Se entrega la disponibilidad consolidada y confiable en tiempo real sin requerir llamadas ni verificaciones manuales entre tiendas. |
+| Reglas de negocio | - RN-07 (Visión única centralizada): La consulta debe consolidar obligatoriamente las 32 tiendas y los 2 centros de distribución en una sola vista. <br> - RN-08 (Stock disponible vs. físico): El stock mostrado al cliente debe descontar las unidades reservadas en proceso de checkout para evitar sobreventas. <br> - RN-09 (Tiempo de respuesta ágil): La consulta debe responder en tiempo real para evitar retrasos en canales digitales y puntos de venta. |
 
 ### 6.4 Reservar y liberar inventario
-<!-- Responsable: Daniel Estuardo | Linear: SGO-25 -->
+
+![Reservar y liberar inventario - CDU-04](../diagramas/exportaciones/CDU-04.png)
+
+| Campo | Descripción |
+|---|---|
+| ID y nombre | CDU-04 — Reservar, liberar y actualizar inventario |
+| CUN de origen | CUN-08 — Gestionar inventario y disponibilidad (derivado de CUN-08.2: Actualizar inventario, CUN-01.2: Reservar inventario y CUN-01.4: Liberar inventario) |
+| Objetivo | Controlar el ciclo de vida del inventario en tiempo real mediante el bloqueo temporal de unidades al iniciar checkout, la liberación automática si la compra no se concreta, y la actualización de existencias por entradas, salidas o eventos de POS y centros de distribución, garantizando la consistencia y evitando la sobreventa. |
+| Actores | SGO-Logic, Cliente / Canal de Venta, Sistema POS, Personal de Centro de Distribución / Tienda |
+| Precondiciones | Existencia del producto registrada en el catálogo central y disponibilidad confirmada previa mediante CDU-03. |
+| Disparador | Un cliente pasa al checkout para pagar, expira el tiempo límite de compra, falla un pago, o una tienda/centro de distribución reporta una entrada/salida física. |
+| Flujo principal | 1. El canal de venta solicita la reserva temporal de los ítems del carrito activo enviando su identificador unico, cantidad, ID de cliente y nodo de origen. <br> 2. SGO-Logic valida la disponibilidad en el nodo seleccionado. <br> 3.SGO-Logic bloquea las unidades requeridas cambiando su estado a "Reservado" e inicia un temporizador de retención. <br> 4. SGO-Logic descuenta las unidades del cálculo de disponibilidad pública y emite el ID de reserva. <br> 5. SGO-Logic confirma la reserva exitosa al canal para proceder al pago.|
+| Flujos alternativos | - A1. Liberación por expiración de tiempo: Si la compra no concluye en el tiempo estipulado, el temporizador expira y SGO-Logic anula la reserva y retorna las unidades al stock disponible. <br> - A2. Liberación por pago fallido o cancelación: Si se rechaza el cobro o el cliente cancela la compra, SGO-Logic libera de inmediato el inventario bloqueado. <br> - A3. Actualización por venta en POS local: Una tienda física registra una venta presencial, el POS envía el evento a SGO-Logic y este descuenta el stock correspondiente. <br> - A4. Actualización por recepción o ajuste físico: El centro de distribución o tienda reporta ingresos/salidas, SGO-Logic actualiza los saldos.|
+| Excepciones | E1. Conflicto por reserva concurrente: Si otro cliente reservó la última unidad fracciones de segundo antes, SGO-Logic rechaza la reserva y notifica la falta de stock para esa ubicación. <br> E2. Falla en la sincronización del POS local: Si el POS pierde conexión temporal, almacena el evento en cola local y SGO-Logic lo procesa al restablecer el canal aplicando control de versiones. |
+| Postcondiciones | El inventario queda actualizado con exactitud en SGO-Logic, previniendo compras dobles sobre una misma unidad física. |
+| Reglas de negocio | - RN-10 (Tolerancia cero a sobreventas - EAC-07): Ninguna unidad puede ser comprometida ni reservada simultáneamente a más de un cliente. <br> - RN-11 (Temporizador de liberación obligatoria): Las reservas tienen una vigencia máxima temporal, si no se registra confirmación de orden, el stock debe liberarse automáticamente. <br> - RN-12 (Consistencia eventual con POS - RES-02): El sistema debe procesar eventos asíncronos y reintentos provenientes de las 32 instancias locales de POS sin alterar la integridad del balance general. |
 
 ### 6.5 Crear y confirmar una orden omnicanal
-<!-- Responsable: Daniel Estuardo | Linear: SGO-26 -->
+
+![Crear y confirmar una orden omnicanal - CDU-05](../diagramas/exportaciones/CDU-05.png)
+
+| Campo | Descripción |
+|---|---|
+| ID y nombre | CDU-05 — Crear y confirmar una orden omnicanal |
+| CUN de origen | CUN-01 — Realizar compra omnicanal (orquestando CUN-01.2, CUN-01.3 y coordinando con CUN-04: Emitir documentación fiscal) |
+| Objetivo | Organizar la creación y confirmación de órdenes de compra que involucran múltiples canales de venta y centros de distribución. |
+| Actores | Cliente, Vendedor/Cajero POS, Agente del Centro de Atencion, SGO-Logic, PayKlik, SAT |
+| Precondiciones | Cliente reconocido, carrito activo con ítems definidos e inventario reservado exitosamente.  |
+| Disparador | El cliente o el operador confirma la intención de compra y presiona "Pagar / Finalizar Pedido" desde cualquier canal. |
+| Flujo principal | 1. El canal de interacción envía la solicitud de creación de orden con clave, cliente_id, datos de entrega y método de pago a SGO-Logic. <br> 2. SGO-Logic verifica que exista una reserva activa y vigente de inventario. <br> 3. SGO-Logic genera la orden en estado "Pendiente de Pago" asociando el canal de origen, cliente y productos. <br> 4. SGO-Logic solicita el procesamiento del cobro a la pasarela de pagos (PayKlik) o registra el comprobante de transferencia/billetera digital. <br> 5. PayKlik retorna confirmación exitosa de la transacción. <br> 6. SGO-Logic genera el documento tributario XML con CUI/NIT y serie autorizada, y lo transmite a la SAT. <br> 7. La SAT valida y autoriza la factura electrónica. <br> 8. SGO-Logic cambia el estado de la orden a "Confirmada", anota el inventario en firme y programa la sincronización contable hacia ERP-Core. <br> 9. SGO-Logic retorna el número único de orden y confirmación al canal de venta.|
+| Flujos alternativos | - A1. Continuidad por cambio de canal en checkout: El cliente inicia la orden en la web y la finaliza presencialmente en tienda o mediante el centro de atención, SGO-Logic recupera la orden pendiente y procede desde el paso 4. <br> - A2. Falla temporal de PayKlik: PayKlik no responde o está fuera de servicio, SGO-Logic conserva la orden en estado "Pendiente de Pago", mantiene la reserva de inventario protegida y permite reintentos sin descartar la compra. <br> - A3. Retraso o indisponibilidad en servicio SAT: La SAT no responde de forma inmediata, SGO-Logic encola el XML firmado para envío asíncrono con reintentos sin abortar la orden confirmada al cliente.|
+| Excepciones | - E1. Solicitud duplicada: Si ingresa una petición con un token o identificador de orden ya procesado, SGO-Logic devuelve el resultado de la orden existente sin duplicar cobro ni inventario. <br> - E2. Reserva de inventario expirada: Si el tiempo límite venció antes del pago, SGO-Logic rechaza la confirmación y solicita refrescar el carrito. <br> - E3. Rechazo definitivo del pago: Si la tarjeta o medio de pago es declinado, SGO-Logic marca la orden como "Pago Rechazado", libera la reserva de stock y notifica al cliente. |
+| Postcondiciones | La orden queda creada, pagada, facturada y registrada en estado "Confirmada", lista para la fase de despacho y sincronización por lotes con el ERP-Core. |
+| Reglas de negocio | - RN-13 (Idempotencia y no duplicidad): Cada intento de orden debe manejar claves únicas de transacción para evitar cobros dobles o duplicación de pedidos ante reintentos de red. <br> - RN-14 (Emisión fiscal obligatoria previa a cierre): Toda orden confirmada debe estructurarse conforme a los lineamientos XML y series fiscales exigidas por la SAT. <br> - RN-15 (Persistencia ante caídas externas): La caída de servicios externos (PayKlik, SAT o notificaciones) no debe provocar la pérdida del registro de la orden ni de la intención de compra. |
 
 ### 6.6 Procesar pago
 <!-- Responsable: Edison | Linear: SGO-27 -->
