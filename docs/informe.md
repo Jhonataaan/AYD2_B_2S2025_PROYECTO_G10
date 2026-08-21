@@ -123,12 +123,16 @@ Cada uno de los ocho Casos de Uso de Negocio (CUN) se descompone en sub-casos de
 
 ![Descomposición CUN-01](../diagramas/exportaciones/CUN01.png)
 
-| ID | Nombre | Relación | Descripción breve |
-| --- | --- | --- | --- |
-| CUN-01.1 | Verificar inventario | include | Confirma disponibilidad antes de comprometer una unidad al cliente. |
-| CUN-01.2 | Reservar inventario | include | Bloquea temporalmente la unidad seleccionada mientras se completa la compra. |
-| CUN-01.3 | Gestionar pago | include | Deriva hacia CUN-02 para orquestar el cobro. |
-| CUN-01.4 | Liberar inventario | extend | Ocurre solo si la compra no concluye, liberando la reserva. |
+## Correspondencia funcional
+
+| CDU | Origen |
+|---|---|
+| Reconocer al cliente | CUN-01.1 |
+| Gestionar carrito omnicanal | CUN-01.2 |
+| Crear y confirmar una orden omnicanal | CUN-01.3 |
+| Consultar y reservar inventario | CUN-08 |
+| Procesar pago | CUN-02 |
+| Emitir factura electrónica | CUN-04 |
 
 #### CUN-02 — Gestionar pago de la orden
 
