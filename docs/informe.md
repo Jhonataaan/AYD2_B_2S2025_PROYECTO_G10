@@ -523,17 +523,17 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 | EAC | Mecanismo arquitectónico | Representación en despliegue | Forma de validación |
 |---|---|---|---|
-| EAC-01 — Escalabilidad (demanda hasta 8x) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-02 — Disponibilidad ante caída de PayKlik | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-04 — Rendimiento en consulta de estado (&lt;5 s) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-05 — Auditabilidad (evidencia &lt;1 s) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-06 — Seguridad y privacidad de datos sensibles | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-07 — Consistencia ante compra concurrente | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-08 — Resiliencia ante fallo de notificaciones | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-09 — Recuperación ante interrupción del servicio | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-10 — Mantenibilidad por el equipo interno | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-11 — Eficiencia energética | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
+| EAC-01 — Escalabilidad (demanda hasta 8x) | Escalamiento horizontal y balanceo de carga en el módulo de checkout | Pendiente — Sección 10.3 (Jaqueline) | Prueba de carga escalonada (stress test) que incremente el tráfico hasta 8 veces la operación normal sobre el checkout, verificando que el escalamiento horizontal mantenga el tiempo de respuesta sin pérdida de órdenes |
+| EAC-02 — Disponibilidad ante caída de PayKlik | Circuit breaker con cola de reintentos y medio de pago alterno | Pendiente — Sección 10.3 (Jaqueline) | Prueba de inyección de fallos (chaos testing) simulando la caída o lentitud de PayKlik, verificando la activación del circuit breaker, el uso del medio de pago alterno y el registro de auditoría de cada intento fallido |
+| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress | Reintentos con backoff y colas de mensajes | Pendiente — Sección 10.3 (Jaqueline) | Prueba de inyección de fallos simulando la tasa de timeout observada en LogiExpress (1 de cada 50 solicitudes), verificando que los reintentos con backoff eviten la pérdida de datos |
+| EAC-04 — Rendimiento en consulta de estado (&lt;5 s) | Vista consolidada con caché de estado de orden | Pendiente — Sección 10.3 (Jaqueline) | Prueba de carga cronometrada sobre la consulta de estado de orden, midiendo el percentil 95 de tiempo de respuesta bajo carga simulada y verificando que se mantenga por debajo de 5 segundos |
+| EAC-05 — Auditabilidad (evidencia &lt;1 s) | Bitácora de auditoría inmutable con trazabilidad end-to-end | Pendiente — Sección 10.3 (Jaqueline) | Prueba de carga cronometrada sobre la recuperación de evidencia/bitácora de una transacción, verificando que el tiempo de respuesta se mantenga por debajo de 1 segundo |
+| EAC-06 — Seguridad y privacidad de datos sensibles | Tokenización de pagos y registro de intentos de cobro | Pendiente — Sección 10.3 (Jaqueline) | Auditoría de almacenamiento (revisión de datos en reposo) verificando que no existan números de tarjeta completos ni CVV almacenados, y que cada intento de cobro quede registrado con orden, canal, fecha y resultado |
+| EAC-07 — Consistencia ante compra concurrente | Bloqueo/reserva transaccional centralizada de inventario | Pendiente — Sección 10.3 (Jaqueline) | Prueba de concurrencia con solicitudes simultáneas de compra sobre la misma unidad de inventario, verificando que solo una reserva se confirme y las demás sean rechazadas |
+| EAC-08 — Resiliencia ante fallo de notificaciones | Notificaciones desacopladas y asíncronas del flujo principal | Pendiente — Sección 10.3 (Jaqueline) | Prueba de inyección de fallos (chaos testing) simulando la caída del proveedor de notificaciones, verificando que el flujo principal de la orden continúe sin bloquearse |
+| EAC-09 — Recuperación ante interrupción del servicio | Mismos mecanismos de disponibilidad y confiabilidad (circuit breaker, reintentos, respaldo de datos) | Pendiente — Sección 10.3 (Jaqueline) | Mismas pruebas de inyección de fallos usadas en EAC-02 y EAC-03, verificando que el sistema se recupere sin pérdida de datos tras la interrupción |
+| EAC-10 — Mantenibilidad por el equipo interno | Stack tecnológico Java/.NET/Docker ya dominado por el equipo interno | Pendiente — Sección 10.3 (Jaqueline) | Revisión cualitativa (code review / walkthrough arquitectónico) confirmando que los componentes se implementan con el stack Java/.NET/Docker ya dominado, sin requerir capacitación adicional |
+| EAC-11 — Eficiencia energética | Sin mecanismo definido aún (ver sección 7, EAC-11) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente |
 
 ## 10. Vistas arquitectónicas
 
