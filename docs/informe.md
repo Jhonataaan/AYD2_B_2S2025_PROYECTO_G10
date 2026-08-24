@@ -23,7 +23,7 @@
 | Javier Andrés Velásquez Bonilla | Stakeholders, características, restricciones y trazabilidad | SGO-16 a SGO-21 |
 | Daniel Estuardo Salvatierra Macajola | CDU de cliente, carrito, inventario y orden | SGO-22 a SGO-26 |
 | Edison | CDU de pagos, facturación, ERP y logística | SGO-27 a SGO-31 |
-| Jaqueline Calanche | Estado de orden, escenarios de calidad y despliegue | SGO-32 a SGO-34 |
+| Jaqueline Gabriela Calanche Rodriguez | Estado de orden, escenarios de calidad y despliegue | SGO-32 a SGO-34 |
 | TurtleRabbi | Componentes, bloques, decisiones, ADR y prototipo | SGO-35 a SGO-39 |
 
 ## Tabla de contenido
@@ -389,19 +389,22 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 <!-- Responsable: Jaqueline | Linear: SGO-33 -->
 <!-- Son escenarios redactados, no diagramas independientes. Sus mecanismos deben reflejarse en el despliegue. -->
 
-| ID | Atributo | Fuente/estímulo | Ambiente y artefacto | Respuesta | Medida |
-|---|---|---|---|---|---|
-| EAC-01 | Escalabilidad | Demanda de hasta 8 veces la operación normal |  |  |  |
-| EAC-02 | Disponibilidad | Caída de PayKlik |  |  |  |
-| EAC-03 | Confiabilidad | Timeout o fallo de LogiExpress/sistema externo |  |  |  |
-| EAC-04 | Rendimiento | Consulta del estado de una orden |  |  | Menos de 5 segundos |
-| EAC-05 | Auditabilidad | Recuperación de evidencia de una transacción |  |  | Menos de 1 segundo |
-| EAC-06 | Seguridad y privacidad | Acceso o exposición de datos sensibles |  |  |  |
-| EAC-07 | Consistencia | Compra concurrente de la misma unidad |  |  | No vender dos veces la misma unidad |
-| EAC-08 | Resiliencia | Fallo del servicio de notificaciones |  |  | No detener el flujo principal |
-| EAC-09 | Recuperación | Interrupción del servicio |  |  |  |
-| EAC-10 | Mantenibilidad | Cambio realizado por el equipo interno |  |  |  |
-| EAC-11 | Eficiencia energética | Operación de la infraestructura |  |  |  |
+<!-- Se agregaron las columnas "Prioridad y justificacion" y "Mecanismo arquitectónico relacionado" (exigidas por el formato del entregable) -->
+
+| ID | Atributo | Fuente/estímulo | Ambiente y artefacto | Respuesta | Medida | Prioridad y justificación | Mecanismo arquitectónico relacionado |
+|---|---|---|---|---|---|---|---|
+| EAC-01 | Escalabilidad | Demanda de hasta 8 veces la operación normal | Pico de demanda estacional (Black Friday, noviembre); módulo de checkout/procesamiento de órdenes | El sistema procesa las órdenes sin caídas ni pérdida de ventas | Sostiene el pico de 8x sin degradar el tiempo de respuesta ni perder órdenes | **Alta** — pérdida estimada de USD 150,000 en el Black Friday anterior; fecha comercial fija | Escalamiento horizontal / balanceo de carga del checkout |
+| EAC-02 | Disponibilidad | Caída de PayKlik | Picos de demanda; módulo de procesamiento de pagos | El sistema no pierde la orden aunque PayKlik falle o responda lento | Procesa pagos sin depender exclusivamente del proveedor externo; cada intento fallido queda auditado | **Alta** — 45 min de caída en Black Friday pasado, pérdida directa de USD 150,000 | Circuit breaker / cola de reintentos / medio de pago alterno |
+| EAC-03 | Confiabilidad | Timeout o fallo de LogiExpress/sistema externo  | Operación normal; componentes de integración con proveedores externos | El sistema reintenta y no pierde información ante fallas transitorias | LogiExpress: 1 de cada 50 solicitudes en timeout, manejado sin pérdida de datos | **Alta** — afecta directamente despacho, facturación fiscal y ventas en tienda | Reintentos con backoff, colas de mensajes |
+| EAC-04 | Rendimiento | Consulta del estado de una orden | Operación normal, cualquier canal; servicio de consulta de estado | El sistema responde con el estado consolidado de la orden | Menos de 5 segundos | **Alta** — el caso indica explícitamente que consultas mayores a 5s son inaceptables | Vista consolidada / caché de estado de orden |
+| EAC-05 | Auditabilidad | Recuperación de evidencia de una transacción | Auditorías anuales de la SAT; registro de transacciones | El sistema recupera la evidencia completa de cualquier transacción | Menos de 1 segundo | **Alta** — Directora de Finanzas tiene veto sobre decisiones que reduzcan trazabilidad o cumplimiento fiscal | Log de auditoría inmutable / trazabilidad end-to-end |
+| EAC-06 | Seguridad y privacidad | Acceso o exposición de datos sensibles | Operación normal; módulo de pagos y datos de cliente | No se almacenan números completos de tarjeta ni CVV; cada cobro se relaciona con orden, canal, fecha y resultado | Cumplimiento verificable de la política de no almacenar datos sensibles de tarjeta | **Alta** — política corporativa y de cumplimiento explícita, no negociable | Tokenización de pagos / registro de intentos de cobro |
+| EAC-07 | Consistencia | Compra concurrente de la misma unidad | Alta concurrencia multicanal; módulo de inventario/reservas | Garantiza que una unidad no se compromete a más de un cliente; libera reservas no concluidas a tiempo | No vender dos veces la misma unidad; liberación de reserva en un tiempo acorde a la operación comercial | **Alta** — es la base del modelo omnicanal exigido por Dirección ("no podemos tener silos") | Bloqueo/reserva transaccional de inventario centralizado |
+| EAC-08 | Resiliencia | Fallo del servicio de notificaciones | Operación normal; módulo de notificaciones | Una falla en notificaciones no detiene el flujo principal | No detener el flujo principal | **Media** — afecta experiencia del cliente pero no la operación crítica del negocio | Notificaciones desacopladas de forma asíncrona  |
+| EAC-09 | Recuperación | Interrupción del servicio | Falla de infraestructura o de un componente crítico; sistema en general | El sistema se recupera y continúa operando sin pérdida de datos | No hay cifra propia en el caso más allá de lo cubierto en EAC-02/EAC-03 | **Media** — se solapa en gran parte con Disponibilidad (EAC-02) y Confiabilidad (EAC-03); se mantiene como fila propia solo para trazabilidad | Mismos mecanismos de EAC-02/EAC-03 (circuit breaker, reintentos, respaldo de datos) |
+| EAC-10 | Mantenibilidad | Cambio realizado por el equipo interno | Operación y evolución continua del sistema; toda la arquitectura | El equipo interno (Java/.NET/Docker básico) mantiene y evoluciona la solución sin dependencia externa | No hay métrica cuantitativa en el caso; se verifica cualitativamente por el stack tecnológico elegido | **Media** — condiciona la elección tecnológica más que el comportamiento en ejecución; se relaciona con los Drivers de Restricción | Selección de tecnologías dentro del stack Java/.NET/Docker ya dominado por el equipo |
+| EAC-11 | Eficiencia energética | Operación de la infraestructura | Infraestructura on-premises | Minimizar el consumo energético de la infraestructura | El caso no da umbral ni métrica concreta; no se define medida verificable | **Baja** — mencionado como intención general, sin cifra ni urgencia asociada en el caso | No se define mecanismo específico en esta fase; pendiente de mayor evidencia |
+
 
 ## 8. Drivers de restricción
 
