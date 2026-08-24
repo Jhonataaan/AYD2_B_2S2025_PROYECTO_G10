@@ -390,7 +390,23 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 <!-- Responsable: Edison | Linear: SGO-31 -->
 
 ### 6.11 Consultar y comunicar el estado de una orden
-<!-- Responsable: Jaqueline | Linear: SGO-32 -->
+
+![Consultar y comunicar el estado de una orden - CDU-11](../diagramas/exportaciones/CDU-11.png)
+
+| Campo | Descripción |
+|---|---|
+| ID y nombre | CDU-11 — Consultar y comunicar el estado de una orden |
+| CUN de origen | CUN-05 — Consultar estado de orden |
+| Objetivo | Proveer al cliente y al personal del centro de atención una vista consolidada y actualizada del estado e historial de una orden (compra, pago, despacho, entrega, devoluciones e incidencias), y comunicar de forma proactiva los cambios de estado por SMS, correo y notificación push, sin que una falla del proveedor de notificaciones interrumpa la operación principal. |
+| Actores | Cliente, Agente del Centro de Atención, SGO-Logic, Proveedor de Notificaciones (SMS/correo/push) |
+| Precondiciones | La orden debe existir y estar registrada en SGO-Logic con un identificador válido. El cliente debe estar identificado (CDU-01) o el agente debe contar con permisos de consulta. El canal de interacción debe tener conectividad con la API de SGO-Logic. |
+| Disparador | El cliente o el agente del centro de atención solicita el estado de una orden desde cualquier dispositivo o canal; o bien, el estado de una orden cambia internamente (confirmación, preparación, tránsito, entrega o incidencia) y debe comunicarse. |
+| Flujo principal | 1. El canal de interacción envía la solicitud de consulta de estado indicando el ID de orden a la API de SGO-Logic. <br> 2. SGO-Logic valida que la orden exista y que el solicitante tenga permiso de consulta sobre ella. <br> 3. SGO-Logic recupera el estado consolidado de la orden (compra, pago, despacho, entrega, devoluciones e incidencias) desde la caché de estado de orden. <br> 4. SGO-Logic construye el historial de cambios de estado, ordenado cronológicamente. <br> 5. SGO-Logic retorna el estado actual y el historial completo al canal solicitante en menos de 5 segundos, según el EAC de rendimiento |
+| Flujos alternativos | A1. Comunicación proactiva de cambio de estado: cuando el estado de una orden cambia (confirmación, preparación, tránsito, entrega, incidencia), SGO-Logic genera el evento automáticamente y lo envía al Adaptador de Notificaciones para comunicarlo al cliente por SMS, correo o push. <br> A2. Consulta consolidada por el centro de atención: el agente consulta con criterio extendido por cliente (no solo por orden) y SGO-Logic retorna la vista consolidada de compras, pagos, despachos, entregas, devoluciones e incidencias del cliente. <br> A3. Reintento de notificación fallida: si el envío inicial de una notificación falla, SGO-Logic reintenta según la política de reintentos configurada y registra cada intento realizado. |
+| Excepciones | E1. Orden inexistente: SGO-Logic notifica que la orden no existe o que el identificador proporcionado es inválido. <br> E2. Falla del proveedor de notificaciones: si el proveedor de SMS/correo/push no está disponible, SGO-Logic registra la notificación como pendiente y continúa la operación principal sin bloquearse. <br> E3. Timeout en la recuperación del estado: si la consulta no se completa en el tiempo esperado, SGO-Logic retorna la última información consolidada disponible junto con su marca de tiempo. |
+| Postcondiciones | El cliente o el agente obtiene el estado y el historial completo de la orden. Cada notificación enviada, exitosa o fallida, queda registrada para trazabilidad. El flujo principal del negocio no se ve interrumpido por fallas en los canales de comunicación. |
+| Reglas de negocio | - RN-16 (Tiempo de respuesta — EAC-04): la consulta de estado debe responder en menos de 5 segundos. <br> - RN-17 (No bloqueo por fallas de notificación — EAC-08): una falla del proveedor de notificaciones no debe impedir la continuidad del flujo principal de la orden. <br> - RN-18 (Registro de resultado de notificación): cada envío de notificación, exitoso o fallido, debe quedar registrado con su canal, resultado y marca de tiempo. <br> - RN-19 (Vista consolidada para atención): el centro de atención debe poder consultar compras, pagos, despachos, entregas, devoluciones e incidencias de un cliente en una sola vista. |
+
 
 ### Plantilla de descripción textual para cada CDU
 
