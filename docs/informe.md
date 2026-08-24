@@ -556,9 +556,8 @@ La Figura 10-4 presenta SGO-Logic como una vista lógica de alto nivel orientada
 
 > **Notación:** UML 2.5.1 no define un tipo formal denominado “diagrama de bloques”; por ello, el diagrama utiliza una notación complementaria para representar esta vista. La exportación de Draw.io conserva los mismos elementos y relaciones, representa las unidades de software mediante componentes UML y distingue los demás elementos con estereotipos como `<<database>>`, `<<external system>>` y `<<channel>>`, acompañados de una leyenda.
 
-![Diagrama de bloques de SGO-Logic](../diagramas/exportaciones/bloques/Diagrama%20de%20bloques.png)
+![Diagrama de bloques de SGO-Logic](../diagramas/exportaciones/bloques/Diagrama%20de%20bloques.drawio.png)
 
-[Fuente editable en Draw.io](../diagramas/exportaciones/bloques/Diagrama%20de%20bloques.drawio.png)
 
 **Figura 10-4. Diagrama de bloques de SGO-Logic.** Las flechas continuas representan colaboración interna y acceso transaccional; las flechas punteadas dentro de SGO-Logic representan responsabilidades asíncronas o transversales; las flechas punteadas hacia sistemas externos representan integraciones aisladas sujetas a timeout, reintento e idempotencia. El POS cumple una doble función: es canal de tienda y sistema heredado receptor de eventos.
 
