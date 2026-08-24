@@ -554,8 +554,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 ## 10. Vistas arquitectónicas
 
 ### 10.1 Diagrama de contexto
-<!-- Responsable: Daniel Abraham | Linear: SGO-14 -->
-<!-- Mostrar límites, usuarios, sistemas externos y flujos principales. -->
+![Diagrama de despliegue](../diagramas/exportaciones/Contexto/Contexto.png)
 
 ### 10.2 Diagrama de componentes
 <!-- Responsable: TurtleRabbi | Linear: SGO-35 -->
@@ -563,7 +562,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 ### 10.3 Diagrama de despliegue
 
-![Diagrama de despliegue](../diagramas/exportaciones/diagrama-despliegue.png)
+![Diagrama de despliegue](../diagramas/exportaciones/Despliegue/diagrama-despliegue.png)
 
 ### 10.4 Diagrama de bloques
 <!-- Responsable: Jhonatan Tubac | Linear: SGO-36 -->
