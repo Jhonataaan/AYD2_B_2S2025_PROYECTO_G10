@@ -557,13 +557,24 @@ La Figura 10-4 presenta SGO-Logic como una vista lógica de alto nivel orientada
 > **Notación:** UML 2.5.1 no define un tipo formal denominado “diagrama de bloques”; por ello, el siguiente diagrama se declara como notación complementaria para versionar esta vista. La versión final exportada desde Draw.io deberá conservar los mismos elementos y relaciones, representar las unidades de software mediante componentes UML y distinguir los demás elementos con estereotipos como `<<database>>`, `<<external system>>` y `<<channel>>`, acompañados de una leyenda.
 
 ```mermaid
+%%{init: {
+  "theme": "base",
+  "flowchart": {
+    "defaultRenderer": "elk",
+    "htmlLabels": true,
+    "nodeSpacing": 40,
+    "rankSpacing": 55,
+    "curve": "basis"
+  }
+}}%%
 flowchart TB
     subgraph channels ["Canales de MegaStore"]
         direction LR
         web["Sitio web"]
         mobile["Aplicación móvil"]
-        pos["POS locales: canal y sistema heredado"]
+        pos["POS locales<br/>Canal y sistema heredado"]
         contactCenter["Centro de atención"]
+        web ~~~ mobile ~~~ pos ~~~ contactCenter
     end
 
     omnichannelAccess["Acceso omnicanal"]
@@ -573,21 +584,24 @@ flowchart TB
 
         subgraph businessCapabilities ["Capacidades principales"]
             direction LR
-            customerCart["Cliente y carrito omnicanal"]
-            orders["Gestión y orquestación de órdenes"]
-            inventory["Inventario y reservas"]
+            customerCart["Cliente y carrito<br/>omnicanal"]
+            orders["Gestión y orquestación<br/>de órdenes"]
+            inventory["Inventario y<br/>reservas"]
+            customerCart ~~~ orders ~~~ inventory
         end
 
         subgraph operationalCapabilities ["Capacidades operativas"]
             direction LR
-            paymentFiscal["Pagos y facturación"]
-            logistics["Despacho, seguimiento y devoluciones"]
-            integration["Integración y conciliación"]
+            paymentFiscal["Pagos y<br/>facturación"]
+            logistics["Despacho, seguimiento<br/>y devoluciones"]
+            integration["Integración y<br/>conciliación"]
+            paymentFiscal ~~~ logistics ~~~ integration
         end
 
-        asyncProcessing["Procesamiento asíncrono: trabajos, reintentos y notificaciones"]
-        persistence["Persistencia central: órdenes, inventario, reservas, auditoría y Outbox"]
-        crosscutting["Servicios transversales: seguridad, auditoría y observabilidad"]
+        asyncProcessing["Procesamiento asíncrono<br/>Trabajos, reintentos y notificaciones"]
+        persistence[("Persistencia central<br/>Órdenes, inventario, reservas, auditoría y Outbox")]
+        crosscutting["Servicios transversales<br/>Seguridad, auditoría y observabilidad"]
+        asyncProcessing ~~~ persistence ~~~ crosscutting
     end
 
     subgraph externalSystems ["Sistemas externos y legado"]
@@ -595,8 +609,9 @@ flowchart TB
         payKlik["PayKlik"]
         sat["SAT"]
         logiExpress["LogiExpress"]
-        notificationProvider["Proveedor de notificaciones"]
+        notificationProvider["Proveedor de<br/>notificaciones"]
         erpCore["ERP-Core AS/400"]
+        payKlik ~~~ sat ~~~ logiExpress ~~~ notificationProvider ~~~ erpCore
     end
 
     web --> omnichannelAccess
@@ -640,14 +655,14 @@ flowchart TB
     integration -.->|"CSV o XML cada 30 minutos"| erpCore
     integration -.->|"Eventos, errores y reintentos"| pos
 
-    classDef channel fill:#E3F2FD,stroke:#1565C0,color:#0D47A1
-    classDef access fill:#E1F5FE,stroke:#0277BD,color:#01579B
-    classDef business fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
-    classDef operation fill:#FFF3E0,stroke:#EF6C00,color:#E65100
-    classDef async fill:#FFF8E1,stroke:#F9A825,color:#F57F17
-    classDef data fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-    classDef transversal fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C
-    classDef external fill:#ECEFF1,stroke:#455A64,color:#263238
+    classDef channel fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:1.5px
+    classDef access fill:#E1F5FE,stroke:#0277BD,color:#01579B,stroke-width:2px
+    classDef business fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:1.5px
+    classDef operation fill:#FFF3E0,stroke:#EF6C00,color:#E65100,stroke-width:1.5px
+    classDef async fill:#FFF8E1,stroke:#F9A825,color:#F57F17,stroke-width:1.5px
+    classDef data fill:#EDE7F6,stroke:#5E35B1,color:#311B92,stroke-width:1.5px
+    classDef transversal fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C,stroke-width:1.5px
+    classDef external fill:#ECEFF1,stroke:#455A64,color:#263238,stroke-width:1.5px
 
     class web,mobile,pos,contactCenter channel
     class omnichannelAccess access
@@ -657,6 +672,12 @@ flowchart TB
     class persistence data
     class crosscutting transversal
     class payKlik,sat,logiExpress,notificationProvider,erpCore external
+
+    style channels fill:#F8FBFF,stroke:#90CAF9,stroke-width:1px
+    style sgoLogic fill:#FFFFFF,stroke:#37474F,stroke-width:2px
+    style businessCapabilities fill:#F7FCF7,stroke:#A5D6A7,stroke-width:1px
+    style operationalCapabilities fill:#FFFBF5,stroke:#FFCC80,stroke-width:1px
+    style externalSystems fill:#FAFAFA,stroke:#B0BEC5,stroke-width:1px
 ```
 
 **Figura 10-4. Diagrama de bloques de SGO-Logic.** Las flechas continuas representan colaboración interna y acceso transaccional; las flechas punteadas dentro de SGO-Logic representan responsabilidades asíncronas o transversales; las flechas punteadas hacia sistemas externos representan integraciones aisladas sujetas a timeout, reintento e idempotencia. El POS cumple una doble función: es canal de tienda y sistema heredado receptor de eventos.
