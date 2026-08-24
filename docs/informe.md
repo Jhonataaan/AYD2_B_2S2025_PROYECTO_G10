@@ -404,7 +404,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 | EAC-09 | Recuperación | Interrupción del servicio | Falla de infraestructura o de un componente crítico; sistema en general | El sistema se recupera y continúa operando sin pérdida de datos | No hay cifra propia en el caso más allá de lo cubierto en EAC-02/EAC-03 | **Media** — se solapa en gran parte con Disponibilidad (EAC-02) y Confiabilidad (EAC-03); se mantiene como fila propia solo para trazabilidad | Mismos mecanismos de EAC-02/EAC-03 (circuit breaker, reintentos, respaldo de datos) |
 | EAC-10 | Mantenibilidad | Cambio realizado por el equipo interno | Operación y evolución continua del sistema; toda la arquitectura | El equipo interno (Java/.NET/Docker básico) mantiene y evoluciona la solución sin dependencia externa | No hay métrica cuantitativa en el caso; se verifica cualitativamente por el stack tecnológico elegido | **Media** — condiciona la elección tecnológica más que el comportamiento en ejecución; se relaciona con los Drivers de Restricción | Selección de tecnologías dentro del stack Java/.NET/Docker ya dominado por el equipo |
 | EAC-11 | Eficiencia energética | Operación de la infraestructura | Infraestructura on-premises | Minimizar el consumo energético de la infraestructura | El caso no da umbral ni métrica concreta; no se define medida verificable | **Baja** — mencionado como intención general, sin cifra ni urgencia asociada en el caso | No se define mecanismo específico en esta fase; pendiente de mayor evidencia |
-
+| EAC-12 | Observabilidad | Necesidad de monitoreo constante de sistemas externos (PayKlik, SAT, LogiExpress, POS) | Operación continua, especialmente en picos de demanda | El equipo interno detecta fallas o degradación antes de que impacten al negocio | Monitoreo activo con alertas ante caídas o latencias anómalas de los proveedores | **Media** — preocupación explícita de Carlos Méndez, Gerente de TI, responsable de operar la solución | Monitoreo/observabilidad centralizada de integraciones externas |
 
 ## 8. Drivers de restricción
 
@@ -459,8 +459,8 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 <!-- Incluir catálogo, responsabilidades, relaciones e interfaces. -->
 
 ### 10.3 Diagrama de despliegue
-<!-- Responsable: Jaqueline | Linear: SGO-34 -->
-<!-- Mostrar nodos, conexiones y mecanismos que responden a los EAC. -->
+
+![Diagrama de despliegue](../diagramas/exportaciones/diagrama-despliegue.png)
 
 ### 10.4 Diagrama de bloques
 <!-- Responsable: TurtleRabbi | Linear: SGO-36 -->
