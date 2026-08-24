@@ -148,7 +148,6 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 | Reglas de negocio |  |
 
 ## 7. Drivers de calidad
-
 <!-- Responsable: Jaqueline | Linear: SGO-33 -->
 <!-- Son escenarios redactados, no diagramas independientes. Sus mecanismos deben reflejarse en el despliegue. -->
 
@@ -263,11 +262,11 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 | EAC-01 — Escalabilidad (demanda hasta 8x) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
 | EAC-02 — Disponibilidad ante caída de PayKlik | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
 | EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-04 — Rendimiento en consulta de estado (&lt;5 s) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Prueba de carga cronometrada sobre la consulta de estado de orden, midiendo el percentil 95 de tiempo de respuesta bajo carga simulada y verificando que se mantenga por debajo de 5 segundos |
-| EAC-05 — Auditabilidad (evidencia &lt;1 s) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Prueba de carga cronometrada sobre la recuperación de evidencia/bitácora de una transacción, verificando que el tiempo de respuesta se mantenga por debajo de 1 segundo |
+| EAC-04 — Rendimiento en consulta de estado (&lt;5 s) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
+| EAC-05 — Auditabilidad (evidencia &lt;1 s) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
 | EAC-06 — Seguridad y privacidad de datos sensibles | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
-| EAC-07 — Consistencia ante compra concurrente | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Prueba de concurrencia con solicitudes simultáneas de compra sobre la misma unidad de inventario, verificando que solo una reserva se confirme y las demás sean rechazadas |
-| EAC-08 — Resiliencia ante fallo de notificaciones | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Prueba de inyección de fallos (chaos testing) simulando la caída del proveedor de notificaciones, verificando que el flujo principal de la orden continúe sin bloquearse |
+| EAC-07 — Consistencia ante compra concurrente | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
+| EAC-08 — Resiliencia ante fallo de notificaciones | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
 | EAC-09 — Recuperación ante interrupción del servicio | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
 | EAC-10 — Mantenibilidad por el equipo interno | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
 | EAC-11 — Eficiencia energética | Pendiente — Sección 10.3 (Jaqueline) | Pendiente — Sección 10.3 | Pendiente |
