@@ -550,8 +550,91 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 <!-- Mostrar nodos, conexiones y mecanismos que responden a los EAC. -->
 
 ### 10.4 Diagrama de bloques
-<!-- Responsable: TurtleRabbi | Linear: SGO-36 -->
-<!-- Presentar la solución de alto nivel y los estilos arquitectónicos. -->
+<!-- Responsable: Jhonatan Tubac | Linear: SGO-36 -->
+
+La Figura 10-4 presenta SGO-Logic como una vista de alto nivel orientada a stakeholders. El bloque central corresponde a una **arquitectura modular evolutiva**: la API NestJS contiene los módulos transaccionales del negocio, mientras los procesos diferibles se ejecutan en workers independientes. PostgreSQL mantiene los datos de negocio, la auditoría y la cola durable implementada mediante Transactional Outbox; por ello, el despliegue inicial no requiere RabbitMQ. Las integraciones externas se aíslan mediante puertos y adaptadores.
+
+> **Notación:** UML 2.5.1 no define un tipo formal denominado “diagrama de bloques”; por ello, el siguiente Mermaid se declara como notación complementaria para versionar esta vista. La versión final exportada desde Draw.io deberá conservar los mismos elementos y relaciones, representar las unidades de software mediante componentes UML y distinguir los demás elementos con estereotipos como `<<database>>`, `<<external system>>` y `<<channel>>`, acompañados de una leyenda.
+
+```mermaid
+flowchart LR
+    subgraph channels ["Canales de MegaStore"]
+        customerChannels["Web, aplicación móvil y centro de atención"]
+        storeChannels["Tiendas físicas"]
+    end
+
+    subgraph access ["Acceso y presentación"]
+        reverseProxy["Reverse proxy y balanceador"]
+        webFrontend["Frontend web Next.js y TypeScript"]
+    end
+
+    subgraph sgoLogic ["SGO-Logic"]
+        apiCore["API NestJS: cliente, carrito, órdenes, inventario, pagos, facturación y logística"]
+        asyncWorkers["Workers NestJS: Outbox, reintentos, notificaciones y vencimiento de reservas"]
+        erpJob["Job ERP NestJS: lote CSV o XML cada 30 minutos"]
+    end
+
+    subgraph data ["Persistencia central"]
+        postgres["PostgreSQL: negocio, auditoría append-only y Transactional Outbox"]
+    end
+
+    subgraph externalSystems ["Sistemas externos y heredados"]
+        posSystems["POS locales de 32 tiendas"]
+        payKlik["PayKlik"]
+        sat["SAT"]
+        logiExpress["LogiExpress"]
+        notificationProvider["Proveedor de notificaciones"]
+        erpCore["ERP-Core AS/400"]
+    end
+
+    customerChannels -->|"HTTPS"| reverseProxy
+    storeChannels -->|"HTTPS"| reverseProxy
+    reverseProxy -->|"Interfaz web"| webFrontend
+    reverseProxy -->|"API omnicanal"| apiCore
+    webFrontend -->|"REST y OpenAPI"| apiCore
+
+    apiCore -->|"Transacciones"| postgres
+    asyncWorkers -->|"Reclama y actualiza trabajos"| postgres
+    erpJob -->|"Consulta ventas consolidadas"| postgres
+
+    apiCore -.->|"Pago y consulta"| payKlik
+    apiCore -.->|"Factura XML"| sat
+    apiCore -.->|"Solicitud logística"| logiExpress
+    asyncWorkers -.->|"Reintentos idempotentes"| payKlik
+    asyncWorkers -.->|"Reintentos fiscales"| sat
+    asyncWorkers -.->|"Reintentos logísticos"| logiExpress
+    asyncWorkers -.->|"SMS, correo y push"| notificationProvider
+    asyncWorkers -.->|"Eventos y conciliación"| posSystems
+    erpJob -.->|"CSV o XML cada 30 minutos"| erpCore
+```
+
+**Figura 10-4. Diagrama de bloques de SGO-Logic.** Las flechas continuas representan comunicación interna o acceso a datos; las flechas punteadas representan integraciones externas sujetas a timeout, reintento e idempotencia.
+
+#### Responsabilidad de cada bloque
+
+| Bloque | Responsabilidad arquitectónica |
+|---|---|
+| Canales de MegaStore | Iniciar, continuar y consultar compras desde web, aplicación móvil, centro de atención o tienda. No contienen la fuente central del estado de la orden. |
+| Reverse proxy y balanceador | Exponer un único punto de entrada, distribuir solicitudes entre réplicas y ejecutar health checks. |
+| Frontend Next.js | Implementar la experiencia web; consume contratos REST/OpenAPI y no accede directamente a PostgreSQL. |
+| API NestJS | Ejecutar las reglas transaccionales del monolito modular: cliente, carrito, orden, inventario, pago, facturación, logística, devoluciones y consulta de estado. |
+| Workers NestJS | Procesar el Outbox, reintentos, notificaciones, sincronización con POS y liberación de reservas sin bloquear el flujo HTTP. |
+| Job ERP NestJS | Generar y despachar los resúmenes CSV/XML que ERP-Core procesa cada 30 minutos. |
+| PostgreSQL | Ser la fuente de verdad de órdenes e inventario; garantizar reservas atómicas; almacenar auditoría append-only y trabajos del Transactional Outbox. |
+| Adaptadores externos | Traducir contratos y aislar fallas de POS, PayKlik, SAT, LogiExpress, notificaciones y ERP-Core. |
+
+#### Estilos y patrones expresados
+
+| Estilo o patrón | Evidencia en la figura |
+|---|---|
+| Arquitectura modular evolutiva | Un único bloque API contiene módulos de dominio explícitos que inicialmente se despliegan juntos. |
+| Monolito modular | Cliente, carrito, órdenes, inventario, pagos, facturación y logística comparten una unidad de despliegue, pero conservan límites y contratos internos. |
+| Web-Queue-Worker | La API registra trabajos en el Outbox de PostgreSQL y los workers los procesan de forma independiente. |
+| Puertos y adaptadores | Todos los sistemas externos se comunican mediante adaptadores; ninguno accede directamente a las tablas del núcleo. |
+| Procesamiento dirigido por eventos | Los cambios confirmados generan trabajos/eventos durables para notificaciones, POS y demás acciones diferibles. |
+| Persistencia central con consistencia fuerte | PostgreSQL protege las transacciones de órdenes, inventario y reservas, evitando vender dos veces la misma unidad. |
+
+<!-- Al crear la versión visual en Draw.io, exportarla como PNG o SVG, guardarla en diagramas/exportaciones y sustituir este comentario por la referencia relativa a la imagen. Mantener el Mermaid como fuente versionable hasta la revisión final. -->
 
 ## 11. Justificación de decisiones arquitectónicas
 
