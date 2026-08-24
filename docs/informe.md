@@ -552,34 +552,46 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 ### 10.4 Diagrama de bloques
 <!-- Responsable: Jhonatan Tubac | Linear: SGO-36 -->
 
-La Figura 10-4 presenta SGO-Logic como una vista de alto nivel orientada a stakeholders. El bloque central corresponde a una **arquitectura modular evolutiva**: la API NestJS contiene los módulos transaccionales del negocio, mientras los procesos diferibles se ejecutan en workers independientes. PostgreSQL mantiene los datos de negocio, la auditoría y la cola durable implementada mediante Transactional Outbox; por ello, el despliegue inicial no requiere RabbitMQ. Las integraciones externas se aíslan mediante puertos y adaptadores.
+La Figura 10-4 presenta SGO-Logic como una vista lógica de alto nivel orientada a stakeholders. Los bloques representan responsabilidades arquitectónicas y no tecnologías concretas; el stack seleccionado se documenta en DEC-07 y ADR-007. El núcleo reúne las capacidades transaccionales del negocio, mientras el procesamiento asíncrono atiende trabajos diferibles y reintentos. La persistencia central conserva órdenes, inventario, reservas, auditoría y el Transactional Outbox. Las integraciones externas se aíslan mediante puertos y adaptadores.
 
-> **Notación:** UML 2.5.1 no define un tipo formal denominado “diagrama de bloques”; por ello, el siguiente Mermaid se declara como notación complementaria para versionar esta vista. La versión final exportada desde Draw.io deberá conservar los mismos elementos y relaciones, representar las unidades de software mediante componentes UML y distinguir los demás elementos con estereotipos como `<<database>>`, `<<external system>>` y `<<channel>>`, acompañados de una leyenda.
+> **Notación:** UML 2.5.1 no define un tipo formal denominado “diagrama de bloques”; por ello, el siguiente diagrama se declara como notación complementaria para versionar esta vista. La versión final exportada desde Draw.io deberá conservar los mismos elementos y relaciones, representar las unidades de software mediante componentes UML y distinguir los demás elementos con estereotipos como `<<database>>`, `<<external system>>` y `<<channel>>`, acompañados de una leyenda.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph channels ["Canales de MegaStore"]
-        customerChannels["Web, aplicación móvil y centro de atención"]
-        storeChannels["Tiendas físicas"]
+        direction LR
+        web["Sitio web"]
+        mobile["Aplicación móvil"]
+        pos["POS locales: canal y sistema heredado"]
+        contactCenter["Centro de atención"]
     end
 
-    subgraph access ["Acceso y presentación"]
-        reverseProxy["Reverse proxy y balanceador"]
-        webFrontend["Frontend web Next.js y TypeScript"]
-    end
+    omnichannelAccess["Acceso omnicanal"]
 
     subgraph sgoLogic ["SGO-Logic"]
-        apiCore["API NestJS: cliente, carrito, órdenes, inventario, pagos, facturación y logística"]
-        asyncWorkers["Workers NestJS: Outbox, reintentos, notificaciones y vencimiento de reservas"]
-        erpJob["Job ERP NestJS: lote CSV o XML cada 30 minutos"]
+        direction TB
+
+        subgraph businessCapabilities ["Capacidades principales"]
+            direction LR
+            customerCart["Cliente y carrito omnicanal"]
+            orders["Gestión y orquestación de órdenes"]
+            inventory["Inventario y reservas"]
+        end
+
+        subgraph operationalCapabilities ["Capacidades operativas"]
+            direction LR
+            paymentFiscal["Pagos y facturación"]
+            logistics["Despacho, seguimiento y devoluciones"]
+            integration["Integración y conciliación"]
+        end
+
+        asyncProcessing["Procesamiento asíncrono: trabajos, reintentos y notificaciones"]
+        persistence["Persistencia central: órdenes, inventario, reservas, auditoría y Outbox"]
+        crosscutting["Servicios transversales: seguridad, auditoría y observabilidad"]
     end
 
-    subgraph data ["Persistencia central"]
-        postgres["PostgreSQL: negocio, auditoría append-only y Transactional Outbox"]
-    end
-
-    subgraph externalSystems ["Sistemas externos y heredados"]
-        posSystems["POS locales de 32 tiendas"]
+    subgraph externalSystems ["Sistemas externos y legado"]
+        direction LR
         payKlik["PayKlik"]
         sat["SAT"]
         logiExpress["LogiExpress"]
@@ -587,52 +599,94 @@ flowchart LR
         erpCore["ERP-Core AS/400"]
     end
 
-    customerChannels -->|"HTTPS"| reverseProxy
-    storeChannels -->|"HTTPS"| reverseProxy
-    reverseProxy -->|"Interfaz web"| webFrontend
-    reverseProxy -->|"API omnicanal"| apiCore
-    webFrontend -->|"REST y OpenAPI"| apiCore
+    web --> omnichannelAccess
+    mobile --> omnichannelAccess
+    pos --> omnichannelAccess
+    contactCenter --> omnichannelAccess
 
-    apiCore -->|"Transacciones"| postgres
-    asyncWorkers -->|"Reclama y actualiza trabajos"| postgres
-    erpJob -->|"Consulta ventas consolidadas"| postgres
+    omnichannelAccess --> customerCart
+    omnichannelAccess --> orders
+    customerCart --> orders
+    orders <-->|"Consulta, reserva y liberación"| inventory
+    orders --> paymentFiscal
+    orders --> logistics
+    orders --> integration
+    paymentFiscal --> integration
+    logistics --> integration
 
-    apiCore -.->|"Pago y consulta"| payKlik
-    apiCore -.->|"Factura XML"| sat
-    apiCore -.->|"Solicitud logística"| logiExpress
-    asyncWorkers -.->|"Reintentos idempotentes"| payKlik
-    asyncWorkers -.->|"Reintentos fiscales"| sat
-    asyncWorkers -.->|"Reintentos logísticos"| logiExpress
-    asyncWorkers -.->|"SMS, correo y push"| notificationProvider
-    asyncWorkers -.->|"Eventos y conciliación"| posSystems
-    erpJob -.->|"CSV o XML cada 30 minutos"| erpCore
+    customerCart --> persistence
+    orders --> persistence
+    inventory --> persistence
+    paymentFiscal --> persistence
+    logistics --> persistence
+    integration --> persistence
+
+    orders -.->|"Registra trabajos"| asyncProcessing
+    asyncProcessing <-->|"Reclama y actualiza Outbox"| persistence
+    asyncProcessing -->|"Ejecuta acciones diferibles"| integration
+
+    customerCart -.-> crosscutting
+    orders -.-> crosscutting
+    inventory -.-> crosscutting
+    paymentFiscal -.-> crosscutting
+    logistics -.-> crosscutting
+    integration -.-> crosscutting
+    asyncProcessing -.-> crosscutting
+
+    integration -.->|"Autorización y consulta de pago"| payKlik
+    integration -.->|"Factura XML"| sat
+    integration -.->|"Guías, despacho y entrega"| logiExpress
+    integration -.->|"SMS, correo y push"| notificationProvider
+    integration -.->|"CSV o XML cada 30 minutos"| erpCore
+    integration -.->|"Eventos, errores y reintentos"| pos
+
+    classDef channel fill:#E3F2FD,stroke:#1565C0,color:#0D47A1
+    classDef access fill:#E1F5FE,stroke:#0277BD,color:#01579B
+    classDef business fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
+    classDef operation fill:#FFF3E0,stroke:#EF6C00,color:#E65100
+    classDef async fill:#FFF8E1,stroke:#F9A825,color:#F57F17
+    classDef data fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+    classDef transversal fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C
+    classDef external fill:#ECEFF1,stroke:#455A64,color:#263238
+
+    class web,mobile,pos,contactCenter channel
+    class omnichannelAccess access
+    class customerCart,orders,inventory business
+    class paymentFiscal,logistics,integration operation
+    class asyncProcessing async
+    class persistence data
+    class crosscutting transversal
+    class payKlik,sat,logiExpress,notificationProvider,erpCore external
 ```
 
-**Figura 10-4. Diagrama de bloques de SGO-Logic.** Las flechas continuas representan comunicación interna o acceso a datos; las flechas punteadas representan integraciones externas sujetas a timeout, reintento e idempotencia.
+**Figura 10-4. Diagrama de bloques de SGO-Logic.** Las flechas continuas representan colaboración interna y acceso transaccional; las flechas punteadas dentro de SGO-Logic representan responsabilidades asíncronas o transversales; las flechas punteadas hacia sistemas externos representan integraciones aisladas sujetas a timeout, reintento e idempotencia. El POS cumple una doble función: es canal de tienda y sistema heredado receptor de eventos.
 
 #### Responsabilidad de cada bloque
 
 | Bloque | Responsabilidad arquitectónica |
 |---|---|
-| Canales de MegaStore | Iniciar, continuar y consultar compras desde web, aplicación móvil, centro de atención o tienda. No contienen la fuente central del estado de la orden. |
-| Reverse proxy y balanceador | Exponer un único punto de entrada, distribuir solicitudes entre réplicas y ejecutar health checks. |
-| Frontend Next.js | Implementar la experiencia web; consume contratos REST/OpenAPI y no accede directamente a PostgreSQL. |
-| API NestJS | Ejecutar las reglas transaccionales del monolito modular: cliente, carrito, orden, inventario, pago, facturación, logística, devoluciones y consulta de estado. |
-| Workers NestJS | Procesar el Outbox, reintentos, notificaciones, sincronización con POS y liberación de reservas sin bloquear el flujo HTTP. |
-| Job ERP NestJS | Generar y despachar los resúmenes CSV/XML que ERP-Core procesa cada 30 minutos. |
-| PostgreSQL | Ser la fuente de verdad de órdenes e inventario; garantizar reservas atómicas; almacenar auditoría append-only y trabajos del Transactional Outbox. |
-| Adaptadores externos | Traducir contratos y aislar fallas de POS, PayKlik, SAT, LogiExpress, notificaciones y ERP-Core. |
+| Canales de MegaStore | Iniciar, continuar y consultar compras desde web, aplicación móvil, centro de atención o tienda. El POS también recibe eventos desde SGO-Logic como sistema heredado. |
+| Acceso omnicanal | Proporcionar una entrada uniforme a las capacidades de SGO-Logic sin duplicar reglas de negocio en cada canal. |
+| Cliente y carrito omnicanal | Reconocer al cliente y conservar su intención de compra al cambiar de canal. |
+| Gestión y orquestación de órdenes | Controlar el ciclo completo de la orden, sus estados, cambios de entrega, devoluciones, reembolsos y compensaciones. |
+| Inventario y reservas | Consolidar existencias, reservar unidades de forma atómica y liberar reservas vencidas. |
+| Pagos y facturación | Registrar intentos de pago y garantizar el envío fiscal XML antes de confirmar la orden. |
+| Despacho, seguimiento y devoluciones | Coordinar preparación, entrega, seguimiento, cambios y logística inversa. |
+| Integración y conciliación | Traducir contratos y aislar fallas de POS, PayKlik, SAT, LogiExpress, notificaciones y ERP-Core. |
+| Procesamiento asíncrono | Ejecutar trabajos diferibles, reintentos, notificaciones y vencimientos sin bloquear el flujo principal. |
+| Persistencia central | Ser la fuente de verdad de órdenes e inventario, garantizar reservas consistentes y conservar auditoría y trabajos del Transactional Outbox. |
+| Servicios transversales | Aplicar seguridad, correlación, auditoría y observabilidad a todas las capacidades. |
 
 #### Estilos y patrones expresados
 
 | Estilo o patrón | Evidencia en la figura |
 |---|---|
-| Arquitectura modular evolutiva | Un único bloque API contiene módulos de dominio explícitos que inicialmente se despliegan juntos. |
-| Monolito modular | Cliente, carrito, órdenes, inventario, pagos, facturación y logística comparten una unidad de despliegue, pero conservan límites y contratos internos. |
-| Web-Queue-Worker | La API registra trabajos en el Outbox de PostgreSQL y los workers los procesan de forma independiente. |
+| Arquitectura modular evolutiva | Las capacidades de dominio mantienen límites explícitos y pueden extraerse sólo cuando nueva evidencia lo justifique. |
+| Monolito modular | Las capacidades principales y operativas se despliegan inicialmente como una unidad, pero conservan responsabilidades y contratos internos. |
+| Web-Queue-Worker | El flujo transaccional registra trabajos en el Outbox de la persistencia central y el bloque asíncrono los procesa independientemente. |
 | Puertos y adaptadores | Todos los sistemas externos se comunican mediante adaptadores; ninguno accede directamente a las tablas del núcleo. |
 | Procesamiento dirigido por eventos | Los cambios confirmados generan trabajos/eventos durables para notificaciones, POS y demás acciones diferibles. |
-| Persistencia central con consistencia fuerte | PostgreSQL protege las transacciones de órdenes, inventario y reservas, evitando vender dos veces la misma unidad. |
+| Persistencia central con consistencia fuerte | La persistencia central protege las transacciones de órdenes, inventario y reservas, evitando vender dos veces la misma unidad. |
 
 <!-- Al crear la versión visual en Draw.io, exportarla como PNG o SVG, guardarla en diagramas/exportaciones y sustituir este comentario por la referencia relativa a la imagen. Mantener el Mermaid como fuente versionable hasta la revisión final. -->
 
