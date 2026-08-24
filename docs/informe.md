@@ -24,11 +24,64 @@
 | Daniel Estuardo Salvatierra Macajola | CDU de cliente, carrito, inventario y orden | SGO-22 a SGO-26 |
 | Edison | CDU de pagos, facturación, ERP y logística | SGO-27 a SGO-31 |
 | Jaqueline Gabriela Calanche Rodriguez | Estado de orden, escenarios de calidad y despliegue | SGO-32 a SGO-34 |
-| TurtleRabbi | Componentes, bloques, decisiones, ADR y prototipo | SGO-35 a SGO-39 |
+| Jhonatan Ivan Guoz Tubac | Componentes, bloques, decisiones, ADR y prototipo | SGO-35 a SGO-39 |
 
 ## Tabla de contenido
 
-<!-- Generar o actualizar al exportar el Markdown. -->
+- [1. Resumen ejecutivo](#1-resumen-ejecutivo)
+- [2. Introducción](#2-introducción)
+- [3. Identificación del caso de negocio](#3-identificación-del-caso-de-negocio)
+  - [3.1 Objetivo, problema, sistema de interés y alcance](#31-objetivo-problema-sistema-de-interés-y-alcance)
+  - [3.2 Diagrama de casos de uso de negocio de alto nivel](#32-diagrama-de-casos-de-uso-de-negocio-de-alto-nivel)
+  - [3.3 Primera descomposición de los casos de uso de negocio](#33-primera-descomposición-de-los-casos-de-uso-de-negocio)
+- [4. Stakeholders y preocupaciones arquitectónicas](#4-stakeholders-y-preocupaciones-arquitectónicas)
+- [5. Características del sistema priorizadas](#5-características-del-sistema-priorizadas)
+- [6. Drivers de requisitos funcionales](#6-drivers-de-requisitos-funcionales)
+  - [6.1 Reconocer al cliente](#61-reconocer-al-cliente)
+  - [6.2 Gestionar carrito omnicanal](#62-gestionar-carrito-omnicanal)
+  - [6.3 Consultar disponibilidad de inventario](#63-consultar-disponibilidad-de-inventario)
+  - [6.4 Reservar y liberar inventario](#64-reservar-y-liberar-inventario)
+  - [6.5 Crear y confirmar una orden omnicanal](#65-crear-y-confirmar-una-orden-omnicanal)
+  - [6.6 Procesar pago](#66-procesar-pago)
+  - [6.7 Emitir factura electrónica](#67-emitir-factura-electrónica)
+  - [6.8 Sincronizar ventas con ERP-Core](#68-sincronizar-ventas-con-erp-core)
+  - [6.9 Gestionar despacho](#69-gestionar-despacho)
+  - [6.10 Gestionar devoluciones, cambios y reembolsos](#610-gestionar-devoluciones-cambios-y-reembolsos)
+  - [6.11 Consultar y comunicar el estado de una orden](#611-consultar-y-comunicar-el-estado-de-una-orden)
+- [7. Drivers de calidad](#7-drivers-de-calidad)
+- [8. Drivers de restricción](#8-drivers-de-restricción)
+- [9. Matrices de trazabilidad](#9-matrices-de-trazabilidad)
+  - [9.1 Matriz A: evidencia a driver](#91-matriz-a--evidencia-a-driver)
+  - [9.2 Matriz B: driver a decisión y vista](#92-matriz-b--driver-a-decisión-y-vista)
+  - [9.3 Matriz C: calidad a validación](#93-matriz-c--calidad-a-validación)
+- [10. Vistas arquitectónicas](#10-vistas-arquitectónicas)
+  - [10.1 Diagrama de contexto](#101-diagrama-de-contexto)
+  - [10.2 Diagrama de componentes](#102-diagrama-de-componentes)
+  - [10.3 Diagrama de despliegue](#103-diagrama-de-despliegue)
+  - [10.4 Diagrama de bloques](#104-diagrama-de-bloques)
+- [11. Justificación de decisiones arquitectónicas](#11-justificación-de-decisiones-arquitectónicas)
+  - [11.1 Línea base tecnológica](#111-línea-base-tecnológica)
+  - [11.2 Riesgos arquitectónicos](#112-riesgos-arquitectónicos)
+- [12. Registros de decisiones arquitectónicas — ADR](#12-registros-de-decisiones-arquitectónicas--adr)
+  - [ADR-001: arquitectura modular evolutiva](#adr-001--adoptar-una-arquitectura-modular-evolutiva-con-trabajadores-asíncronos)
+  - [ADR-002: adaptadores y cola durable](#adr-002--integrar-sistemas-externos-mediante-adaptadores-y-una-cola-durable-en-postgresql)
+  - [ADR-003: máquina de estados de la orden](#adr-003--orquestar-el-ciclo-de-la-orden-mediante-una-máquina-de-estados)
+  - [ADR-004: fuente relacional con consistencia fuerte](#adr-004--mantener-órdenes-e-inventario-en-una-fuente-relacional-con-consistencia-fuerte)
+  - [ADR-005: auditoría, seguridad y observabilidad](#adr-005--implementar-auditoría-append-only-seguridad-por-diseño-y-observabilidad-transversal)
+  - [ADR-006: contenedores portables on-premises](#adr-006--desplegar-contenedores-portables-on-premises-con-escalamiento-horizontal)
+  - [ADR-007: stack TypeScript con NestJS y Next.js](#adr-007--adoptar-un-stack-typescript-con-nestjs-y-nextjs)
+- [13. Prototipo arquitectónico](#13-prototipo-arquitectónico)
+  - [13.1 Flujo principal del sistema](#131-flujo-principal-del-sistema)
+  - [13.2 Exploración e identificación](#132-exploración-e-identificación)
+  - [13.3 Carrito, disponibilidad y reserva](#133-carrito-disponibilidad-y-reserva)
+  - [13.4 Confirmación, pago y facturación](#134-confirmación-pago-y-facturación)
+  - [13.5 Consulta, despacho y seguimiento](#135-consulta-despacho-y-seguimiento)
+  - [13.6 Trazabilidad del prototipo](#136-trazabilidad-del-prototipo)
+- [14. Conclusiones y evolución](#14-conclusiones-y-evolución)
+- [15. Referencias](#15-referencias)
+- [Apéndice A. Glosario](#apéndice-a-glosario)
+- [Apéndice B. Inventario de artefactos](#apéndice-b-inventario-de-artefactos)
+- [Revisión final de la estructura del DDA](#revisión-final-de-la-estructura-del-dda)
 
 ## 1. Resumen ejecutivo
 
@@ -94,7 +147,7 @@ Para garantizar el cumplimiento de las restricciones operativas y presupuestaria
 
 ### 3.2 Diagrama de casos de uso de negocio de alto nivel
 
-![Texto alternativo](../diagramas/exportaciones/CUN.png)
+![Diagrama de casos de uso de negocio de alto nivel](../diagramas/exportaciones/cun/CUN.png)
 El diagrama presenta el Caso de Uso de Negocio (CUN) de alto nivel de SGO-Logic, delimitando la frontera del sistema y sus actores.
 
 **Actores primarios** : Cliente, Centro de Atención, Logística y Finanzas.
@@ -119,7 +172,7 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 
 #### CUN-01 — Realizar compra omnicanal
 
-![Descomposición CUN-01](../diagramas/exportaciones/CUN01.png)
+![Descomposición CUN-01](../diagramas/exportaciones/cun/CUN01.png)
 
 **Actor:** Cliente. **Canales:** POS, web, aplicación y centro de atención.
 
@@ -133,7 +186,7 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 
 #### CUN-02 — Gestionar pago de la orden
 
-![Descomposición CUN-02](../diagramas/exportaciones/CUN02.png)
+![Descomposición CUN-02](../diagramas/exportaciones/cun/CUN02.png)
 
 **Actor:** Cliente. **Sistema externo:** PayKlik.
 
@@ -147,7 +200,7 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 
 #### CUN-03 — Despachar y entregar pedido
 
-![Descomposición CUN-03](../diagramas/exportaciones/CUN03.png)
+![Descomposición CUN-03](../diagramas/exportaciones/cun/CUN03.png)
 
 **Actores:** Cliente, Personal de logística. **Sistema externo:** LogiExpress.
 
@@ -164,7 +217,7 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 
 #### CUN-04 — Emitir documentación fiscal
 
-![Descomposición CUN-04](../diagramas/exportaciones/CUN04.png)
+![Descomposición CUN-04](../diagramas/exportaciones/cun/CUN04.png)
 
 **Actor:** Cliente. **Sistema externo:** SAT.
 
@@ -180,7 +233,7 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 
 #### CUN-05 — Gestionar estado de la orden
 
-![Descomposición CUN-05](../diagramas/exportaciones/CUN05.png)
+![Descomposición CUN-05](../diagramas/exportaciones/cun/CUN05.png)
 
 **Actores:** Cliente, Centro de atención. **Sistema externo:** Proveedor de notificaciones.
 
@@ -195,7 +248,7 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 
 #### CUN-06 — Gestionar devoluciones, cambios y reembolsos
 
-![Descomposición CUN-06](../diagramas/exportaciones/CUN06.png)
+![Descomposición CUN-06](../diagramas/exportaciones/cun/CUN06.png)
 
 **Actores:** Cliente, Centro de atención. **Sistema externo:** Proveedor de pagos.
 
@@ -211,7 +264,7 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 
 #### CUN-07 — Conciliar y sincronizar ventas
 
-![Descomposición CUN-07](../diagramas/exportaciones/CUN07.png)
+![Descomposición CUN-07](../diagramas/exportaciones/cun/CUN07.png)
 
 **Actores:** Finanzas, Planificador (cada 30 minutos). **Sistema externo:** ERP-Core.
 
@@ -227,7 +280,7 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 
 #### CUN-08 — Gestionar inventario y disponibilidad
 
-![Descomposición CUN-08](../diagramas/exportaciones/CUN08.png)
+![Descomposición CUN-08](../diagramas/exportaciones/cun/CUN08.png)
 
 **Actores:** Tiendas y POS, Centros de distribución.
 
@@ -286,7 +339,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 ### 6.1 Reconocer al cliente
 
-![Reconocer al cliente - CDU-01](../diagramas/exportaciones/CDU-01.png)
+![Reconocer al cliente - CDU-01](../diagramas/exportaciones/cdu-drivers/CDU-01.png)
 
 |Campo | Descripción |
 |:---:|---|
@@ -304,7 +357,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 ### 6.2 Gestionar carrito omnicanal
 
-![Gestionar carrito omnicanal - CDU-02](../diagramas/exportaciones/CDU-02.png)
+![Gestionar carrito omnicanal - CDU-02](../diagramas/exportaciones/cdu-drivers/CDU-02.png)
 
 | Campo | Descripción |
 |:---:|---|
@@ -322,7 +375,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 ### 6.3 Consultar disponibilidad de inventario
 
-![Consultar disponibilidad de inventario - CDU-03](../diagramas/exportaciones/CDU-03.png)
+![Consultar disponibilidad de inventario - CDU-03](../diagramas/exportaciones/cdu-drivers/CDU-03.png)
 
 | Campo | Descripción |
 |:---:|---|
@@ -340,7 +393,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 ### 6.4 Reservar y liberar inventario
 
-![Reservar y liberar inventario - CDU-04](../diagramas/exportaciones/CDU-04.png)
+![Reservar y liberar inventario - CDU-04](../diagramas/exportaciones/cdu-drivers/CDU-04.png)
 
 | Campo | Descripción |
 |---|---|
@@ -358,7 +411,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 ### 6.5 Crear y confirmar una orden omnicanal
 
-![Crear y confirmar una orden omnicanal - CDU-05](../diagramas/exportaciones/CDU-05.png)
+![Crear y confirmar una orden omnicanal - CDU-05](../diagramas/exportaciones/cdu-drivers/CDU-05.png)
 
 | Campo | Descripción |
 |---|---|
@@ -391,7 +444,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 ### 6.11 Consultar y comunicar el estado de una orden
 
-![Consultar y comunicar el estado de una orden - CDU-11](../diagramas/exportaciones/CDU-11.png)
+![Consultar y comunicar el estado de una orden - CDU-11](../diagramas/exportaciones/cdu-drivers/CDU-11.png)
 
 | Campo | Descripción |
 |---|---|
@@ -554,7 +607,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 ## 10. Vistas arquitectónicas
 
 ### 10.1 Diagrama de contexto
-![Diagrama de despliegue](../diagramas/exportaciones/Contexto/Contexto.png)
+![Diagrama de contexto](../diagramas/exportaciones/Contexto/Contexto.png)
 
 ### 10.2 Diagrama de componentes
 <!-- Responsable: TurtleRabbi | Linear: SGO-35 -->
@@ -780,8 +833,99 @@ Los siguientes ADR registran las decisiones arquitectónicas iniciales adoptadas
 
 ## 13. Prototipo arquitectónico
 
-<!-- Responsable: TurtleRabbi | Linear: SGO-39 -->
-<!-- Integrar capturas y explicar el flujo: cliente, carrito, inventario, orden, pago, facturación, despacho y seguimiento. -->
+El prototipo presenta la experiencia de compra omnicanal de SGO-Logic mediante mockups de alto nivel no funcionales. Las pantallas muestran la continuidad entre la tienda en línea, la identificación del cliente, el carrito, la reserva de productos, la confirmación de la orden y su seguimiento posterior. Su propósito es validar el recorrido y su correspondencia con las capacidades arquitectónicas, no implementar comportamiento ni lógica ejecutable.
+
+### 13.1 Flujo principal del sistema
+
+```mermaid
+flowchart LR
+    tienda["Explorar tienda"] --> producto["Consultar producto"]
+    producto --> cliente["Identificar al cliente"]
+    cliente --> carrito["Gestionar carrito"]
+    carrito --> disponibilidad["Consultar disponibilidad"]
+    disponibilidad --> reserva["Reservar productos"]
+    reserva --> orden["Confirmar orden"]
+    orden --> pago["Procesar pago"]
+    pago --> factura["Emitir factura"]
+    factura --> pedidos["Consultar Mis pedidos"]
+    pedidos --> despacho["Preparar y despachar"]
+    despacho --> seguimiento["Seguir la orden"]
+```
+
+El cliente explora el catálogo y consulta el detalle de un producto. Al continuar con la compra se identifica para recuperar su contexto omnicanal, administra el carrito y consulta la disponibilidad consolidada. SGO-Logic reserva las unidades seleccionadas, crea la orden, procesa el pago y presenta la factura electrónica. La orden queda disponible en **Mis pedidos**, desde donde el cliente consulta su preparación y seguimiento.
+
+### 13.2 Exploración e identificación
+
+![Tienda en línea de MegaStore](../diagramas/exportaciones/mockups/00a-tienda-en-linea.png)
+
+**Figura 13-1. Tienda en línea.** Presenta el catálogo, las categorías y las opciones de disponibilidad omnicanal que conducen al detalle de un producto.
+
+![Detalle de un producto](../diagramas/exportaciones/mockups/00b-detalle-producto.png)
+
+**Figura 13-2. Detalle del producto.** Permite consultar información, disponibilidad inicial y agregar el producto al carrito.
+
+![Inicio de sesión](../diagramas/exportaciones/mockups/01-inicio-sesion.png)
+
+**Figura 13-3. Identificación del cliente.** Reconoce al cliente y recupera su contexto de compra entre canales, de acuerdo con CDU-01.
+
+### 13.3 Carrito, disponibilidad y reserva
+
+![Carrito omnicanal](../diagramas/exportaciones/mockups/02-carrito-omnicanal.png)
+
+**Figura 13-4. Carrito omnicanal.** Consolida los productos seleccionados y permite continuar la compra desde cualquier canal, de acuerdo con CDU-02.
+
+![Disponibilidad de productos](../diagramas/exportaciones/mockups/03-disponibilidad-productos.png)
+
+**Figura 13-5. Disponibilidad de productos.** Presenta existencias y opciones de preparación por ubicación, de acuerdo con CDU-03.
+
+![Productos reservados](../diagramas/exportaciones/mockups/04-productos-reservados.png)
+
+**Figura 13-6. Productos reservados.** Confirma la reserva temporal y permite seleccionar el método de entrega, de acuerdo con CDU-04.
+
+### 13.4 Confirmación, pago y facturación
+
+![Confirmación de la orden](../diagramas/exportaciones/mockups/05-confirmacion-orden.png)
+
+**Figura 13-7. Confirmación de la orden.** Resume cliente, entrega, reserva y total antes de crear la orden, de acuerdo con CDU-05.
+
+![Pago de la orden](../diagramas/exportaciones/mockups/06-pago-orden.png)
+
+**Figura 13-8. Pago de la orden.** Presenta los medios de pago, la protección de datos sensibles y la contingencia ante una falla de PayKlik, en correspondencia con CDU-06.
+
+![Facturación electrónica](../diagramas/exportaciones/mockups/07-facturacion-electronica.png)
+
+**Figura 13-9. Facturación electrónica.** Muestra el documento fiscal, su certificación ante la SAT y las opciones de descarga, en correspondencia con CDU-07.
+
+### 13.5 Consulta, despacho y seguimiento
+
+![Listado de pedidos](../diagramas/exportaciones/mockups/10-mis-pedidos.png)
+
+**Figura 13-10. Mis pedidos.** Centraliza las órdenes del cliente y proporciona acceso a su estado, factura y acciones postventa, en correspondencia con CDU-10 y CDU-11.
+
+![Detalle del pedido en preparación](../diagramas/exportaciones/mockups/08-detalle-pedido-preparacion.png)
+
+**Figura 13-11. Pedido en preparación.** Presenta el origen de despacho, sus etapas y la condición para modificar el método de entrega, en correspondencia con CDU-09.
+
+![Seguimiento de la orden](../diagramas/exportaciones/mockups/09-seguimiento-orden.png)
+
+**Figura 13-12. Seguimiento de la orden.** Muestra el estado consolidado, los eventos logísticos y las notificaciones sin bloquear el flujo principal, de acuerdo con CDU-11.
+
+### 13.6 Trazabilidad del prototipo
+
+| Pantalla | Capacidad representada | CDU relacionado | Continuación principal |
+|---|---|---|---|
+| Tienda en línea | Explorar catálogo y localizar productos | CDU-02 y CDU-03 | Detalle del producto |
+| Detalle del producto | Consultar disponibilidad y agregar al carrito | CDU-02 y CDU-03 | Identificación del cliente |
+| Inicio de sesión | Reconocer al cliente y recuperar su contexto | CDU-01 | Carrito omnicanal |
+| Carrito omnicanal | Mantener la intención de compra entre canales | CDU-02 | Disponibilidad de productos |
+| Disponibilidad de productos | Consultar existencias consolidadas | CDU-03 | Productos reservados |
+| Productos reservados | Reservar unidades y seleccionar entrega | CDU-04 | Confirmación de la orden |
+| Confirmación de la orden | Crear la orden en estado pendiente de pago | CDU-05 | Pago de la orden |
+| Pago de la orden | Procesar y auditar el intento de pago | CDU-06 | Facturación electrónica |
+| Facturación electrónica | Emitir y certificar el XML fiscal | CDU-07 | Mis pedidos |
+| Mis pedidos | Consultar órdenes y acceder a acciones postventa | CDU-10 y CDU-11 | Detalle del pedido |
+| Detalle del pedido | Consultar preparación y condiciones de entrega | CDU-09 y CDU-11 | Seguimiento de la orden |
+| Seguimiento de la orden | Consultar estados, eventos y notificaciones | CDU-11 | Entrega de la orden |
 
 ## 14. Conclusiones y evolución
 
