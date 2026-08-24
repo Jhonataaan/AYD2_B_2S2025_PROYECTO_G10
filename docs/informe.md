@@ -556,129 +556,9 @@ La Figura 10-4 presenta SGO-Logic como una vista lógica de alto nivel orientada
 
 > **Notación:** UML 2.5.1 no define un tipo formal denominado “diagrama de bloques”; por ello, el siguiente diagrama se declara como notación complementaria para versionar esta vista. La versión final exportada desde Draw.io deberá conservar los mismos elementos y relaciones, representar las unidades de software mediante componentes UML y distinguir los demás elementos con estereotipos como `<<database>>`, `<<external system>>` y `<<channel>>`, acompañados de una leyenda.
 
-```mermaid
-%%{init: {
-  "theme": "base",
-  "flowchart": {
-    "defaultRenderer": "elk",
-    "htmlLabels": true,
-    "nodeSpacing": 40,
-    "rankSpacing": 55,
-    "curve": "basis"
-  }
-}}%%
-flowchart TB
-    subgraph channels ["Canales de MegaStore"]
-        direction LR
-        web["Sitio web"]
-        mobile["Aplicación móvil"]
-        pos["POS locales<br/>Canal y sistema heredado"]
-        contactCenter["Centro de atención"]
-        web ~~~ mobile ~~~ pos ~~~ contactCenter
-    end
+![Diagrama de bloques de SGO-Logic](../diagramas/exportaciones/bloques/Diagrama%20de%20bloques.png)
 
-    omnichannelAccess["Acceso omnicanal"]
-
-    subgraph sgoLogic ["SGO-Logic"]
-        direction TB
-
-        subgraph businessCapabilities ["Capacidades principales"]
-            direction LR
-            customerCart["Cliente y carrito<br/>omnicanal"]
-            orders["Gestión y orquestación<br/>de órdenes"]
-            inventory["Inventario y<br/>reservas"]
-            customerCart ~~~ orders ~~~ inventory
-        end
-
-        subgraph operationalCapabilities ["Capacidades operativas"]
-            direction LR
-            paymentFiscal["Pagos y<br/>facturación"]
-            logistics["Despacho, seguimiento<br/>y devoluciones"]
-            integration["Integración y<br/>conciliación"]
-            paymentFiscal ~~~ logistics ~~~ integration
-        end
-
-        asyncProcessing["Procesamiento asíncrono<br/>Trabajos, reintentos y notificaciones"]
-        persistence[("Persistencia central<br/>Órdenes, inventario, reservas, auditoría y Outbox")]
-        crosscutting["Servicios transversales<br/>Seguridad, auditoría y observabilidad"]
-        asyncProcessing ~~~ persistence ~~~ crosscutting
-    end
-
-    subgraph externalSystems ["Sistemas externos y legado"]
-        direction LR
-        payKlik["PayKlik"]
-        sat["SAT"]
-        logiExpress["LogiExpress"]
-        notificationProvider["Proveedor de<br/>notificaciones"]
-        erpCore["ERP-Core AS/400"]
-        payKlik ~~~ sat ~~~ logiExpress ~~~ notificationProvider ~~~ erpCore
-    end
-
-    web --> omnichannelAccess
-    mobile --> omnichannelAccess
-    pos --> omnichannelAccess
-    contactCenter --> omnichannelAccess
-
-    omnichannelAccess --> customerCart
-    omnichannelAccess --> orders
-    customerCart --> orders
-    orders <-->|"Consulta, reserva y liberación"| inventory
-    orders --> paymentFiscal
-    orders --> logistics
-    orders --> integration
-    paymentFiscal --> integration
-    logistics --> integration
-
-    customerCart --> persistence
-    orders --> persistence
-    inventory --> persistence
-    paymentFiscal --> persistence
-    logistics --> persistence
-    integration --> persistence
-
-    orders -.->|"Registra trabajos"| asyncProcessing
-    asyncProcessing <-->|"Reclama y actualiza Outbox"| persistence
-    asyncProcessing -->|"Ejecuta acciones diferibles"| integration
-
-    customerCart -.-> crosscutting
-    orders -.-> crosscutting
-    inventory -.-> crosscutting
-    paymentFiscal -.-> crosscutting
-    logistics -.-> crosscutting
-    integration -.-> crosscutting
-    asyncProcessing -.-> crosscutting
-
-    integration -.->|"Autorización y consulta de pago"| payKlik
-    integration -.->|"Factura XML"| sat
-    integration -.->|"Guías, despacho y entrega"| logiExpress
-    integration -.->|"SMS, correo y push"| notificationProvider
-    integration -.->|"CSV o XML cada 30 minutos"| erpCore
-    integration -.->|"Eventos, errores y reintentos"| pos
-
-    classDef channel fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:1.5px
-    classDef access fill:#E1F5FE,stroke:#0277BD,color:#01579B,stroke-width:2px
-    classDef business fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:1.5px
-    classDef operation fill:#FFF3E0,stroke:#EF6C00,color:#E65100,stroke-width:1.5px
-    classDef async fill:#FFF8E1,stroke:#F9A825,color:#F57F17,stroke-width:1.5px
-    classDef data fill:#EDE7F6,stroke:#5E35B1,color:#311B92,stroke-width:1.5px
-    classDef transversal fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C,stroke-width:1.5px
-    classDef external fill:#ECEFF1,stroke:#455A64,color:#263238,stroke-width:1.5px
-
-    class web,mobile,pos,contactCenter channel
-    class omnichannelAccess access
-    class customerCart,orders,inventory business
-    class paymentFiscal,logistics,integration operation
-    class asyncProcessing async
-    class persistence data
-    class crosscutting transversal
-    class payKlik,sat,logiExpress,notificationProvider,erpCore external
-
-    style channels fill:#F8FBFF,stroke:#90CAF9,stroke-width:1px
-    style sgoLogic fill:#FFFFFF,stroke:#37474F,stroke-width:2px
-    style businessCapabilities fill:#F7FCF7,stroke:#A5D6A7,stroke-width:1px
-    style operationalCapabilities fill:#FFFBF5,stroke:#FFCC80,stroke-width:1px
-    style externalSystems fill:#FAFAFA,stroke:#B0BEC5,stroke-width:1px
-```
+[Fuente editable en Draw.io](../diagramas/exportaciones/bloques/Diagrama%20de%20bloques.drawio.png)
 
 **Figura 10-4. Diagrama de bloques de SGO-Logic.** Las flechas continuas representan colaboración interna y acceso transaccional; las flechas punteadas dentro de SGO-Logic representan responsabilidades asíncronas o transversales; las flechas punteadas hacia sistemas externos representan integraciones aisladas sujetas a timeout, reintento e idempotencia. El POS cumple una doble función: es canal de tienda y sistema heredado receptor de eventos.
 
@@ -709,7 +589,6 @@ flowchart TB
 | Procesamiento dirigido por eventos | Los cambios confirmados generan trabajos/eventos durables para notificaciones, POS y demás acciones diferibles. |
 | Persistencia central con consistencia fuerte | La persistencia central protege las transacciones de órdenes, inventario y reservas, evitando vender dos veces la misma unidad. |
 
-<!-- Al crear la versión visual en Draw.io, exportarla como PNG o SVG, guardarla en diagramas/exportaciones y sustituir este comentario por la referencia relativa a la imagen. Mantener el Mermaid como fuente versionable hasta la revisión final. -->
 
 ## 11. Justificación de decisiones arquitectónicas
 
