@@ -23,7 +23,7 @@
 | Javier Andrés Velásquez Bonilla | Stakeholders, características, restricciones y trazabilidad | SGO-16 a SGO-21 |
 | Daniel Estuardo Salvatierra Macajola | CDU de cliente, carrito, inventario y orden | SGO-22 a SGO-26 |
 | Edison | CDU de pagos, facturación, ERP y logística | SGO-27 a SGO-31 |
-| Jaqueline Calanche | Estado de orden, escenarios de calidad y despliegue | SGO-32 a SGO-34 |
+| Jaqueline Gabriela Calanche Rodriguez | Estado de orden, escenarios de calidad y despliegue | SGO-32 a SGO-34 |
 | TurtleRabbi | Componentes, bloques, decisiones, ADR y prototipo | SGO-35 a SGO-39 |
 
 ## Tabla de contenido
@@ -42,17 +42,203 @@
 
 ### 3.1 Objetivo, problema, sistema de interés y alcance
 
-<!-- Responsable: Daniel Abraham | Linear: SGO-11 -->
+#### Objetivo omnicanal
+
+MegaStore busca ofrecer una experiencia de compra unificada e integrada. El objetivo estratégico consiste en permitir que un cliente inicie, continúe y complete una transacción de manera indistinta a través de cualquiera de los canales disponibles, tiendas físicas, sitio web, aplicación móvil o centro de atención telefónica. Para ello, el sistema debe garantizar el reconocimiento del cliente y la continuidad en la intención de compra, sin importar el punto de contacto inicial o posterior.
+
+Como lo establece la Dirección de Comercialización, MegaStore requiere erradicar la operación fragmentada por canales independientes. Aunque la arquitectura subyacente involucre múltiples plataformas heterogéneas, la interacción percibida por el usuario debe estructurarse como un flujo único y coherente.
+
+A partir de este imperativo estratégico surge la iniciativa SGO-Logic (Sistema de Gestión de Órdenes y Logística Omnicanal), cuyo propósito es centralizar la coordinación del ciclo de vida completo de las órdenes desde su creación hasta su entrega o devolución independientemente del canal de origen.
+
+---
+
+#### Problema por resolver
+
+La infraestructura operativa actual de MegaStore se fundamenta en sistemas y procedimientos desarrollados de forma aislada, carentes de una arquitectura unificada:
+
+- **Desconexión en el inventario y ventas locales:** Cada una de las 32 tiendas gestiona sus registros de ventas e inventario de manera independiente del canal de comercio electrónico. Ante una orden en línea, el área de logística debe realizar verificaciones telefónicas manuales tienda por tienda para confirmar existencias, lo que genera demoras operativas significativas.
+- **Ineficiencia en la atención posventa:** El procesamiento de devoluciones y cambios toma hasta siete días hábiles, debido a que el personal de servicio al cliente carece de una visibilidad consolidada que integre la compra, el pago, el despacho y la entrega de cada orden.
+- **Conciliación financiera manual:** El departamento de finanzas debe procesar manualmente hojas de cálculo procedentes de diversos canales y sucursales para consolidar las ventas. La identificación e investigación de discrepancias requiere intervención manual, retrasando el cierre contable y la emisión de reportes gerenciales.
+- **Ausencia de visibilidad centralizada:** No existe una plataforma central que provea una vista unificada del estado de los inventarios, ubicaciones, reservas y movimientos en tiempo real a través de las 32 tiendas y los dos centros de distribución.
+- **Información del cliente fragmentada:** El centro de atención telefónica carece de una herramienta consolidada para consultar el historial de compras, incidencias y devoluciones de los usuarios.
+
+Esta fragmentación impacta negativamente tanto en la eficiencia operativa como en los ingresos. Durante el último evento de Black Friday, la indisponibilidad de la pasarela de pagos por un periodo de 45 minutos resultó en pérdidas estimadas en USD 150,000. Considerando que para el próximo evento se proyecta un incremento de demanda de hasta ocho veces el volumen habitual, SGO-Logic se plantea como la solución tecnológica para orquestar y consolidar la información de órdenes, inventario, pagos y logística entre canales, eliminando la dependencia de integraciones punto a punto entre sistemas heredados.
+
+---
+
+#### Sistema de interés
+
+El sistema de interés es SGO-Logic, concebido como la capa middleware de orquestación para la gestión omnicanal de órdenes y logística. Su función principal es actuar como intermediario entre los canales de cara al cliente (sistema POS en tiendas, portal web, aplicación móvil y centro de atención) y los sistemas de soporte internos y externos de MegaStore (ERP-Core, PayKlik, LogiExpress, la SAT y el servicio de notificaciones). De este modo, SGO-Logic asegura la existencia de una única fuente de verdad para el estado de cada orden a lo largo de todo el ecosistema.
+
+Entre sus responsabilidades clave, SGO-Logic debe:
+- Mantener la persistencia unificada del carrito de compras.
+- Validar y reservar existencias de inventario con carácter previo a la confirmación de la venta.
+- Orquestar las transacciones de pago, incorporando mecanismos de tolerancia a fallas ante eventuales interrupciones de proveedores externos.
+- Coordinar la generación y flujo de la documentación fiscal exigida.
+- Asignar y gestionar el despacho desde múltiples orígenes (centro de distribución, tienda física o retiro en sucursal).
+- Exponer el estado de las órdenes en tiempo real para consulta de los clientes y del personal de atención.
+
+---
+
+#### Alcance y límites del sistema
+
+Para garantizar el cumplimiento de las restricciones operativas y presupuestarias definidas por la Junta Directiva de MegaStore, se establecen claramente las fronteras de responsabilidad de SGO-Logic respecto a los sistemas *legacy* y servicios de terceros:
+
+- **ERP-Core (AS/400):** La plataforma contable y financiera no será objeto de modificación ni reemplazo. SGO-Logic se integrará con este sistema exclusivamente mediante la transmisión asíncrona por lotes (archivos CSV o XML) a intervalos de 30 minutos.
+- **Sistemas POS:** Los sistemas de punto de venta desplegados en las 32 tiendas mantendrán su operación. SGO-Logic les notificará eventos y gestionará la reintentabilidad ante errores, sin sustituir la lógica de procesamiento interno de cada POS.
+- **Pasarela de Pagos (PayKlik):** PayKlik se mantiene como el procesador exclusivo de pagos con tarjeta. SGO-Logic no implementará un motor de procesamiento de pagos propio; únicamente auditará y orquestará las solicitudes hacia PayKlik, aplicando políticas de resiliencia operativa.
+- **Proveedor de Logística (LogiExpress):** LogiExpress conservará la responsabilidad de la logística externa, incluyendo la emisión de guías de rastreo y la gestión de entregas. SGO-Logic coordinará la transmisión de datos sin asumir operaciones de transporte directo.
+- **Emisión Fiscal (SAT):** El proceso formal de facturación electrónica se mantiene bajo los esquemas regulados por la Superintendencia de Administración Tributaria (SAT). SGO-Logic preparará y transmitirá la información requerida sin alterar el flujo normativo vigente.
+- **Servicios de Notificación de Terceros:** La infraestructura de envío de notificaciones (SMS, correo electrónico, mensajes push) opera de manera externa a MegaStore. Aunque SGO-Logic consumirá estos servicios para informar a los clientes, la eventual indisponibilidad del proveedor de notificaciones no afectará ni interrumpirá el ciclo de vida principal de las órdenes.
+
 
 ### 3.2 Diagrama de casos de uso de negocio de alto nivel
 
-<!-- Responsable: Daniel Abraham | Linear: SGO-12 -->
-<!-- Insertar imagen desde ../diagramas/exportaciones/ y explicar actores y procesos. -->
+![Texto alternativo](../diagramas/exportaciones/CUN.png)
+El diagrama presenta el Caso de Uso de Negocio (CUN) de alto nivel de SGO-Logic, delimitando la frontera del sistema y sus actores.
+
+**Actores primarios** : Cliente, Centro de Atención, Logística y Finanzas.
+
+**Actores secundarios** : PayKlik, SAT, LogiExpress y ERP-Core.
+
+**Procesos de negocio identificados:**
+
+- Realizar compra omnicanal (CUN-01)
+- Gestionar pago de la orden (CUN-02)
+- Despachar y entregar pedido (CUN-03)
+- Emitir documentación fiscal (CUN-04)
+- Consultar estado de orden (CUN-05)
+- Gestionar devolución y reembolso (CUN-06)
+- Conciliar ventas (CUN-07) — proceso interno, sin actor externo asociado.
+- Gestionar inventario y disponibilidad (CUN-08) — proceso interno, sin actor externo asociado.
+
+Estos ocho procesos constituyen el punto de partida para la primera descomposición de los CUN y para las matrices de trazabilidad del DDA.
 
 ### 3.3 Primera descomposición de los casos de uso de negocio
 
-<!-- Responsable: Daniel Abraham | Linear: SGO-13 -->
-<!-- Insertar el diagrama y explicar la relación entre CUN y CDU. -->
+
+#### CUN-01 — Realizar compra omnicanal
+
+![Descomposición CUN-01](../diagramas/exportaciones/CUN01.png)
+
+**Actor:** Cliente. **Canales:** POS, web, aplicación y centro de atención.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-01.1 | Reconocer cliente | include | CUN-01 |
+| CUN-01.2 | Gestionar carrito omnicanal | include | CUN-01 |
+| CUN-01.3 | Crear y confirmar orden | include | CUN-01 |
+
+
+
+#### CUN-02 — Gestionar pago de la orden
+
+![Descomposición CUN-02](../diagramas/exportaciones/CUN02.png)
+
+**Actor:** Cliente. **Sistema externo:** PayKlik.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-02.1 | Seleccionar método de pago | include | CUN-02 |
+| CUN-02.2 | Procesar pago | include | CUN-02 |
+| CUN-02.3 | Registrar y auditar intento | include | CUN-02 |
+| CUN-02.4 | Conservar orden ante fallo | extend | CUN-02 |
+| CUN-02.5 | Reintentar pago | extend | CUN-02 |
+
+#### CUN-03 — Despachar y entregar pedido
+
+![Descomposición CUN-03](../diagramas/exportaciones/CUN03.png)
+
+**Actores:** Cliente, Personal de logística. **Sistema externo:** LogiExpress.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-03.1 | Determinar origen de despacho | include | CUN-03 |
+| CUN-03.2 | Preparar pedido | include | CUN-03 |
+| CUN-03.7 | Confirmar entrega o recogida | include | CUN-03 |
+| CUN-03.3 | Despachar para entrega a domicilio | include | CUN-03.5 |
+| CUN-03.5 | Generar guía de envío | — | (incluido por CUN-03.3) |
+| CUN-03.6 | Recibir estado de entrega | include | LogiExpress |
+| CUN-03.4 | Habilitar recogida por el cliente | extend | CUN-03 |
+| CUN-03.8 | Modificar método de entrega | extend | CUN-03 |
+
+#### CUN-04 — Emitir documentación fiscal
+
+![Descomposición CUN-04](../diagramas/exportaciones/CUN04.png)
+
+**Actor:** Cliente. **Sistema externo:** SAT.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-04.1 | Generar factura electrónica XML | include | CUN-04 |
+| CUN-04.2 | Validar CUI y serie autorizada | include | CUN-04 |
+| CUN-04.3 | Enviar XML a SAT | include | CUN-04 |
+| CUN-04.4 | Procesar respuesta de SAT | include | CUN-04 / SAT |
+| CUN-04.5 | Enviar factura al cliente | extend (si SAT autoriza) | CUN-04.4 |
+| CUN-04.6 | Manejar rechazo o indisponibilidad | extend | CUN-04.4 |
+| CUN-04.7 | Corregir documento fiscal | extend (si SAT rechaza) | CUN-04.4 |
+
+#### CUN-05 — Gestionar estado de la orden
+
+![Descomposición CUN-05](../diagramas/exportaciones/CUN05.png)
+
+**Actores:** Cliente, Centro de atención. **Sistema externo:** Proveedor de notificaciones.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-05.1 | Consultar estado de la orden | extend | CUN-05 |
+| CUN-05.2 | Buscar orden | include | CUN-05.1 |
+| CUN-05.3 | Mostrar historial de estados | include | CUN-05.1 |
+| CUN-05.6 | Escalar consulta a soporte | extend | CUN-05.1 |
+| CUN-05.4 | Notificar confirmación, preparación, tránsito y entrega | extend | CUN-05 |
+| CUN-05.5 | Notificar incidencia | extend | CUN-05.4 |
+
+#### CUN-06 — Gestionar devoluciones, cambios y reembolsos
+
+![Descomposición CUN-06](../diagramas/exportaciones/CUN06.png)
+
+**Actores:** Cliente, Centro de atención. **Sistema externo:** Proveedor de pagos.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-06.1 | Registrar solicitud | include | CUN-06 |
+| CUN-06.2 | Vincular con la venta original | include | CUN-06 |
+| CUN-06.3 | Validar elegibilidad | include | CUN-06 |
+| CUN-06.4 | Procesar devolución | extend | CUN-06 |
+| CUN-06.5 | Procesar cambio | extend | CUN-06 |
+| CUN-06.6 | Procesar reembolso | extend | CUN-06 |
+| CUN-06.7 | Rechazar solicitud | extend | CUN-06 |
+
+#### CUN-07 — Conciliar y sincronizar ventas
+
+![Descomposición CUN-07](../diagramas/exportaciones/CUN07.png)
+
+**Actores:** Finanzas, Planificador (cada 30 minutos). **Sistema externo:** ERP-Core.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-07.1 | Consolidar ventas por canal | include | CUN-07 |
+| CUN-07.2 | Generar resumen CSV o XML | include | CUN-07 |
+| CUN-07.3 | Enviar resumen a ERP-Core | include | CUN-07 / ERP-Core |
+| CUN-07.4 | Registrar evidencia de sincronización | include | CUN-07.7 |
+| CUN-07.5 | Detectar diferencias | extend | CUN-07.3 |
+| CUN-07.6 | Investigar discrepancia | extend | CUN-07.5 |
+| CUN-07.7 | Manejar error y reintentar | include | CUN-07.3, CUN-07.4 |
+
+#### CUN-08 — Gestionar inventario y disponibilidad
+
+![Descomposición CUN-08](../diagramas/exportaciones/CUN08.png)
+
+**Actores:** Tiendas y POS, Centros de distribución.
+
+| ID | Nombre | Relación | Relacionado con |
+| --- | --- | --- | --- |
+| CUN-08.1 | Consultar existencias, ubicaciones y reservas | include | CUN-08 |
+| CUN-08.2 | Registrar entradas y salidas de inventario | include | CUN-08 |
+| CUN-08.3 | Reservar inventario | extend | CUN-08 |
+| CUN-08.4 | Liberar inventario | extend | CUN-08.3 |
+
+**Relación con los CDU:** cada sub-caso de uso de negocio listado en esta sección será el punto de partida para los Casos de Uso del Sistema (CDU) expandidos que se documentarán en el ticket correspondiente de otro integrante del equipo, manteniendo los mismos identificadores (CUN-0X.Y) referenciados desde el CDU respectivo.
 
 ## 4. Stakeholders y preocupaciones arquitectónicas
 
@@ -99,19 +285,94 @@
 Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descripción textual con objetivo, actores, precondiciones, disparador, flujo principal, alternativas, excepciones, postcondiciones y reglas de negocio.
 
 ### 6.1 Reconocer al cliente
-<!-- Responsable: Daniel Estuardo | Linear: SGO-22 -->
+
+![Reconocer al cliente - CDU-01](../diagramas/exportaciones/CDU-01.png)
+
+|Campo | Descripción |
+|:---:|---|
+| ID y nombre | CDU-01 - Reconocer al cliente|
+| CUN de origen | CUN-01 - Realizar compra omnicanal |
+| objetivo | Autenticar o identificar al cliente de forma precisa a través de cualquiera de los canales de atención, garantizando la continuidad de su contexto de compra en la capa middleware SGO-Logic sin duplicar perfiles. |
+| Actores | Cliente, Cajero/Vendedor, Agente del centro de atención, SGO-Logic |
+| Precondiciones | El canal de interacción debe tener conectividad con la API del SGO-Logic. |
+| Disparador | El cliente ingresa al canal digital o proporciona sus datos de identificación al personal en tienda física o atención telefónica. |
+| Flujo principal | 1. El canal de interacción envía la solicitud de identificación con las credenciales o llave única del cliente a la API de SGO-Logic. <br> 2. SGO-Logic valida la estructura y formato de los parámetros de entrada. <br> 3. SGO-Logic consulta el repositorio central de identidades omnicanal. <br> 4. SGO-Logic recupera la información de perfil. <br> 5. SGO-Logic genera un token de sesión omnicanal y lo asocia al canal de origen. <br> 6. SGO-Logic devuelve el estado autenticado y los datos del perfil al canal solicitante para habilitar la continuidad de la experiencia. |
+| Flujos alternativos | A1. Identificación de cliente no registrado: En el paso 3, si el cliente no existe en la base central, SGO-Logic solicita los datos mínimos requeridos Nombre, CUI/NIT, Correo, Teléfono y crea el perfil unificado y continúa en el paso 5. <br> A2. Reconocimiento por cambio de canal: El cliente inicia la atención en un canal distinto al original, SGO-Logic localiza al cliente por su CUI/NIT y sincroniza el contexto activo que traía de otros canales. |
+| Excepciones | E1. Datos de autenticación o formato inválidos: SGO-Logic notifica el error y solicita reingresar los datos de identificación. <br> E2. Indisponibilidad de conexión con SGO-Logic: El canal informa al usuario o agente que no se pudo validar la identidad de forma centralizada y permite reintentar. |
+| Postcondiciones | El cliente queda identificado con su ID único omnicanal activo en SGO-Logic, permitiendo asociar su carrito unificado, órdenes y consultas posteriores sin importar el canal.|
+| Reglas de negocio | - RN-01 (Identificador único): El CUI/NIT o correo actúan como llave única para asegurar las interacciones de los 3 países y 32 tiendas sin generar duplicados. <br> - RN-02 (Continuidad de intención): La identidad reconocida debe ser compartida en tiempo real entre tiendas, web, app y centro de atención. <br> - RN-03 (Protección de datos - RES-10): No se almacenan contraseñas sin cifrar ni datos financieros sensibles en el perfil del cliente.|
 
 ### 6.2 Gestionar carrito omnicanal
-<!-- Responsable: Daniel Estuardo | Linear: SGO-23 -->
+
+![Gestionar carrito omnicanal - CDU-02](../diagramas/exportaciones/CDU-02.png)
+
+| Campo | Descripción |
+|:---:|---|
+| ID y nombre | CDU-02 - Gestionar carrito omnicanal |
+| CUN de origen | CUN-01 - Realizar compra omnicanal  |
+| Objetivo | Crear, actualizar y mantener centralizado el carrito de compras en la capa SGO-Logic, sincronizando los productos agregados, cantidades y promociones aplicables para permitir iniciar la compra en un canal y continuarla o finalizarla en cualquier otro de forma transparente. |
+| Actores | Cliente, Vendedor/Cajero POS, Agente del centro de atención, SGO-Logic |
+| Precondiciones | El cliente debe estar identificado (CDU-01) y los canales deben tener conectividad con SGO-Logic. |
+| Disparador | El cliente o el operador agrega, modifica la cantidad o elimina productos de la selección de compra desde cualquier canal. |
+| Flujo principal | 1. El canal de interacción envía la petición de agregar ítem, modificar cantidad o eliminar luego asociada al cliente_id a la API de SGO-Logic. <br> 2. SGO-Logic valida la existencia activa del carrito del cliente o inicializa uno nuevo unificado. <br> 3. SGO-Logic evalúa las reglas comerciales del canal como las promociones estacionales, combos y opciones de financiamiento a 3, 6 y 12 meses. <br> 4. SGO-Logic actualiza las líneas de detalle, subtotales e impuestos del carrito. <br> 5. SGO-Logic persiste el estado del carrito unificado en la base de datos central. <br> 6. SGO-Logic retorna el carrito actualizado con el resumen de productos, precios y promociones al canal solicitante.|
+| Flujos alternativos | - A1. Recuperación de carrito en canal cruzado: El cliente ingresa desde un canal distinto y el canal solicita el carrito por cliente_id y SGO-Logic entrega el carrito activo para retomar la compra. <br> - A2. Aplicación de promociones o combos comerciales: Al agregar un conjunto de productos configurados como combo o temporada, SGO-Logic recalcula automáticamente los descuentos y condiciones de financiamiento. <br> - A3. Vaciado / Limpieza voluntaria del carrito: El cliente decide remover todos los ítems. SGO-Logic limpia el contenido conservando la sesión del cliente. |
+| Excepciones | - E1. Producto no disponible o descontinuado: Si el producto no es válido para venta omnicanal, SGO-Logic rechaza la adición y notifica el motivo al canal. <br> - E2. Conflicto de versión / concurrencia: Si el carrito se actualiza simultáneamente desde dos sesiones activas, SGO-Logic aplica control de concurrencia y refresca la última versión consolidada. <br> - E3. Error de comunicación con SGO-Logic: El canal notifica que no se pudo sincronizar el cambio y conserva el estado local temporal para reintentar. |
+| Postcondiciones | El carrito de compras permanece persistido y accesible en tiempo real para todos los canales de MegaStore vinculados al cliente. |
+| Reglas de negocio | - RN-04 (Persistencia omnicanal): El carrito no reside de forma aislada en el navegador o terminal local, sino en el estado central de SGO-Logic. <br> - RN-05 (Reglas comerciales y financiamiento): El sistema debe soportar promociones estacionales, combos y planes de financiamiento según el canal y catálogo vigente. <br> - RN-06 (No descuento por resta simple): Agregar un producto al carrito no descuenta stock, la reserva formal se gestiona en la fase de checkout/reserva. |
 
 ### 6.3 Consultar disponibilidad de inventario
-<!-- Responsable: Daniel Estuardo | Linear: SGO-24 -->
+
+![Consultar disponibilidad de inventario - CDU-03](../diagramas/exportaciones/CDU-03.png)
+
+| Campo | Descripción |
+|:---:|---|
+| ID y nombre | CDU-03 — Consultar disponibilidad de inventario |
+| CUN de origen | CUN-08 — Gestionar inventario y disponibilidad (derivado de CUN-08.1: Consultar existencias consolidadas y CUN-01.1: Verificar inventario) |
+| Objetivo | Proporcionar una vista centralizada, unificada y en tiempo real de las existencias, ubicaciones y reservas de productos en las 32 tiendas físicas y los dos centros de distribución para soportar las ventas omnicanal y la operación logística. |
+| Actores | Cliente, Vendedor/Cajero POS, Personal Logistico, Agente del Centro de Atencion, SGO-Logic |
+| Precondiciones | El catálogo de productos debe estar cargado y las fuentes de inventario sincronizadas con SGO-Logic. |
+| Disparador | Un usuario ya sea cliente o personal interno visualiza un producto en un canal digital, consulta en terminal POS, o el sistema requiere validar existencias para continuar un flujo de compra. |
+| Flujo principal | 1. El canal de interacción o módulo interno envía el identificador del producto y la ubicación/región a consultar hacia SGO-Logic. <br> 2. SGO-Logic consulta el estado consolidado de inventario en su base centralizada. <br> 3. SGO-Logic calcula la disponibilidad efectiva restando las unidades reservadas temporalmente del stock físico total. <br> 4. SGO-Logic desglosa las existencias por nodo logístico: tiendas físicas por país y los dos centros de distribución. <br> 5. SGO-Logic retorna el detalle de disponibilidad al canal solicitante.|
+| Flujos alternativos | - A1. Consulta por radio de cercanía de tienda fisica: Si el cliente consulta desde una ubicación específica, SGO-Logic prioriza y muestra las tiendas más cercanas que cuentan con disponibilidad inmediata. <br> - A2. Consulta masiva de existencias para preparación logística: El área de logística consulta la disponibilidad consolidada de múltiples órdenes en lote para planificar la ruta y origen de despacho. |
+| Excepciones | - E1. Inexistente o no válido: SGO-Logic responde indicando que el código de producto no existe en el catálogo omnicanal. <br> - E2. Disponibilidad 0: SGO-Logic notifica que el producto está agotado en la ubicación solicitada y sugiere otras tiendas o centros con existencias. <br> - E3. Timeout en la consulta de nodo local: Si un nodo presenta lentitud, SGO-Logic entrega la última información consolidada con marca de tiempo garantizando la continuidad operativa. |
+| Postcondiciones | Se entrega la disponibilidad consolidada y confiable en tiempo real sin requerir llamadas ni verificaciones manuales entre tiendas. |
+| Reglas de negocio | - RN-07 (Visión única centralizada): La consulta debe consolidar obligatoriamente las 32 tiendas y los 2 centros de distribución en una sola vista. <br> - RN-08 (Stock disponible vs. físico): El stock mostrado al cliente debe descontar las unidades reservadas en proceso de checkout para evitar sobreventas. <br> - RN-09 (Tiempo de respuesta ágil): La consulta debe responder en tiempo real para evitar retrasos en canales digitales y puntos de venta. |
 
 ### 6.4 Reservar y liberar inventario
-<!-- Responsable: Daniel Estuardo | Linear: SGO-25 -->
+
+![Reservar y liberar inventario - CDU-04](../diagramas/exportaciones/CDU-04.png)
+
+| Campo | Descripción |
+|---|---|
+| ID y nombre | CDU-04 — Reservar, liberar y actualizar inventario |
+| CUN de origen | CUN-08 — Gestionar inventario y disponibilidad (derivado de CUN-08.2: Actualizar inventario, CUN-01.2: Reservar inventario y CUN-01.4: Liberar inventario) |
+| Objetivo | Controlar el ciclo de vida del inventario en tiempo real mediante el bloqueo temporal de unidades al iniciar checkout, la liberación automática si la compra no se concreta, y la actualización de existencias por entradas, salidas o eventos de POS y centros de distribución, garantizando la consistencia y evitando la sobreventa. |
+| Actores | SGO-Logic, Cliente / Canal de Venta, Sistema POS, Personal de Centro de Distribución / Tienda |
+| Precondiciones | Existencia del producto registrada en el catálogo central y disponibilidad confirmada previa mediante CDU-03. |
+| Disparador | Un cliente pasa al checkout para pagar, expira el tiempo límite de compra, falla un pago, o una tienda/centro de distribución reporta una entrada/salida física. |
+| Flujo principal | 1. El canal de venta solicita la reserva temporal de los ítems del carrito activo enviando su identificador unico, cantidad, ID de cliente y nodo de origen. <br> 2. SGO-Logic valida la disponibilidad en el nodo seleccionado. <br> 3.SGO-Logic bloquea las unidades requeridas cambiando su estado a "Reservado" e inicia un temporizador de retención. <br> 4. SGO-Logic descuenta las unidades del cálculo de disponibilidad pública y emite el ID de reserva. <br> 5. SGO-Logic confirma la reserva exitosa al canal para proceder al pago.|
+| Flujos alternativos | - A1. Liberación por expiración de tiempo: Si la compra no concluye en el tiempo estipulado, el temporizador expira y SGO-Logic anula la reserva y retorna las unidades al stock disponible. <br> - A2. Liberación por pago fallido o cancelación: Si se rechaza el cobro o el cliente cancela la compra, SGO-Logic libera de inmediato el inventario bloqueado. <br> - A3. Actualización por venta en POS local: Una tienda física registra una venta presencial, el POS envía el evento a SGO-Logic y este descuenta el stock correspondiente. <br> - A4. Actualización por recepción o ajuste físico: El centro de distribución o tienda reporta ingresos/salidas, SGO-Logic actualiza los saldos.|
+| Excepciones | E1. Conflicto por reserva concurrente: Si otro cliente reservó la última unidad fracciones de segundo antes, SGO-Logic rechaza la reserva y notifica la falta de stock para esa ubicación. <br> E2. Falla en la sincronización del POS local: Si el POS pierde conexión temporal, almacena el evento en cola local y SGO-Logic lo procesa al restablecer el canal aplicando control de versiones. |
+| Postcondiciones | El inventario queda actualizado con exactitud en SGO-Logic, previniendo compras dobles sobre una misma unidad física. |
+| Reglas de negocio | - RN-10 (Tolerancia cero a sobreventas - EAC-07): Ninguna unidad puede ser comprometida ni reservada simultáneamente a más de un cliente. <br> - RN-11 (Temporizador de liberación obligatoria): Las reservas tienen una vigencia máxima temporal, si no se registra confirmación de orden, el stock debe liberarse automáticamente. <br> - RN-12 (Consistencia eventual con POS - RES-02): El sistema debe procesar eventos asíncronos y reintentos provenientes de las 32 instancias locales de POS sin alterar la integridad del balance general. |
 
 ### 6.5 Crear y confirmar una orden omnicanal
-<!-- Responsable: Daniel Estuardo | Linear: SGO-26 -->
+
+![Crear y confirmar una orden omnicanal - CDU-05](../diagramas/exportaciones/CDU-05.png)
+
+| Campo | Descripción |
+|---|---|
+| ID y nombre | CDU-05 — Crear y confirmar una orden omnicanal |
+| CUN de origen | CUN-01 — Realizar compra omnicanal (orquestando CUN-01.2, CUN-01.3 y coordinando con CUN-04: Emitir documentación fiscal) |
+| Objetivo | Organizar la creación y confirmación de órdenes de compra que involucran múltiples canales de venta y centros de distribución. |
+| Actores | Cliente, Vendedor/Cajero POS, Agente del Centro de Atencion, SGO-Logic, PayKlik, SAT |
+| Precondiciones | Cliente reconocido, carrito activo con ítems definidos e inventario reservado exitosamente.  |
+| Disparador | El cliente o el operador confirma la intención de compra y presiona "Pagar / Finalizar Pedido" desde cualquier canal. |
+| Flujo principal | 1. El canal de interacción envía la solicitud de creación de orden con clave, cliente_id, datos de entrega y método de pago a SGO-Logic. <br> 2. SGO-Logic verifica que exista una reserva activa y vigente de inventario. <br> 3. SGO-Logic genera la orden en estado "Pendiente de Pago" asociando el canal de origen, cliente y productos. <br> 4. SGO-Logic solicita el procesamiento del cobro a la pasarela de pagos (PayKlik) o registra el comprobante de transferencia/billetera digital. <br> 5. PayKlik retorna confirmación exitosa de la transacción. <br> 6. SGO-Logic genera el documento tributario XML con CUI/NIT y serie autorizada, y lo transmite a la SAT. <br> 7. La SAT valida y autoriza la factura electrónica. <br> 8. SGO-Logic cambia el estado de la orden a "Confirmada", anota el inventario en firme y programa la sincronización contable hacia ERP-Core. <br> 9. SGO-Logic retorna el número único de orden y confirmación al canal de venta.|
+| Flujos alternativos | - A1. Continuidad por cambio de canal en checkout: El cliente inicia la orden en la web y la finaliza presencialmente en tienda o mediante el centro de atención, SGO-Logic recupera la orden pendiente y procede desde el paso 4. <br> - A2. Falla temporal de PayKlik: PayKlik no responde o está fuera de servicio, SGO-Logic conserva la orden en estado "Pendiente de Pago", mantiene la reserva de inventario protegida y permite reintentos sin descartar la compra. <br> - A3. Retraso o indisponibilidad en servicio SAT: La SAT no responde de forma inmediata, SGO-Logic encola el XML firmado para envío asíncrono con reintentos sin abortar la orden confirmada al cliente.|
+| Excepciones | - E1. Solicitud duplicada: Si ingresa una petición con un token o identificador de orden ya procesado, SGO-Logic devuelve el resultado de la orden existente sin duplicar cobro ni inventario. <br> - E2. Reserva de inventario expirada: Si el tiempo límite venció antes del pago, SGO-Logic rechaza la confirmación y solicita refrescar el carrito. <br> - E3. Rechazo definitivo del pago: Si la tarjeta o medio de pago es declinado, SGO-Logic marca la orden como "Pago Rechazado", libera la reserva de stock y notifica al cliente. |
+| Postcondiciones | La orden queda creada, pagada, facturada y registrada en estado "Confirmada", lista para la fase de despacho y sincronización por lotes con el ERP-Core. |
+| Reglas de negocio | - RN-13 (Idempotencia y no duplicidad): Cada intento de orden debe manejar claves únicas de transacción para evitar cobros dobles o duplicación de pedidos ante reintentos de red. <br> - RN-14 (Emisión fiscal obligatoria previa a cierre): Toda orden confirmada debe estructurarse conforme a los lineamientos XML y series fiscales exigidas por la SAT. <br> - RN-15 (Persistencia ante caídas externas): La caída de servicios externos (PayKlik, SAT o notificaciones) no debe provocar la pérdida del registro de la orden ni de la intención de compra. |
 
 ### 6.6 Procesar pago
 <!-- Responsable: Edison | Linear: SGO-27 -->
@@ -151,19 +412,22 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 <!-- Responsable: Jaqueline | Linear: SGO-33 -->
 <!-- Son escenarios redactados, no diagramas independientes. Sus mecanismos deben reflejarse en el despliegue. -->
 
-| ID | Atributo | Fuente/estímulo | Ambiente y artefacto | Respuesta | Medida |
-|---|---|---|---|---|---|
-| EAC-01 | Escalabilidad | Demanda de hasta 8 veces la operación normal |  |  |  |
-| EAC-02 | Disponibilidad | Caída de PayKlik |  |  |  |
-| EAC-03 | Confiabilidad | Timeout o fallo de LogiExpress/sistema externo |  |  |  |
-| EAC-04 | Rendimiento | Consulta del estado de una orden |  |  | Menos de 5 segundos |
-| EAC-05 | Auditabilidad | Recuperación de evidencia de una transacción |  |  | Menos de 1 segundo |
-| EAC-06 | Seguridad y privacidad | Acceso o exposición de datos sensibles |  |  |  |
-| EAC-07 | Consistencia | Compra concurrente de la misma unidad |  |  | No vender dos veces la misma unidad |
-| EAC-08 | Resiliencia | Fallo del servicio de notificaciones |  |  | No detener el flujo principal |
-| EAC-09 | Recuperación | Interrupción del servicio |  |  |  |
-| EAC-10 | Mantenibilidad | Cambio realizado por el equipo interno |  |  |  |
-| EAC-11 | Eficiencia energética | Operación de la infraestructura |  |  |  |
+<!-- Se agregaron las columnas "Prioridad y justificacion" y "Mecanismo arquitectónico relacionado" (exigidas por el formato del entregable) -->
+
+| ID | Atributo | Fuente/estímulo | Ambiente y artefacto | Respuesta | Medida | Prioridad y justificación | Mecanismo arquitectónico relacionado |
+|---|---|---|---|---|---|---|---|
+| EAC-01 | Escalabilidad | Demanda de hasta 8 veces la operación normal | Pico de demanda estacional (Black Friday, noviembre); módulo de checkout/procesamiento de órdenes | El sistema procesa las órdenes sin caídas ni pérdida de ventas | Sostiene el pico de 8x sin degradar el tiempo de respuesta ni perder órdenes | **Alta** — pérdida estimada de USD 150,000 en el Black Friday anterior; fecha comercial fija | Escalamiento horizontal / balanceo de carga del checkout |
+| EAC-02 | Disponibilidad | Caída de PayKlik | Picos de demanda; módulo de procesamiento de pagos | El sistema no pierde la orden aunque PayKlik falle o responda lento | Procesa pagos sin depender exclusivamente del proveedor externo; cada intento fallido queda auditado | **Alta** — 45 min de caída en Black Friday pasado, pérdida directa de USD 150,000 | Circuit breaker / cola de reintentos / medio de pago alterno |
+| EAC-03 | Confiabilidad | Timeout o fallo de LogiExpress/sistema externo  | Operación normal; componentes de integración con proveedores externos | El sistema reintenta y no pierde información ante fallas transitorias | LogiExpress: 1 de cada 50 solicitudes en timeout, manejado sin pérdida de datos | **Alta** — afecta directamente despacho, facturación fiscal y ventas en tienda | Reintentos con backoff, colas de mensajes |
+| EAC-04 | Rendimiento | Consulta del estado de una orden | Operación normal, cualquier canal; servicio de consulta de estado | El sistema responde con el estado consolidado de la orden | Menos de 5 segundos | **Alta** — el caso indica explícitamente que consultas mayores a 5s son inaceptables | Vista consolidada / caché de estado de orden |
+| EAC-05 | Auditabilidad | Recuperación de evidencia de una transacción | Auditorías anuales de la SAT; registro de transacciones | El sistema recupera la evidencia completa de cualquier transacción | Menos de 1 segundo | **Alta** — Directora de Finanzas tiene veto sobre decisiones que reduzcan trazabilidad o cumplimiento fiscal | Log de auditoría inmutable / trazabilidad end-to-end |
+| EAC-06 | Seguridad y privacidad | Acceso o exposición de datos sensibles | Operación normal; módulo de pagos y datos de cliente | No se almacenan números completos de tarjeta ni CVV; cada cobro se relaciona con orden, canal, fecha y resultado | Cumplimiento verificable de la política de no almacenar datos sensibles de tarjeta | **Alta** — política corporativa y de cumplimiento explícita, no negociable | Tokenización de pagos / registro de intentos de cobro |
+| EAC-07 | Consistencia | Compra concurrente de la misma unidad | Alta concurrencia multicanal; módulo de inventario/reservas | Garantiza que una unidad no se compromete a más de un cliente; libera reservas no concluidas a tiempo | No vender dos veces la misma unidad; liberación de reserva en un tiempo acorde a la operación comercial | **Alta** — es la base del modelo omnicanal exigido por Dirección ("no podemos tener silos") | Bloqueo/reserva transaccional de inventario centralizado |
+| EAC-08 | Resiliencia | Fallo del servicio de notificaciones | Operación normal; módulo de notificaciones | Una falla en notificaciones no detiene el flujo principal | No detener el flujo principal | **Media** — afecta experiencia del cliente pero no la operación crítica del negocio | Notificaciones desacopladas de forma asíncrona  |
+| EAC-09 | Recuperación | Interrupción del servicio | Falla de infraestructura o de un componente crítico; sistema en general | El sistema se recupera y continúa operando sin pérdida de datos | No hay cifra propia en el caso más allá de lo cubierto en EAC-02/EAC-03 | **Media** — se solapa en gran parte con Disponibilidad (EAC-02) y Confiabilidad (EAC-03); se mantiene como fila propia solo para trazabilidad | Mismos mecanismos de EAC-02/EAC-03 (circuit breaker, reintentos, respaldo de datos) |
+| EAC-10 | Mantenibilidad | Cambio realizado por el equipo interno | Operación y evolución continua del sistema; toda la arquitectura | El equipo interno (Java/.NET/Docker básico) mantiene y evoluciona la solución sin dependencia externa | No hay métrica cuantitativa en el caso; se verifica cualitativamente por el stack tecnológico elegido | **Media** — condiciona la elección tecnológica más que el comportamiento en ejecución; se relaciona con los Drivers de Restricción | Selección de tecnologías dentro del stack Java/.NET/Docker ya dominado por el equipo |
+| EAC-11 | Eficiencia energética | Operación de la infraestructura | Infraestructura on-premises | Minimizar el consumo energético de la infraestructura | El caso no da umbral ni métrica concreta; no se define medida verificable | **Baja** — mencionado como intención general, sin cifra ni urgencia asociada en el caso | No se define mecanismo específico en esta fase; pendiente de mayor evidencia |
+
 
 ## 8. Drivers de restricción
 
