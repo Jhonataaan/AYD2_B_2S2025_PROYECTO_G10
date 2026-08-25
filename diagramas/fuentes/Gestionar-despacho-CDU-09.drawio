@@ -1,0 +1,83 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="CDU-09 Gestionar despacho" id="cdu09">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="boundary" value="SGO-Logic - Gestionar despacho" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontStyle=1;fontSize=14;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="160" y="20" width="820" height="580" as="geometry" />
+        </mxCell>
+
+        <mxCell id="actorCliente" value="Cliente" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="285" width="30" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="actorLogistica" value="Personal de&#10;logistica" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="95" width="30" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="actorLogiExpress" value="LogiExpress" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="235" width="30" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucPrincipal" value="CDU-09: Gestionar&#10;despacho" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="280" y="280" width="200" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucOrigen" value="Determinar origen y&#10;preparar pedido" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="600" y="90" width="230" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucDespachar" value="Despachar a&#10;domicilio" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="600" y="230" width="230" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucConfirmar" value="Confirmar entrega&#10;o recogida" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="600" y="370" width="230" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucRecogida" value="Habilitar recogida&#10;por el cliente" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="600" y="470" width="230" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucModificar" value="Modificar metodo&#10;de entrega" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="300" y="430" width="220" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" style="html=1;endArrow=block;endFill=1;strokeColor=#000000;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actorCliente" target="ucPrincipal">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e2" style="html=1;endArrow=block;endFill=1;strokeColor=#000000;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucOrigen" target="actorLogistica">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e3" style="html=1;endArrow=block;endFill=1;strokeColor=#000000;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucDespachar" target="actorLogiExpress">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="i1" value="include" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=1;exitY=0.2;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucPrincipal" target="ucOrigen">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="i2" value="include" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucPrincipal" target="ucDespachar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="i3" value="include" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=1;exitY=0.8;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucPrincipal" target="ucConfirmar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="x1" value="extends" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="ucRecogida" target="ucConfirmar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="x2" value="extends" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.4;entryY=1;" edge="1" parent="1" source="ucModificar" target="ucPrincipal">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

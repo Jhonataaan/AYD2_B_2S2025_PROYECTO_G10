@@ -1,0 +1,83 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="CDU-10 Gestionar devoluciones cambios y reembolsos" id="cdu10">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1250" pageHeight="700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="boundary" value="SGO-Logic - Gestionar devoluciones, cambios y reembolsos" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontStyle=1;fontSize=14;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="160" y="20" width="920" height="560" as="geometry" />
+        </mxCell>
+
+        <mxCell id="actorCliente" value="Cliente" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="250" width="30" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="actorAgente" value="Agente del Centro&#10;de Atencion" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="95" width="30" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="actorPayKlik" value="PayKlik" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="740" y="490" width="30" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucPrincipal" value="CDU-10: Gestionar&#10;devoluciones, cambios&#10;y reembolsos" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="270" y="245" width="210" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucRegistrar" value="Registrar y vincular&#10;solicitud" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="650" y="90" width="230" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucValidar" value="Validar&#10;elegibilidad" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="650" y="230" width="230" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucDevCambio" value="Procesar devolucion&#10;o cambio" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="460" y="390" width="190" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucReembolso" value="Procesar&#10;reembolso" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="670" y="390" width="190" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ucRechazar" value="Rechazar&#10;solicitud" style="ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="880" y="390" width="190" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" style="html=1;endArrow=block;endFill=1;strokeColor=#000000;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actorCliente" target="ucPrincipal">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e2" style="html=1;endArrow=block;endFill=1;strokeColor=#000000;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucRegistrar" target="actorAgente">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e3" style="html=1;endArrow=block;endFill=1;strokeColor=#000000;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ucReembolso" target="actorPayKlik">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="i1" value="include" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=1;exitY=0.2;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucPrincipal" target="ucRegistrar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="i2" value="include" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucPrincipal" target="ucValidar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="x1" value="extends" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.25;entryY=1;" edge="1" parent="1" source="ucDevCambio" target="ucValidar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="x2" value="extends" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="ucReembolso" target="ucValidar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="x3" value="extends" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.75;entryY=1;" edge="1" parent="1" source="ucRechazar" target="ucValidar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
