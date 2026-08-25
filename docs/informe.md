@@ -627,57 +627,57 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 | Driver | Decisión o ADR | Componente/mecanismo | Diagrama o vista |
 |---|---|---|---|
-| RES-01 — ERP-Core no se reemplaza ni modifica | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-02 — POS de tiendas no se reemplazan | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-03 — ERP recibe CSV/XML cada 30 minutos | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-04 — Contratos vigentes con PayKlik y LogiExpress | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-05 — Facturación electrónica obligatoria con la SAT | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-06 — Presupuesto total de USD 150,000 | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-07 — Infraestructura posterior ≤ USD 1,200 mensuales | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-08 — Despliegue on-premises con migración planificada a nube | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-09 — Stack interno Java/.NET y Docker básico | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-10 — No almacenar tarjeta completa ni CVV | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-11 — Black Friday no puede trasladarse | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-01 — Escalabilidad ante demanda hasta 8x | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-02 — Disponibilidad ante caída de PayKlik | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress u otro externo | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-04 — Rendimiento en consulta de estado de orden | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-05 — Auditabilidad, recuperación de evidencia de transacción | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-06 — Seguridad y privacidad de datos sensibles | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-07 — Consistencia ante compra concurrente de la misma unidad | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-08 — Resiliencia ante fallo del servicio de notificaciones | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-09 — Recuperación ante interrupción del servicio | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-10 — Mantenibilidad por el equipo interno | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-11 — Eficiencia energética de la infraestructura | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-01 — Experiencia de compra omnicanal continua | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-02 — Carrito de compras unificado entre canales | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-03 — Verificación y reserva de inventario en tiempo real | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-04 — Procesamiento de pagos resiliente ante falla del proveedor | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-05 — Facturación electrónica y sincronización con el ERP-Core | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-06 — Trazabilidad y auditoría de operaciones | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-07 — Vista consolidada de inventario multi-ubicación | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-08 — Gestión flexible de despacho y entrega | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-09 — Consulta de estado de orden multicanal en tiempo real | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-10 — Notificaciones multicanal desacopladas del flujo principal | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-11 — Gestión de devoluciones, cambios y reembolsos | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-12 — Escalabilidad elástica para eventos de alta demanda | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
+| RES-01 — ERP-Core no se reemplaza ni modifica | DEC-02 / ADR-002 | Adaptador ERP-Core y Proceso ERP | Componentes y despliegue |
+| RES-02 — POS de tiendas no se reemplazan | DEC-02 / ADR-002; DEC-04 / ADR-004 | Adaptador POS | Componentes y despliegue |
+| RES-03 — ERP recibe CSV/XML cada 30 minutos | DEC-02 / ADR-002 | Proceso ERP | Componentes y despliegue |
+| RES-04 — Contratos vigentes con PayKlik y LogiExpress | DEC-02 / ADR-002; DEC-03 / ADR-003 | Adaptadores PayKlik y LogiExpress | Bloques, componentes y despliegue |
+| RES-05 — Facturación electrónica obligatoria con la SAT | DEC-02 / ADR-002; DEC-03 / ADR-003 | Adaptador SAT y Facturación electrónica | Bloques, componentes y despliegue |
+| RES-06 — Presupuesto total de USD 150,000 | DEC-01 / ADR-001; DEC-04 / ADR-004; DEC-06 / ADR-006; DEC-07 / ADR-007 | Núcleo modular + PostgreSQL + stack NestJS/Next.js (línea base tecnológica de bajo costo) | Bloques, componentes, despliegue y prototipo |
+| RES-07 — Infraestructura posterior ≤ USD 1,200 mensuales | DEC-01 / ADR-001; DEC-04 / ADR-004; DEC-06 / ADR-006; DEC-07 / ADR-007 | Réplicas escalables temporalmente + PostgreSQL (dimensionamiento acotado) | Bloques, componentes, despliegue y prototipo |
+| RES-08 — Despliegue on-premises con migración planificada a nube | DEC-06 / ADR-006; DEC-07 / ADR-007 | Contenedores Docker on-premises con ruta a GCP | Bloques, componentes, despliegue y prototipo |
+| RES-09 — Stack interno Java/.NET y Docker básico | DEC-01 / ADR-001; DEC-06 / ADR-006; DEC-07 / ADR-007 | Selección de stack NestJS/Next.js sobre Docker | Bloques, componentes, despliegue y prototipo |
+| RES-10 — No almacenar tarjeta completa ni CVV | DEC-03 / ADR-003; DEC-05 / ADR-005 | Pagos (tokenización) y Auditoría append-only | Bloques, componentes y despliegue |
+| RES-11 — Black Friday no puede trasladarse | DEC-01 / ADR-001; DEC-03 / ADR-003; DEC-06 / ADR-006 | Réplicas horizontales y Orquestador de órdenes | Bloques, componentes y despliegue |
+| EAC-01 — Escalabilidad ante demanda hasta 8x | DEC-01 / ADR-001; DEC-06 / ADR-006 | Réplicas stateless de API/núcleo y workers escalables | Bloques, componentes y despliegue |
+| EAC-02 — Disponibilidad ante caída de PayKlik | DEC-02 / ADR-002; DEC-03 / ADR-003; DEC-06 / ADR-006 | Adaptador PayKlik (circuit breaker, Outbox) | Bloques, componentes y despliegue |
+| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress u otro externo | DEC-02 / ADR-002; DEC-06 / ADR-006 | Adaptador LogiExpress (reintentos con backoff, Outbox) | Bloques, componentes y despliegue |
+| EAC-04 — Rendimiento en consulta de estado de orden | DEC-04 / ADR-004; DEC-05 / ADR-005 | Estado de orden (vista consolidada indexada) | Componentes y despliegue |
+| EAC-05 — Auditabilidad, recuperación de evidencia de transacción | DEC-03 / ADR-003; DEC-04 / ADR-004; DEC-05 / ADR-005 | Auditoría append-only (índices por orden/actor/fecha) | Bloques, componentes y despliegue |
+| EAC-06 — Seguridad y privacidad de datos sensibles | DEC-03 / ADR-003; DEC-05 / ADR-005 | Pagos (tokenización) y seguridad por diseño en Auditoría | Bloques, componentes y despliegue |
+| EAC-07 — Consistencia ante compra concurrente de la misma unidad | DEC-03 / ADR-003; DEC-04 / ADR-004 | Inventario y reservas (transacción atómica en PostgreSQL) | Bloques, componentes y despliegue |
+| EAC-08 — Resiliencia ante fallo del servicio de notificaciones | DEC-02 / ADR-002; DEC-05 / ADR-005 | Worker asíncrono (adaptador de notificaciones) | Componentes y despliegue |
+| EAC-09 — Recuperación ante interrupción del servicio | DEC-02 / ADR-002; DEC-03 / ADR-003; DEC-04 / ADR-004; DEC-06 / ADR-006 | Transactional Outbox y PostgreSQL con réplica en espera | Bloques, componentes y despliegue |
+| EAC-10 — Mantenibilidad por el equipo interno | DEC-01 / ADR-001; DEC-06 / ADR-006; DEC-07 / ADR-007 | Selección de stack NestJS/Next.js (línea base tecnológica) | Bloques, componentes, despliegue y prototipo |
+| EAC-11 — Eficiencia energética de la infraestructura | DEC-06 / ADR-006 | Escalamiento temporal de réplicas on-premises | Bloques, componentes y despliegue |
+| CAR-01 — Experiencia de compra omnicanal continua | DEC-01 / ADR-001 | API omnicanal e Identidad y cliente | Bloques, componentes y despliegue |
+| CAR-02 — Carrito de compras unificado entre canales | DEC-01 / ADR-001 | Carrito omnicanal | Bloques, componentes y despliegue |
+| CAR-03 — Verificación y reserva de inventario en tiempo real | DEC-01 / ADR-001; DEC-03 / ADR-003; DEC-04 / ADR-004 | Inventario y reservas | Bloques, componentes y despliegue |
+| CAR-04 — Procesamiento de pagos resiliente ante falla del proveedor | DEC-01 / ADR-001; DEC-03 / ADR-003 | Pagos (adaptador PayKlik) | Bloques, componentes y despliegue |
+| CAR-05 — Facturación electrónica y sincronización con el ERP-Core | DEC-02 / ADR-002; DEC-03 / ADR-003 | Facturación electrónica (adaptador SAT) y Proceso ERP | Bloques, componentes y despliegue |
+| CAR-06 — Trazabilidad y auditoría de operaciones | DEC-02 / ADR-002; DEC-03 / ADR-003; DEC-04 / ADR-004; DEC-05 / ADR-005 | Auditoría append-only; Transactional Outbox y adaptadores externos (registro de intentos e idempotencia) | Bloques, componentes y despliegue |
+| CAR-07 — Vista consolidada de inventario multi-ubicación | DEC-04 / ADR-004 | Inventario y reservas | Componentes y despliegue |
+| CAR-08 — Gestión flexible de despacho y entrega | DEC-03 / ADR-003 | Logística y postventa | Bloques, componentes y despliegue |
+| CAR-09 — Consulta de estado de orden multicanal en tiempo real | DEC-04 / ADR-004; DEC-05 / ADR-005 | Estado de orden | Componentes y despliegue |
+| CAR-10 — Notificaciones multicanal desacopladas del flujo principal | DEC-02 / ADR-002; DEC-05 / ADR-005 | Worker asíncrono (adaptador de notificaciones) | Componentes y despliegue |
+| CAR-11 — Gestión de devoluciones, cambios y reembolsos | DEC-03 / ADR-003 | Logística y postventa | Bloques, componentes y despliegue |
+| CAR-12 — Escalabilidad elástica para eventos de alta demanda | DEC-01 / ADR-001; DEC-06 / ADR-006 | Réplicas stateless y workers escalables | Bloques, componentes y despliegue |
 
 ### 9.3 Matriz C — Calidad a validación
 <!-- Responsable: Javier Andrés | Linear: SGO-21 -->
 
 | EAC | Mecanismo arquitectónico | Representación en despliegue | Forma de validación |
 |---|---|---|---|
-| EAC-01 — Escalabilidad (demanda hasta 8x) | Escalamiento horizontal y balanceo de carga en el módulo de checkout | Pendiente — Sección 10.3 (Jaqueline) | Prueba de carga escalonada (stress test) que incremente el tráfico hasta 8 veces la operación normal sobre el checkout, verificando que el escalamiento horizontal mantenga el tiempo de respuesta sin pérdida de órdenes |
-| EAC-02 — Disponibilidad ante caída de PayKlik | Circuit breaker con cola de reintentos y medio de pago alterno | Pendiente — Sección 10.3 (Jaqueline) | Prueba de inyección de fallos (chaos testing) simulando la caída o lentitud de PayKlik, verificando la activación del circuit breaker, el uso del medio de pago alterno y el registro de auditoría de cada intento fallido |
-| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress | Reintentos con backoff y colas de mensajes | Pendiente — Sección 10.3 (Jaqueline) | Prueba de inyección de fallos simulando la tasa de timeout observada en LogiExpress (1 de cada 50 solicitudes), verificando que los reintentos con backoff eviten la pérdida de datos |
-| EAC-04 — Rendimiento en consulta de estado (&lt;5 s) | Vista consolidada con caché de estado de orden | Pendiente — Sección 10.3 (Jaqueline) | Prueba de carga cronometrada sobre la consulta de estado de orden, midiendo el percentil 95 de tiempo de respuesta bajo carga simulada y verificando que se mantenga por debajo de 5 segundos |
-| EAC-05 — Auditabilidad (evidencia &lt;1 s) | Bitácora de auditoría inmutable con trazabilidad end-to-end | Pendiente — Sección 10.3 (Jaqueline) | Prueba de carga cronometrada sobre la recuperación de evidencia/bitácora de una transacción, verificando que el tiempo de respuesta se mantenga por debajo de 1 segundo |
-| EAC-06 — Seguridad y privacidad de datos sensibles | Tokenización de pagos y registro de intentos de cobro | Pendiente — Sección 10.3 (Jaqueline) | Auditoría de almacenamiento (revisión de datos en reposo) verificando que no existan números de tarjeta completos ni CVV almacenados, y que cada intento de cobro quede registrado con orden, canal, fecha y resultado |
-| EAC-07 — Consistencia ante compra concurrente | Bloqueo/reserva transaccional centralizada de inventario | Pendiente — Sección 10.3 (Jaqueline) | Prueba de concurrencia con solicitudes simultáneas de compra sobre la misma unidad de inventario, verificando que solo una reserva se confirme y las demás sean rechazadas |
-| EAC-08 — Resiliencia ante fallo de notificaciones | Notificaciones desacopladas y asíncronas del flujo principal | Pendiente — Sección 10.3 (Jaqueline) | Prueba de inyección de fallos (chaos testing) simulando la caída del proveedor de notificaciones, verificando que el flujo principal de la orden continúe sin bloquearse |
-| EAC-09 — Recuperación ante interrupción del servicio | Mismos mecanismos de disponibilidad y confiabilidad (circuit breaker, reintentos, respaldo de datos) | Pendiente — Sección 10.3 (Jaqueline) | Mismas pruebas de inyección de fallos usadas en EAC-02 y EAC-03, verificando que el sistema se recupere sin pérdida de datos tras la interrupción |
-| EAC-10 — Mantenibilidad por el equipo interno | Stack unificado NestJS/Next.js con TypeScript, estándares, documentación y transferencia de conocimiento | Pendiente — Sección 10.3 (Jaqueline) | Ejercicio de mantenibilidad posterior a la capacitación: personal interno modifica una regla controlada, ejecuta pruebas, diagnostica un fallo simulado y despliega los contenedores usando únicamente la documentación del proyecto |
-| EAC-11 — Eficiencia energética | Sin mecanismo definido aún (ver sección 7, EAC-11) | Pendiente — Sección 10.3 (Jaqueline) | Pendiente |
+| EAC-01 — Escalabilidad (demanda hasta 8x) | Escalamiento horizontal y balanceo de carga en el módulo de checkout | Nodo "Balanceador de Carga" etiquetado «EAC-01 Escalabilidad» dentro del Data Center On-Premises, ubicado justo antes del "Servidor de Aplicaciones - SGO-Logic" (API Gateway) | Prueba de carga escalonada (stress test) que incremente el tráfico hasta 8 veces la operación normal sobre el checkout, verificando que el escalamiento horizontal mantenga el tiempo de respuesta sin pérdida de órdenes |
+| EAC-02 — Disponibilidad ante caída de PayKlik | Circuit breaker con cola de reintentos y medio de pago alterno | Nodo "Payment Adapter" etiquetado «EAC-02 Disponibilidad» «circuit breaker» «tokenización, EAC-06», con enlace REST hacia el sistema externo PayKlik anotado «EAC-02, timeout~800ms-5s» | Prueba de inyección de fallos (chaos testing) simulando la caída o lentitud de PayKlik, verificando la activación del circuit breaker, el uso del medio de pago alterno y el registro de auditoría de cada intento fallido |
+| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress | Reintentos con backoff y colas de mensajes | Nodo "Integration Adapter" etiquetado «EAC-03 Confiabilidad» «retry + backoff», con enlaces anotados «eventos + manejo de errores y reintentos, EAC-03» hacia POS de Tiendas y «REST, EAC-03, 2% timeout» hacia LogiExpress; el "Message Broker" se etiqueta «EAC-03 / EAC-08» «colas y reintentos» | Prueba de inyección de fallos simulando la tasa de timeout observada en LogiExpress (1 de cada 50 solicitudes), verificando que los reintentos con backoff eviten la pérdida de datos |
+| EAC-04 — Rendimiento en consulta de estado (&lt;5 s) | Vista consolidada con caché de estado de orden | Nodo "Cache de Estado de Orden" etiquetado «EAC-04 Rendimiento» «<<respuesta < 5s>>», conectado directamente al "Order Service" | Prueba de carga cronometrada sobre la consulta de estado de orden, midiendo el percentil 95 de tiempo de respuesta bajo carga simulada y verificando que se mantenga por debajo de 5 segundos |
+| EAC-05 — Auditabilidad (evidencia &lt;1 s) | Bitácora de auditoría inmutable con trazabilidad end-to-end | Nodo "Audit / Log Service" etiquetado «EAC-05 Auditabilidad» dentro del servidor de aplicaciones, que escribe hacia el nodo externo "Log de Auditoría (inmutable)" etiquetado «EAC-05», el cual tiene respaldo periódico hacia el "Servidor de Backup / Recuperación" | Prueba de carga cronometrada sobre la recuperación de evidencia/bitácora de una transacción, verificando que el tiempo de respuesta se mantenga por debajo de 1 segundo |
+| EAC-06 — Seguridad y privacidad de datos sensibles | Tokenización de pagos y registro de intentos de cobro | Doble anotación en el diagrama: "API Gateway" etiquetado «TLS / cifrado en tránsito» «EAC-06 Seguridad» en el perímetro, y "Payment Adapter" etiquetado «tokenización, EAC-06» para los datos de pago | Auditoría de almacenamiento (revisión de datos en reposo) verificando que no existan números de tarjeta completos ni CVV almacenados, y que cada intento de cobro quede registrado con orden, canal, fecha y resultado |
+| EAC-07 — Consistencia ante compra concurrente | Bloqueo/reserva transaccional centralizada de inventario | Nodo "Inventory Service" etiquetado «EAC-07 Consistencia», conectado al "Order Service" y a la "Base de Datos - Ordenes / Inventario" | Prueba de concurrencia con solicitudes simultáneas de compra sobre la misma unidad de inventario, verificando que solo una reserva se confirme y las demás sean rechazadas |
+| EAC-08 — Resiliencia ante fallo de notificaciones | Notificaciones desacopladas y asíncronas del flujo principal | Nodo "Notification Adapter" etiquetado «EAC-08 Resiliencia» «async / cola», conectado al "Message Broker" («EAC-03 / EAC-08», colas y reintentos) y de ahí al nodo externo "Proveedor de Notificaciones", con el enlace anotado «EAC-08, no bloqueante» | Prueba de inyección de fallos (chaos testing) simulando la caída del proveedor de notificaciones, verificando que el flujo principal de la orden continúe sin bloquearse |
+| EAC-09 — Recuperación ante interrupción del servicio | Mismos mecanismos de disponibilidad y confiabilidad (circuit breaker, reintentos, respaldo de datos) | Nodo "Base de Datos - Ordenes / Inventario" etiquetado «replicada, EAC-09» y nodo "Servidor de Backup / Recuperación" etiquetado «EAC-09 Recuperación» «respaldo periódico + réplica», con flechas de respaldo periódico desde la base de datos y desde el Log de Auditoría; una nota adicional junto a la "Nube Pública" (fuera del despliegue inicial) vincula la futura migración con EAC-01/EAC-09 mediante respaldo externo (disaster recovery) | Mismas pruebas de inyección de fallos usadas en EAC-02 y EAC-03, verificando que el sistema se recupere sin pérdida de datos tras la interrupción |
+| EAC-10 — Mantenibilidad por el equipo interno | Stack unificado NestJS/Next.js con TypeScript, estándares, documentación y transferencia de conocimiento (actualiza el mecanismo original de la sección 7, que aún referencia Java/.NET/Docker, con base en la decisión DEC-07/ADR-007 de adoptar NestJS/TypeScript) | Sin representación en el diagrama: ningún nodo, enlace o etiqueta menciona EAC-10 ni el stack tecnológico o la mantenibilidad del equipo interno; es coherente con que se trata de un mecanismo organizacional (selección de stack, capacitación), no un elemento de infraestructura representable en un diagrama de despliegue | Ejercicio de mantenibilidad posterior a la capacitación: personal interno modifica una regla controlada, ejecuta pruebas, diagnostica un fallo simulado y despliega los contenedores usando únicamente la documentación del proyecto |
+| EAC-11 — Eficiencia energética | Sin mecanismo definido aún (ver sección 7, EAC-11) | Sin representación en el diagrama: ningún nodo, enlace o etiqueta menciona EAC-11 ni eficiencia energética, consistente con que la sección 7 tampoco define un mecanismo para este EAC | Pendiente |
 
 ## 10. Vistas arquitectónicas
 
