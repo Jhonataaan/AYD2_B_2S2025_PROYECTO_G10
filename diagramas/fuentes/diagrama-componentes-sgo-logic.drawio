@@ -1,0 +1,292 @@
+<mxfile host="app.diagrams.net" modified="2026-08-24T22:45:00.000Z" agent="Codex" version="26.0.0" type="device">
+  <diagram id="componentes-sgo" name="Diagrama de componentes">
+    <mxGraphModel dx="1800" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2600" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="Diagrama de componentes UML 2.5.1 — SGO-Logic" style="text;html=1;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#3E4C5E;" vertex="1" parent="1">
+          <mxGeometry x="30" y="10" width="900" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="system" value="&lt;&lt;subsystem&gt;&gt; SGO-Logic" style="shape=umlFrame;html=1;whiteSpace=wrap;container=1;collapsible=0;recursiveResize=0;fillColor=#F8F8F9;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#3E4C5E;fontStyle=1;fontSize=16;align=left;verticalAlign=top;spacingTop=8;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="360" y="60" width="1450" height="1320" as="geometry" />
+        </mxCell>
+
+        <mxCell id="pkg-core" value="&lt;&lt;package&gt;&gt; Núcleo transaccional — monolito modular" style="shape=folder;tabWidth=180;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;dashed=1;dashPattern=6 4;fontColor=#3E4C5E;fontStyle=1;align=left;verticalAlign=top;spacingTop=26;spacingLeft=10;" vertex="1" parent="system">
+          <mxGeometry x="35" y="135" width="1380" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="pkg-support" value="&lt;&lt;package&gt;&gt; Procesamiento asíncrono y servicios transversales" style="shape=folder;tabWidth=190;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;dashed=1;dashPattern=6 4;fontColor=#3E4C5E;fontStyle=1;align=left;verticalAlign=top;spacingTop=26;spacingLeft=10;" vertex="1" parent="system">
+          <mxGeometry x="35" y="660" width="1380" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="pkg-adapters" value="&lt;&lt;package&gt;&gt; Puertos y adaptadores" style="shape=folder;tabWidth=150;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;dashed=1;dashPattern=6 4;fontColor=#3E4C5E;fontStyle=1;align=left;verticalAlign=top;spacingTop=26;spacingLeft=10;" vertex="1" parent="system">
+          <mxGeometry x="35" y="940" width="1380" height="315" as="geometry" />
+        </mxCell>
+
+        <mxCell id="web" value="&lt;&lt;application&gt;&gt;&lt;br&gt;&lt;b&gt;Interfaz web&lt;/b&gt;&lt;br&gt;Next.js" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="130" width="230" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="mobile" value="&lt;&lt;external channel&gt;&gt;&lt;br&gt;&lt;b&gt;Aplicación móvil&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="270" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="pos" value="&lt;&lt;legacy system&gt;&gt;&lt;br&gt;&lt;b&gt;POS de tiendas&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="400" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="contact" value="&lt;&lt;external channel&gt;&gt;&lt;br&gt;&lt;b&gt;Centro de atención&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="30" y="530" width="230" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="api" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;API omnicanal&lt;/b&gt;&lt;br&gt;REST / OpenAPI" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="65" y="35" width="250" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="i-api" value="IAPIOmnicanal" style="shape=lollipop;direction=west;html=1;labelPosition=left;verticalLabelPosition=bottom;verticalAlign=top;spacingTop=4;fontSize=11;fontColor=#3E4C5E;strokeColor=#3E4C5E;fillColor=#FFFFFF;" vertex="1" parent="system">
+          <mxGeometry x="40" y="60" width="35" height="35" as="geometry" />
+        </mxCell>
+
+        <mxCell id="identity" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Identidad y cliente&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="80" y="205" width="230" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="i-clients" value="IClientes" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
+          <mxGeometry x="295" y="235" width="35" height="35" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cart" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Carrito omnicanal&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="420" y="205" width="230" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="i-cart" value="ICarrito" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
+          <mxGeometry x="635" y="235" width="35" height="35" as="geometry" />
+        </mxCell>
+
+        <mxCell id="inventory" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Inventario y reservas&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="760" y="205" width="230" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="i-inventory" value="IInventario" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
+          <mxGeometry x="975" y="235" width="35" height="35" as="geometry" />
+        </mxCell>
+
+        <mxCell id="orders" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Orquestador de órdenes&lt;/b&gt;&lt;br&gt;Máquina de estados" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#3E4C5E;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="1100" y="205" width="250" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="i-orders" value="IOrdenes" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#3E4C5E;fillColor=#FFFFFF;" vertex="1" parent="system">
+          <mxGeometry x="1335" y="235" width="35" height="35" as="geometry" />
+        </mxCell>
+
+        <mxCell id="payments" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Pagos&lt;/b&gt;&lt;br&gt;Intentos e idempotencia" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="80" y="440" width="230" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="i-payments" value="IPagos" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
+          <mxGeometry x="295" y="470" width="35" height="35" as="geometry" />
+        </mxCell>
+
+        <mxCell id="billing" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Facturación electrónica&lt;/b&gt;&lt;br&gt;XML fiscal" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="420" y="440" width="230" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="i-billing" value="IFacturacionFiscal" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
+          <mxGeometry x="635" y="470" width="35" height="35" as="geometry" />
+        </mxCell>
+
+        <mxCell id="logistics" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Logística y postventa&lt;/b&gt;&lt;br&gt;Despacho, entrega y devoluciones" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="760" y="440" width="230" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="i-logistics" value="ILogistica" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
+          <mxGeometry x="975" y="470" width="35" height="35" as="geometry" />
+        </mxCell>
+
+        <mxCell id="status" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Estado de orden&lt;/b&gt;&lt;br&gt;Consulta y notificaciones" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="1100" y="440" width="250" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="i-status" value="IEstadoOrden" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
+          <mxGeometry x="1335" y="470" width="35" height="35" as="geometry" />
+        </mxCell>
+
+        <mxCell id="outbox" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Transactional Outbox&lt;/b&gt;&lt;br&gt;Cola durable" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="65" y="720" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="worker" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Worker asíncrono&lt;/b&gt;&lt;br&gt;Reintentos y vencimientos" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="330" y="720" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="erp-job" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Proceso ERP programado&lt;/b&gt;&lt;br&gt;CSV/XML cada 30 minutos" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="595" y="720" width="230" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="audit" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Auditoría append-only&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="870" y="720" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="persistence" value="&lt;&lt;database&gt;&gt;&lt;br&gt;&lt;b&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;Esquemas por módulo" style="shape=component;html=1;whiteSpace=wrap;fillColor=#3E4C5E;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#FFFFFF;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="1140" y="700" width="230" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="observability" value="&lt;&lt;infrastructure&gt;&gt;&lt;br&gt;&lt;b&gt;Instrumentación OpenTelemetry&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="1140" y="815" width="230" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="adapter-pay" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador PayKlik&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="55" y="1030" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="adapter-sat" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador SAT&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="280" y="1030" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="adapter-logi" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador LogiExpress&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="505" y="1030" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="adapter-notif" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador de notificaciones&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="730" y="1030" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="adapter-pos" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador POS&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="965" y="1030" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="adapter-erp" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador ERP-Core&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
+          <mxGeometry x="1190" y="1030" width="190" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="payklik" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;PayKlik&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1910" y="770" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sat" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;SAT&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2180" y="770" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="logiexpress" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;LogiExpress&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1910" y="940" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="notifications" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;Proveedor de notificaciones&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2180" y="940" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="external-pos" value="&lt;&lt;legacy system&gt;&gt;&lt;br&gt;&lt;b&gt;Instancias POS&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1910" y="1110" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="erp" value="&lt;&lt;legacy system&gt;&gt;&lt;br&gt;&lt;b&gt;ERP-Core AS/400&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2180" y="1110" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="monitoring" value="&lt;&lt;external platform&gt;&gt;&lt;br&gt;&lt;b&gt;Plataforma de observabilidad&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2050" y="570" width="260" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-api-provides" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#3E4C5E;strokeWidth=2;" edge="1" parent="system" source="api" target="i-api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-web-api" value="&lt;&lt;use&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="web" target="i-api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-mobile-api" value="&lt;&lt;use&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="mobile" target="i-api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-pos-api" value="&lt;&lt;use&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="pos" target="i-api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-contact-api" value="&lt;&lt;use&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="contact" target="i-api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-api-clients" value="&lt;&lt;use&gt;&gt; IClientes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-clients">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-api-cart" value="&lt;&lt;use&gt;&gt; ICarrito" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-cart">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-api-inventory" value="&lt;&lt;use&gt;&gt; IInventario" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-inventory">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-api-orders" value="&lt;&lt;use&gt;&gt; IOrdenes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-orders">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-api-status" value="&lt;&lt;use&gt;&gt; IEstadoOrden" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-status">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-cart-clients" value="&lt;&lt;use&gt;&gt; IClientes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="cart" target="i-clients">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-cart-inventory" value="&lt;&lt;use&gt;&gt; IInventario" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="cart" target="i-inventory">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-orders-cart" value="&lt;&lt;use&gt;&gt; ICarrito" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-cart">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-orders-inventory" value="&lt;&lt;use&gt;&gt; IInventario" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-inventory">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-orders-payments" value="&lt;&lt;use&gt;&gt; IPagos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-payments">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-orders-billing" value="&lt;&lt;use&gt;&gt; IFacturacionFiscal" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-billing">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-orders-logistics" value="&lt;&lt;use&gt;&gt; ILogistica" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-logistics">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-orders-status" value="&lt;&lt;use&gt;&gt; IEstadoOrden" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-status">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-orders-outbox" value="&lt;&lt;use&gt;&gt; registrar evento" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="outbox">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-worker-outbox" value="&lt;&lt;use&gt;&gt; reclamar trabajos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="outbox">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-erp-persistence" value="&lt;&lt;use&gt;&gt; ventas confirmadas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="erp-job" target="persistence">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-outbox-db" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#6A687A;" edge="1" parent="system" source="outbox" target="persistence">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-audit-db" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#6A687A;" edge="1" parent="system" source="audit" target="persistence">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-payment-adapter" value="&lt;&lt;use&gt;&gt; IPasarelaPago" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="payments" target="adapter-pay">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-billing-adapter" value="&lt;&lt;use&gt;&gt; ISAT" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="billing" target="adapter-sat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-logistics-adapter" value="&lt;&lt;use&gt;&gt; ILogisticaExterna" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="logistics" target="adapter-logi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-status-notif" value="&lt;&lt;use&gt;&gt; INotificaciones" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="status" target="adapter-notif">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-worker-sat" value="&lt;&lt;use&gt;&gt; reintento" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="adapter-sat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-worker-logi" value="&lt;&lt;use&gt;&gt; reintento" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="adapter-logi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-worker-notif" value="&lt;&lt;use&gt;&gt; envío asíncrono" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="adapter-notif">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-worker-pos" value="&lt;&lt;use&gt;&gt; eventos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="adapter-pos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-erp-adapter" value="&lt;&lt;use&gt;&gt; IExportacionVentas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="erp-job" target="adapter-erp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-pay-external" value="HTTPS / token" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-pay" target="payklik">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-sat-external" value="XML fiscal" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-sat" target="sat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-logi-external" value="Guías y estados" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-logi" target="logiexpress">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-notif-external" value="SMS / correo / push" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-notif" target="notifications">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-pos-external" value="Eventos y reintentos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;startArrow=open;startFill=0;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-pos" target="external-pos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-erp-external" value="CSV/XML · 30 min" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-erp" target="erp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-observability" value="Métricas, logs y trazas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="observability" target="monitoring">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="note" value="&lt;b&gt;Notación&lt;/b&gt;&lt;br&gt;Componente UML: figura con icono de componente.&lt;br&gt;Lollipop: interfaz proporcionada.&lt;br&gt;Flecha discontinua: dependencia de uso.&lt;br&gt;Línea continua: asociación estructural." style="shape=note;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;fontColor=#3E4C5E;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="30" y="720" width="270" height="150" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
