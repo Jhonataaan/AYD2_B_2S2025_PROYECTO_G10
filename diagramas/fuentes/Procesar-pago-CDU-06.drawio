@@ -65,23 +65,23 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <mxCell id="i1" value="&lt;&lt;include&gt;&gt;" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucPrincipal" target="ucSeleccionar">
+        <mxCell id="i1" value="include" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucPrincipal" target="ucSeleccionar">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <mxCell id="i2" value="&lt;&lt;include&gt;&gt;" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucPrincipal" target="ucRegistrar">
+        <mxCell id="i2" value="include" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ucPrincipal" target="ucRegistrar">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <mxCell id="x1" value="&lt;&lt;extend&gt;&gt;" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="ucConciliar" target="ucRegistrar">
+        <mxCell id="x1" value="extends" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="ucConciliar" target="ucRegistrar">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <mxCell id="x2" value="&lt;&lt;extend&gt;&gt;" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.25;entryY=1;" edge="1" parent="1" source="ucConservar" target="ucPrincipal">
+        <mxCell id="x2" value="extends" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.25;entryY=1;" edge="1" parent="1" source="ucConservar" target="ucPrincipal">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <mxCell id="x3" value="&lt;&lt;extend&gt;&gt;" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.75;entryY=1;" edge="1" parent="1" source="ucReintentar" target="ucPrincipal">
+        <mxCell id="x3" value="extends" style="html=1;dashed=1;endArrow=open;endFill=0;fontSize=11;strokeColor=#000000;fontColor=#000000;exitX=0.5;exitY=0;entryX=0.75;entryY=1;" edge="1" parent="1" source="ucReintentar" target="ucPrincipal">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
