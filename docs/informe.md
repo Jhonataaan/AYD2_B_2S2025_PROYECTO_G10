@@ -627,40 +627,40 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 
 | Driver | Decisión o ADR | Componente/mecanismo | Diagrama o vista |
 |---|---|---|---|
-| RES-01 — ERP-Core no se reemplaza ni modifica | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-02 — POS de tiendas no se reemplazan | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-03 — ERP recibe CSV/XML cada 30 minutos | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-04 — Contratos vigentes con PayKlik y LogiExpress | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-05 — Facturación electrónica obligatoria con la SAT | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-06 — Presupuesto total de USD 150,000 | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-07 — Infraestructura posterior ≤ USD 1,200 mensuales | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-08 — Despliegue on-premises con migración planificada a nube | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-09 — Stack interno Java/.NET y Docker básico | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-10 — No almacenar tarjeta completa ni CVV | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| RES-11 — Black Friday no puede trasladarse | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-01 — Escalabilidad ante demanda hasta 8x | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-02 — Disponibilidad ante caída de PayKlik | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress u otro externo | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-04 — Rendimiento en consulta de estado de orden | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-05 — Auditabilidad, recuperación de evidencia de transacción | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-06 — Seguridad y privacidad de datos sensibles | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-07 — Consistencia ante compra concurrente de la misma unidad | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-08 — Resiliencia ante fallo del servicio de notificaciones | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-09 — Recuperación ante interrupción del servicio | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-10 — Mantenibilidad por el equipo interno | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| EAC-11 — Eficiencia energética de la infraestructura | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-01 — Experiencia de compra omnicanal continua | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-02 — Carrito de compras unificado entre canales | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-03 — Verificación y reserva de inventario en tiempo real | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-04 — Procesamiento de pagos resiliente ante falla del proveedor | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-05 — Facturación electrónica y sincronización con el ERP-Core | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-06 — Trazabilidad y auditoría de operaciones | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-07 — Vista consolidada de inventario multi-ubicación | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-08 — Gestión flexible de despacho y entrega | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-09 — Consulta de estado de orden multicanal en tiempo real | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-10 — Notificaciones multicanal desacopladas del flujo principal | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-11 — Gestión de devoluciones, cambios y reembolsos | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
-| CAR-12 — Escalabilidad elástica para eventos de alta demanda | Pendiente — Sección 11/12 | Pendiente — Sección 10 | Pendiente |
+| RES-01 — ERP-Core no se reemplaza ni modifica | DEC-02 / ADR-002 | Adaptador ERP-Core y Proceso ERP | Componentes y despliegue |
+| RES-02 — POS de tiendas no se reemplazan | DEC-02 / ADR-002; DEC-04 / ADR-004 | Adaptador POS | Componentes y despliegue |
+| RES-03 — ERP recibe CSV/XML cada 30 minutos | DEC-02 / ADR-002 | Proceso ERP | Componentes y despliegue |
+| RES-04 — Contratos vigentes con PayKlik y LogiExpress | DEC-02 / ADR-002; DEC-03 / ADR-003 | Adaptadores PayKlik y LogiExpress | Bloques, componentes y despliegue |
+| RES-05 — Facturación electrónica obligatoria con la SAT | DEC-02 / ADR-002; DEC-03 / ADR-003 | Adaptador SAT y Facturación electrónica | Bloques, componentes y despliegue |
+| RES-06 — Presupuesto total de USD 150,000 | DEC-01 / ADR-001; DEC-04 / ADR-004; DEC-06 / ADR-006; DEC-07 / ADR-007 | Núcleo modular + PostgreSQL + stack NestJS/Next.js (línea base tecnológica de bajo costo) | Bloques, componentes, despliegue y prototipo |
+| RES-07 — Infraestructura posterior ≤ USD 1,200 mensuales | DEC-01 / ADR-001; DEC-04 / ADR-004; DEC-06 / ADR-006; DEC-07 / ADR-007 | Réplicas escalables temporalmente + PostgreSQL (dimensionamiento acotado) | Bloques, componentes, despliegue y prototipo |
+| RES-08 — Despliegue on-premises con migración planificada a nube | DEC-06 / ADR-006; DEC-07 / ADR-007 | Contenedores Docker on-premises con ruta a GCP | Bloques, componentes, despliegue y prototipo |
+| RES-09 — Stack interno Java/.NET y Docker básico | DEC-01 / ADR-001; DEC-06 / ADR-006; DEC-07 / ADR-007 | Selección de stack NestJS/Next.js sobre Docker | Bloques, componentes, despliegue y prototipo |
+| RES-10 — No almacenar tarjeta completa ni CVV | DEC-03 / ADR-003; DEC-05 / ADR-005 | Pagos (tokenización) y Auditoría append-only | Bloques, componentes y despliegue |
+| RES-11 — Black Friday no puede trasladarse | DEC-01 / ADR-001; DEC-03 / ADR-003; DEC-06 / ADR-006 | Réplicas horizontales y Orquestador de órdenes | Bloques, componentes y despliegue |
+| EAC-01 — Escalabilidad ante demanda hasta 8x | DEC-01 / ADR-001; DEC-06 / ADR-006 | Réplicas stateless de API/núcleo y workers escalables | Bloques, componentes y despliegue |
+| EAC-02 — Disponibilidad ante caída de PayKlik | DEC-02 / ADR-002; DEC-03 / ADR-003; DEC-06 / ADR-006 | Adaptador PayKlik (circuit breaker, Outbox) | Bloques, componentes y despliegue |
+| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress u otro externo | DEC-02 / ADR-002; DEC-06 / ADR-006 | Adaptador LogiExpress (reintentos con backoff, Outbox) | Bloques, componentes y despliegue |
+| EAC-04 — Rendimiento en consulta de estado de orden | DEC-04 / ADR-004; DEC-05 / ADR-005 | Estado de orden (vista consolidada indexada) | Componentes y despliegue |
+| EAC-05 — Auditabilidad, recuperación de evidencia de transacción | DEC-03 / ADR-003; DEC-04 / ADR-004; DEC-05 / ADR-005 | Auditoría append-only (índices por orden/actor/fecha) | Bloques, componentes y despliegue |
+| EAC-06 — Seguridad y privacidad de datos sensibles | DEC-03 / ADR-003; DEC-05 / ADR-005 | Pagos (tokenización) y seguridad por diseño en Auditoría | Bloques, componentes y despliegue |
+| EAC-07 — Consistencia ante compra concurrente de la misma unidad | DEC-03 / ADR-003; DEC-04 / ADR-004 | Inventario y reservas (transacción atómica en PostgreSQL) | Bloques, componentes y despliegue |
+| EAC-08 — Resiliencia ante fallo del servicio de notificaciones | DEC-02 / ADR-002; DEC-05 / ADR-005 | Worker asíncrono (adaptador de notificaciones) | Componentes y despliegue |
+| EAC-09 — Recuperación ante interrupción del servicio | DEC-02 / ADR-002; DEC-03 / ADR-003; DEC-04 / ADR-004; DEC-06 / ADR-006 | Transactional Outbox y PostgreSQL con réplica en espera | Bloques, componentes y despliegue |
+| EAC-10 — Mantenibilidad por el equipo interno | DEC-01 / ADR-001; DEC-06 / ADR-006; DEC-07 / ADR-007 | Selección de stack NestJS/Next.js (línea base tecnológica) | Bloques, componentes, despliegue y prototipo |
+| EAC-11 — Eficiencia energética de la infraestructura | DEC-06 / ADR-006 | Escalamiento temporal de réplicas on-premises | Bloques, componentes y despliegue |
+| CAR-01 — Experiencia de compra omnicanal continua | DEC-01 / ADR-001 | API omnicanal e Identidad y cliente | Bloques, componentes y despliegue |
+| CAR-02 — Carrito de compras unificado entre canales | DEC-01 / ADR-001 | Carrito omnicanal | Bloques, componentes y despliegue |
+| CAR-03 — Verificación y reserva de inventario en tiempo real | DEC-01 / ADR-001; DEC-03 / ADR-003; DEC-04 / ADR-004 | Inventario y reservas | Bloques, componentes y despliegue |
+| CAR-04 — Procesamiento de pagos resiliente ante falla del proveedor | DEC-01 / ADR-001; DEC-03 / ADR-003 | Pagos (adaptador PayKlik) | Bloques, componentes y despliegue |
+| CAR-05 — Facturación electrónica y sincronización con el ERP-Core | DEC-02 / ADR-002; DEC-03 / ADR-003 | Facturación electrónica (adaptador SAT) y Proceso ERP | Bloques, componentes y despliegue |
+| CAR-06 — Trazabilidad y auditoría de operaciones | DEC-02 / ADR-002; DEC-03 / ADR-003; DEC-04 / ADR-004; DEC-05 / ADR-005 | Auditoría append-only; Transactional Outbox y adaptadores externos (registro de intentos e idempotencia) | Bloques, componentes y despliegue |
+| CAR-07 — Vista consolidada de inventario multi-ubicación | DEC-04 / ADR-004 | Inventario y reservas | Componentes y despliegue |
+| CAR-08 — Gestión flexible de despacho y entrega | DEC-03 / ADR-003 | Logística y postventa | Bloques, componentes y despliegue |
+| CAR-09 — Consulta de estado de orden multicanal en tiempo real | DEC-04 / ADR-004; DEC-05 / ADR-005 | Estado de orden | Componentes y despliegue |
+| CAR-10 — Notificaciones multicanal desacopladas del flujo principal | DEC-02 / ADR-002; DEC-05 / ADR-005 | Worker asíncrono (adaptador de notificaciones) | Componentes y despliegue |
+| CAR-11 — Gestión de devoluciones, cambios y reembolsos | DEC-03 / ADR-003 | Logística y postventa | Bloques, componentes y despliegue |
+| CAR-12 — Escalabilidad elástica para eventos de alta demanda | DEC-01 / ADR-001; DEC-06 / ADR-006 | Réplicas stateless y workers escalables | Bloques, componentes y despliegue |
 
 ### 9.3 Matriz C — Calidad a validación
 <!-- Responsable: Javier Andrés | Linear: SGO-21 -->
