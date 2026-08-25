@@ -610,8 +610,45 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 ![Diagrama de contexto](../diagramas/exportaciones/Contexto/Contexto.png)
 
 ### 10.2 Diagrama de componentes
-<!-- Responsable: TurtleRabbi | Linear: SGO-35 -->
-<!-- Incluir catálogo, responsabilidades, relaciones e interfaces. -->
+
+La Figura 10-2 descompone SGO-Logic en componentes de software, responsabilidades e interfaces. Los canales consumen una API común; el núcleo transaccional concentra las reglas del negocio; los trabajos diferibles se conservan en el Transactional Outbox y son ejecutados por trabajadores independientes; y toda comunicación con sistemas externos se realiza mediante adaptadores. La interfaz web comprende tanto la tienda en línea como las vistas operativas protegidas por roles para atención, logística, centros de distribución, tiendas y Finanzas.
+
+![Diagrama de componentes UML de SGO-Logic](../diagramas/exportaciones/componentes/Diagrama%20de%20componentes.png)
+
+**Figura 10-2. Diagrama de componentes UML 2.5.1 de SGO-Logic.** La figura de componente representa una unidad de software; el círculo o *lollipop* representa una interfaz proporcionada; la flecha discontinua `<<use>>` representa una dependencia de uso; y la línea continua representa una asociación estructural. El límite `<<subsystem>>` separa los componentes administrados por SGO-Logic de los canales, plataformas y sistemas externos.
+
+#### Catálogo de componentes
+
+| Grupo | Componente | Responsabilidad e interfaz principal |
+|---|---|---|
+| Acceso | API omnicanal | Expone `IAPIOmnicanal` mediante REST/OpenAPI y dirige las solicitudes de web, móvil, POS y centro de atención hacia el núcleo. |
+| Núcleo transaccional | Identidad y cliente | Reconoce al cliente y conserva su identidad entre canales; proporciona `IClientes`. |
+| Núcleo transaccional | Carrito omnicanal | Mantiene la intención de compra compartida entre canales; proporciona `ICarrito`. |
+| Núcleo transaccional | Inventario y reservas | Consolida existencias, realiza reservas atómicas y libera unidades vencidas; proporciona `IInventario`. |
+| Núcleo transaccional | Orquestador de órdenes | Controla la máquina de estados y coordina inventario, pago, facturación, logística y estado; proporciona `IOrdenes`. |
+| Núcleo transaccional | Pagos | Registra intentos, resultados e idempotencia sin almacenar tarjeta completa ni CVV; proporciona `IPagos`. |
+| Núcleo transaccional | Facturación electrónica | Genera el XML fiscal y conserva CUI, serie y respuesta de SAT; proporciona `IFacturacionFiscal`. |
+| Núcleo transaccional | Logística y postventa | Gestiona preparación, despacho, entrega, cambios, devoluciones y reembolsos; proporciona `ILogistica`. |
+| Núcleo transaccional | Estado de orden | Construye la consulta consolidada y solicita notificaciones; proporciona `IEstadoOrden`. |
+| Procesamiento asíncrono | Transactional Outbox | Conserva en PostgreSQL eventos y trabajos pendientes dentro de la misma transacción que modifica el negocio. |
+| Procesamiento asíncrono | Worker asíncrono | Reclama trabajos del Outbox, ejecuta reintentos con idempotencia y libera reservas expiradas. |
+| Procesamiento programado | Proceso ERP | Consolida ventas confirmadas y genera CSV/XML para ERP-Core cada 30 minutos. |
+| Servicio transversal | Auditoría append-only | Registra actor, canal, fecha, orden, cambio y resultado sin alterar evidencia anterior. |
+| Servicio transversal | OpenTelemetry | Emite métricas, logs y trazas para detectar latencia, timeouts, reintentos y acumulación de trabajos. No sustituye la auditoría funcional. |
+| Persistencia | PostgreSQL | Mantiene esquemas por módulo para clientes, carritos, inventario, órdenes, auditoría y Outbox con consistencia fuerte. |
+
+#### Integraciones externas
+
+| Adaptador | Sistema integrado | Contrato representado |
+|---|---|---|
+| PayKlik | PayKlik | Procesamiento de tarjetas por HTTPS/REST, con timeout, idempotencia y circuit breaker. |
+| SAT | SAT | Envío y respuesta del XML fiscal antes de finalizar la orden. |
+| LogiExpress | LogiExpress | Generación de guías y recepción de estados de entrega por REST. |
+| Notificaciones | Proveedor de SMS, correo y push | Envíos asíncronos cuya falla no detiene el flujo principal. |
+| POS | 32 instancias POS | Entrega confiable de eventos mediante Outbox, reintentos e identificadores idempotentes; el ingreso de ventas locales se trata como flujo de sincronización compatible con la interfaz existente. |
+| ERP-Core | ERP-Core AS/400 | Entrega de resúmenes de ventas en CSV/XML cada 30 minutos, sin modificar el sistema heredado. |
+
+La interacción con los proveedores utiliza puertos definidos por SGO-Logic y adaptadores que traducen cada contrato externo. De esta manera, los módulos del núcleo no dependen de formatos propios de PayKlik, SAT, LogiExpress, POS o ERP-Core. Las operaciones asíncronas ofrecen entrega de al menos una vez; por ello, cada consumidor aplica idempotencia para impedir cobros, facturas, notificaciones o movimientos duplicados.
 
 ### 10.3 Diagrama de despliegue
 
