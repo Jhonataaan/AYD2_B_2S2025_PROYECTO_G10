@@ -1,290 +1,475 @@
-<mxfile host="app.diagrams.net" modified="2026-08-24T22:45:00.000Z" agent="Codex" version="26.0.0" type="device">
-  <diagram id="componentes-sgo" name="Diagrama de componentes">
-    <mxGraphModel dx="1800" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2600" pageHeight="1500" math="0" shadow="0">
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Diagrama de componentes" id="35apr0Ryxwy9bhnCT2rf">
+    <mxGraphModel dx="1471" dy="810" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-
-        <mxCell id="title" value="Diagrama de componentes UML 2.5.1 — SGO-Logic" style="text;html=1;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#3E4C5E;" vertex="1" parent="1">
-          <mxGeometry x="30" y="10" width="900" height="40" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-87" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#3E4C5E;" value="Diagrama de componentes — SGO-Logic" vertex="1">
+          <mxGeometry height="40" width="900" x="510" y="630" as="geometry" />
         </mxCell>
-
-        <mxCell id="system" value="&lt;&lt;subsystem&gt;&gt; SGO-Logic" style="shape=umlFrame;html=1;whiteSpace=wrap;container=1;collapsible=0;recursiveResize=0;fillColor=#F8F8F9;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#3E4C5E;fontStyle=1;fontSize=16;align=left;verticalAlign=top;spacingTop=8;spacingLeft=10;" vertex="1" parent="1">
-          <mxGeometry x="360" y="60" width="1450" height="1320" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-88" parent="1" style="shape=umlFrame;html=1;whiteSpace=wrap;container=1;collapsible=0;recursiveResize=0;fillColor=#F8F8F9;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#3E4C5E;fontStyle=1;fontSize=16;align=left;verticalAlign=top;spacingTop=8;spacingLeft=10;" value="&lt;&lt;subsystem&gt;&gt; SGO-Logic" vertex="1">
+          <mxGeometry height="1320" width="1450" x="840" y="680" as="geometry" />
         </mxCell>
-
-        <mxCell id="pkg-core" value="&lt;&lt;package&gt;&gt; Núcleo transaccional — monolito modular" style="shape=folder;tabWidth=180;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;dashed=1;dashPattern=6 4;fontColor=#3E4C5E;fontStyle=1;align=left;verticalAlign=top;spacingTop=26;spacingLeft=10;" vertex="1" parent="system">
-          <mxGeometry x="35" y="135" width="1380" height="500" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-89" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=folder;tabWidth=180;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;dashed=1;dashPattern=6 4;fontColor=#3E4C5E;fontStyle=1;align=left;verticalAlign=top;spacingTop=26;spacingLeft=10;" value="&lt;&lt;package&gt;&gt; Núcleo transaccional — monolito modular" vertex="1">
+          <mxGeometry height="500" width="1380" x="35" y="135" as="geometry" />
         </mxCell>
-        <mxCell id="pkg-support" value="&lt;&lt;package&gt;&gt; Procesamiento asíncrono y servicios transversales" style="shape=folder;tabWidth=190;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;dashed=1;dashPattern=6 4;fontColor=#3E4C5E;fontStyle=1;align=left;verticalAlign=top;spacingTop=26;spacingLeft=10;" vertex="1" parent="system">
-          <mxGeometry x="35" y="660" width="1380" height="250" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-90" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=folder;tabWidth=190;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;dashed=1;dashPattern=6 4;fontColor=#3E4C5E;fontStyle=1;align=left;verticalAlign=top;spacingTop=26;spacingLeft=10;" value="&lt;&lt;package&gt;&gt; Procesamiento asíncrono y servicios transversales" vertex="1">
+          <mxGeometry height="250" width="1380" x="35" y="660" as="geometry" />
         </mxCell>
-        <mxCell id="pkg-adapters" value="&lt;&lt;package&gt;&gt; Puertos y adaptadores" style="shape=folder;tabWidth=150;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;dashed=1;dashPattern=6 4;fontColor=#3E4C5E;fontStyle=1;align=left;verticalAlign=top;spacingTop=26;spacingLeft=10;" vertex="1" parent="system">
-          <mxGeometry x="35" y="940" width="1380" height="315" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-91" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=folder;tabWidth=150;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;dashed=1;dashPattern=6 4;fontColor=#3E4C5E;fontStyle=1;align=left;verticalAlign=top;spacingTop=26;spacingLeft=10;" value="&lt;&lt;package&gt;&gt; Puertos y adaptadores" vertex="1">
+          <mxGeometry height="315" width="1380" x="35" y="940" as="geometry" />
         </mxCell>
-
-        <mxCell id="web" value="&lt;&lt;application&gt;&gt;&lt;br&gt;&lt;b&gt;Interfaz web&lt;/b&gt;&lt;br&gt;Next.js" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="30" y="130" width="230" height="90" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-92" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;API omnicanal&lt;/b&gt;&lt;br&gt;REST / OpenAPI" vertex="1">
+          <mxGeometry height="85" width="250" x="80" y="35" as="geometry" />
         </mxCell>
-        <mxCell id="mobile" value="&lt;&lt;external channel&gt;&gt;&lt;br&gt;&lt;b&gt;Aplicación móvil&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="30" y="270" width="230" height="80" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-93" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=lollipop;direction=west;html=1;labelPosition=left;verticalLabelPosition=bottom;verticalAlign=top;spacingTop=4;fontSize=11;fontColor=#3E4C5E;strokeColor=#3E4C5E;fillColor=#FFFFFF;" value="IAPIOmnicanal" vertex="1">
+          <mxGeometry height="35" width="35" x="40" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="pos" value="&lt;&lt;legacy system&gt;&gt;&lt;br&gt;&lt;b&gt;POS de tiendas&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="30" y="400" width="230" height="80" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-94" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Identidad y cliente&lt;/b&gt;" vertex="1">
+          <mxGeometry height="95" width="230" x="80" y="205" as="geometry" />
         </mxCell>
-        <mxCell id="contact" value="&lt;&lt;external channel&gt;&gt;&lt;br&gt;&lt;b&gt;Centro de atención&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="30" y="530" width="230" height="80" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-95" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" value="IClientes" vertex="1">
+          <mxGeometry height="35" width="35" x="295" y="235" as="geometry" />
         </mxCell>
-
-        <mxCell id="api" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;API omnicanal&lt;/b&gt;&lt;br&gt;REST / OpenAPI" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="65" y="35" width="250" height="85" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-96" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Carrito omnicanal&lt;/b&gt;" vertex="1">
+          <mxGeometry height="95" width="230" x="420" y="205" as="geometry" />
         </mxCell>
-        <mxCell id="i-api" value="IAPIOmnicanal" style="shape=lollipop;direction=west;html=1;labelPosition=left;verticalLabelPosition=bottom;verticalAlign=top;spacingTop=4;fontSize=11;fontColor=#3E4C5E;strokeColor=#3E4C5E;fillColor=#FFFFFF;" vertex="1" parent="system">
-          <mxGeometry x="40" y="60" width="35" height="35" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-97" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" value="ICarrito" vertex="1">
+          <mxGeometry height="35" width="35" x="635" y="235" as="geometry" />
         </mxCell>
-
-        <mxCell id="identity" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Identidad y cliente&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="80" y="205" width="230" height="95" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-98" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Inventario y reservas&lt;/b&gt;" vertex="1">
+          <mxGeometry height="95" width="230" x="760" y="205" as="geometry" />
         </mxCell>
-        <mxCell id="i-clients" value="IClientes" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
-          <mxGeometry x="295" y="235" width="35" height="35" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-99" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" value="IInventario" vertex="1">
+          <mxGeometry height="35" width="35" x="975" y="235" as="geometry" />
         </mxCell>
-
-        <mxCell id="cart" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Carrito omnicanal&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="420" y="205" width="230" height="95" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-100" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#3E4C5E;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Orquestador de órdenes&lt;/b&gt;&lt;br&gt;Máquina de estados" vertex="1">
+          <mxGeometry height="95" width="250" x="1100" y="205" as="geometry" />
         </mxCell>
-        <mxCell id="i-cart" value="ICarrito" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
-          <mxGeometry x="635" y="235" width="35" height="35" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-101" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#3E4C5E;fillColor=#FFFFFF;" value="IOrdenes" vertex="1">
+          <mxGeometry height="35" width="35" x="1335" y="235" as="geometry" />
         </mxCell>
-
-        <mxCell id="inventory" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Inventario y reservas&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="760" y="205" width="230" height="95" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-102" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Pagos&lt;/b&gt;&lt;br&gt;Intentos e idempotencia" vertex="1">
+          <mxGeometry height="95" width="230" x="80" y="440" as="geometry" />
         </mxCell>
-        <mxCell id="i-inventory" value="IInventario" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
-          <mxGeometry x="975" y="235" width="35" height="35" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-103" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" value="IPagos" vertex="1">
+          <mxGeometry height="35" width="35" x="295" y="470" as="geometry" />
         </mxCell>
-
-        <mxCell id="orders" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Orquestador de órdenes&lt;/b&gt;&lt;br&gt;Máquina de estados" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#3E4C5E;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="1100" y="205" width="250" height="95" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-104" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Facturación electrónica&lt;/b&gt;&lt;br&gt;XML fiscal" vertex="1">
+          <mxGeometry height="95" width="230" x="420" y="440" as="geometry" />
         </mxCell>
-        <mxCell id="i-orders" value="IOrdenes" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#3E4C5E;fillColor=#FFFFFF;" vertex="1" parent="system">
-          <mxGeometry x="1335" y="235" width="35" height="35" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-105" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" value="IFacturacionFiscal" vertex="1">
+          <mxGeometry height="35" width="35" x="635" y="470" as="geometry" />
         </mxCell>
-
-        <mxCell id="payments" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Pagos&lt;/b&gt;&lt;br&gt;Intentos e idempotencia" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="80" y="440" width="230" height="95" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-106" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Logística y postventa&lt;/b&gt;&lt;br&gt;Despacho, entrega y devoluciones" vertex="1">
+          <mxGeometry height="95" width="230" x="760" y="440" as="geometry" />
         </mxCell>
-        <mxCell id="i-payments" value="IPagos" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
-          <mxGeometry x="295" y="470" width="35" height="35" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-107" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" value="ILogistica" vertex="1">
+          <mxGeometry height="35" width="35" x="975" y="470" as="geometry" />
         </mxCell>
-
-        <mxCell id="billing" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Facturación electrónica&lt;/b&gt;&lt;br&gt;XML fiscal" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="420" y="440" width="230" height="95" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-108" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Estado de orden&lt;/b&gt;&lt;br&gt;Consulta y notificaciones" vertex="1">
+          <mxGeometry height="95" width="250" x="1100" y="440" as="geometry" />
         </mxCell>
-        <mxCell id="i-billing" value="IFacturacionFiscal" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
-          <mxGeometry x="635" y="470" width="35" height="35" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-109" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" value="IEstadoOrden" vertex="1">
+          <mxGeometry height="35" width="35" x="1335" y="470" as="geometry" />
         </mxCell>
-
-        <mxCell id="logistics" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Logística y postventa&lt;/b&gt;&lt;br&gt;Despacho, entrega y devoluciones" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="760" y="440" width="230" height="95" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-110" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Transactional Outbox&lt;/b&gt;&lt;br&gt;Trabajos persistidos en PostgreSQL" vertex="1">
+          <mxGeometry height="90" width="220" x="65" y="720" as="geometry" />
         </mxCell>
-        <mxCell id="i-logistics" value="ILogistica" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
-          <mxGeometry x="975" y="470" width="35" height="35" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-111" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Worker asíncrono&lt;/b&gt;&lt;br&gt;Reintentos y vencimientos" vertex="1">
+          <mxGeometry height="90" width="220" x="330" y="720" as="geometry" />
         </mxCell>
-
-        <mxCell id="status" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Estado de orden&lt;/b&gt;&lt;br&gt;Consulta y notificaciones" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="1100" y="440" width="250" height="95" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-112" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Proceso ERP programado&lt;/b&gt;&lt;br&gt;CSV/XML cada 30 minutos" vertex="1">
+          <mxGeometry height="90" width="230" x="595" y="720" as="geometry" />
         </mxCell>
-        <mxCell id="i-status" value="IEstadoOrden" style="shape=lollipop;direction=east;html=1;labelPosition=right;verticalLabelPosition=bottom;verticalAlign=top;fontSize=11;fontColor=#3E4C5E;strokeColor=#536271;fillColor=#FFFFFF;" vertex="1" parent="system">
-          <mxGeometry x="1335" y="470" width="35" height="35" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-113" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Auditoría append-only&lt;/b&gt;" vertex="1">
+          <mxGeometry height="90" width="220" x="870" y="720" as="geometry" />
         </mxCell>
-
-        <mxCell id="outbox" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Transactional Outbox&lt;/b&gt;&lt;br&gt;Cola durable" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="65" y="720" width="220" height="90" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-114" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#3E4C5E;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#FFFFFF;align=center;verticalAlign=middle;" value="&lt;&lt;database&gt;&gt;&lt;br&gt;&lt;b&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;Esquemas por módulo + Outbox" vertex="1">
+          <mxGeometry height="100" width="230" x="1140" y="700" as="geometry" />
         </mxCell>
-        <mxCell id="worker" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Worker asíncrono&lt;/b&gt;&lt;br&gt;Reintentos y vencimientos" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="330" y="720" width="220" height="90" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-115" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;infrastructure&gt;&gt;&lt;br&gt;&lt;b&gt;Instrumentación OpenTelemetry&lt;/b&gt;" vertex="1">
+          <mxGeometry height="70" width="230" x="1140" y="815" as="geometry" />
         </mxCell>
-        <mxCell id="erp-job" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Proceso ERP programado&lt;/b&gt;&lt;br&gt;CSV/XML cada 30 minutos" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="595" y="720" width="230" height="90" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-116" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador PayKlik&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="190" x="55" y="1030" as="geometry" />
         </mxCell>
-        <mxCell id="audit" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Auditoría append-only&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="870" y="720" width="220" height="90" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-117" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador SAT&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="190" x="280" y="1030" as="geometry" />
         </mxCell>
-        <mxCell id="persistence" value="&lt;&lt;database&gt;&gt;&lt;br&gt;&lt;b&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;Esquemas por módulo" style="shape=component;html=1;whiteSpace=wrap;fillColor=#3E4C5E;strokeColor=#3E4C5E;strokeWidth=2;fontColor=#FFFFFF;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="1140" y="700" width="230" height="100" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-118" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador LogiExpress&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="190" x="505" y="1030" as="geometry" />
         </mxCell>
-        <mxCell id="observability" value="&lt;&lt;infrastructure&gt;&gt;&lt;br&gt;&lt;b&gt;Instrumentación OpenTelemetry&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#EEEDEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="1140" y="815" width="230" height="70" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-119" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador de notificaciones&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="200" x="730" y="1030" as="geometry" />
         </mxCell>
-
-        <mxCell id="adapter-pay" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador PayKlik&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="55" y="1030" width="190" height="80" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-120" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador POS&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="190" x="965" y="1030" as="geometry" />
         </mxCell>
-        <mxCell id="adapter-sat" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador SAT&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="280" y="1030" width="190" height="80" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-121" parent="OSGvdfndBlnoxIyJrWHJ-88" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador ERP-Core&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="190" x="1190" y="1030" as="geometry" />
         </mxCell>
-        <mxCell id="adapter-logi" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador LogiExpress&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="505" y="1030" width="190" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="adapter-notif" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador de notificaciones&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="730" y="1030" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="adapter-pos" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador POS&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="965" y="1030" width="190" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="adapter-erp" value="&lt;&lt;component&gt;&gt;&lt;br&gt;&lt;b&gt;Adaptador ERP-Core&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#6A687A;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="system">
-          <mxGeometry x="1190" y="1030" width="190" height="80" as="geometry" />
-        </mxCell>
-
-        <mxCell id="payklik" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;PayKlik&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="1910" y="770" width="220" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="sat" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;SAT&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="2180" y="770" width="220" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="logiexpress" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;LogiExpress&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="1910" y="940" width="220" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="notifications" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;Proveedor de notificaciones&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="2180" y="940" width="220" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="external-pos" value="&lt;&lt;legacy system&gt;&gt;&lt;br&gt;&lt;b&gt;Instancias POS&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="1910" y="1110" width="220" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="erp" value="&lt;&lt;legacy system&gt;&gt;&lt;br&gt;&lt;b&gt;ERP-Core AS/400&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="2180" y="1110" width="220" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="monitoring" value="&lt;&lt;external platform&gt;&gt;&lt;br&gt;&lt;b&gt;Plataforma de observabilidad&lt;/b&gt;" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="2050" y="570" width="260" height="80" as="geometry" />
-        </mxCell>
-
-        <mxCell id="edge-api-provides" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#3E4C5E;strokeWidth=2;" edge="1" parent="system" source="api" target="i-api">
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-122" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-92" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#3E4C5E;strokeWidth=2;" target="OSGvdfndBlnoxIyJrWHJ-93" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="edge-web-api" value="&lt;&lt;use&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="web" target="i-api">
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-123" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-92" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-95" value="&lt;&lt;use&gt;&gt; IClientes">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="350" y="110" />
+              <mxPoint x="350" y="252" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-124" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-92" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-97" value="&lt;&lt;use&gt;&gt; ICarrito">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="700" y="100" />
+              <mxPoint x="700" y="252" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-125" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-92" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-99" value="&lt;&lt;use&gt;&gt; IInventario">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1040" y="90" />
+              <mxPoint x="1040" y="260" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-126" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-92" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-101" value="&lt;&lt;use&gt;&gt; IOrdenes">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1390" y="70" />
+              <mxPoint x="1390" y="252" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-127" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-92" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-109" value="&lt;&lt;use&gt;&gt; IEstadoOrden">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1430" y="80" />
+              <mxPoint x="1430" y="487" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-128" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-96" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-95" value="&lt;&lt;use&gt;&gt; IClientes">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="380" y="270" />
+              <mxPoint x="380" y="270" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-129" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-96" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-99" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="680" y="240.06" />
+              <mxPoint x="680" y="170.06" />
+              <mxPoint x="1025.06" y="170.06" />
+              <mxPoint x="1025.06" y="240.06" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-130" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-100" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-97" value="&lt;&lt;use&gt;&gt; ICarrito">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1100" y="190" />
+              <mxPoint x="720" y="190" />
+              <mxPoint x="720" y="270" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-131" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-100" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-99" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1030" y="250" />
+              <mxPoint x="1030" y="250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-132" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-100" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-103" value="&lt;&lt;use&gt;&gt; IPagos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1070" y="270" />
+              <mxPoint x="1070" y="420" />
+              <mxPoint x="350" y="420" />
+              <mxPoint x="350" y="487" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-133" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-100" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-105" value="&lt;&lt;use&gt;&gt; IFacturacionFiscal">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1060" y="260" />
+              <mxPoint x="1060" y="390" />
+              <mxPoint x="700" y="390" />
+              <mxPoint x="700" y="487" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-134" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-100" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-107" value="&lt;&lt;use&gt;&gt; ILogistica">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1080" y="280" />
+              <mxPoint x="1080" y="487" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-135" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-100" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-109" value="&lt;&lt;use&gt;&gt; IEstadoOrden">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1200" y="330" />
+              <mxPoint x="1390" y="330" />
+              <mxPoint x="1390" y="470" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-136" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-100" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-110" value="&lt;&lt;use&gt;&gt; registrar evento">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1260" y="320" />
+              <mxPoint x="1399.94" y="320" />
+              <mxPoint x="1399.94" y="610" />
+              <mxPoint x="30.06" y="610" />
+              <mxPoint x="30.06" y="750" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-137" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-111" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-110" value="&lt;&lt;use&gt;&gt; reclamar trabajos">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="edge-mobile-api" value="&lt;&lt;use&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="mobile" target="i-api">
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-138" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-112" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-114" value="&lt;&lt;use&gt;&gt; ventas confirmadas">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="710" y="670" />
+              <mxPoint x="1240" y="670" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-139" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-110" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#6A687A;" target="OSGvdfndBlnoxIyJrWHJ-114" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="175" y="660" />
+              <mxPoint x="1255" y="660" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-140" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-113" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#6A687A;" target="OSGvdfndBlnoxIyJrWHJ-114" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="edge-pos-api" value="&lt;&lt;use&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="pos" target="i-api">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-141" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-102" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-116" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="10.03" y="487.49" />
+              <mxPoint x="10.03" y="1070" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-contact-api" value="&lt;&lt;use&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="contact" target="i-api">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-142" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-104" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-117" value="&lt;&lt;use&gt;&gt; ISAT">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="535" y="560" />
+              <mxPoint x="320" y="560" />
+              <mxPoint x="320" y="940" />
+              <mxPoint x="260" y="940" />
+              <mxPoint x="260" y="1060" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-
-        <mxCell id="edge-api-clients" value="&lt;&lt;use&gt;&gt; IClientes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-clients">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-143" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-106" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-118" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1080" y="500" />
+              <mxPoint x="1080" y="550" />
+              <mxPoint x="1109.94" y="550" />
+              <mxPoint x="1109.94" y="940" />
+              <mxPoint x="619.94" y="940" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-api-cart" value="&lt;&lt;use&gt;&gt; ICarrito" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-cart">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-144" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-108" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-110" value="&lt;&lt;use&gt;&gt; registrar solicitud en Outbox">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1225" y="590" />
+              <mxPoint x="20.04" y="590" />
+              <mxPoint x="20.04" y="780" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-api-inventory" value="&lt;&lt;use&gt;&gt; IInventario" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-inventory">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-145" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-111" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-117" value="&lt;&lt;use&gt;&gt; reintento">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="390" y="920" />
+              <mxPoint x="250" y="920" />
+              <mxPoint x="250" y="1070" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-api-orders" value="&lt;&lt;use&gt;&gt; IOrdenes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-orders">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-146" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-111" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-118" value="&lt;&lt;use&gt;&gt; reintento">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="500.02" y="840" />
+              <mxPoint x="599.98" y="840" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-api-status" value="&lt;&lt;use&gt;&gt; IEstadoOrden" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="api" target="i-status">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-147" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-111" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-119" value="&lt;&lt;use&gt;&gt; envío asíncrono">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="460" y="930" />
+              <mxPoint x="830" y="930" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-
-        <mxCell id="edge-cart-clients" value="&lt;&lt;use&gt;&gt; IClientes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="cart" target="i-clients">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-148" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-111" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-120" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="420" y="980" />
+              <mxPoint x="1060" y="980" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-cart-inventory" value="&lt;&lt;use&gt;&gt; IInventario" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="cart" target="i-inventory">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-149" edge="1" parent="OSGvdfndBlnoxIyJrWHJ-88" source="OSGvdfndBlnoxIyJrWHJ-112" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-121" value="&lt;&lt;use&gt;&gt; IExportacionVentas">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="710" y="840" />
+              <mxPoint x="710" y="900" />
+              <mxPoint x="1285" y="900" />
+              <mxPoint x="1285" y="1030" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-
-        <mxCell id="edge-orders-cart" value="&lt;&lt;use&gt;&gt; ICarrito" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-cart">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-150" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#E9ECEF;strokeColor=#536271;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;application&gt;&gt;&lt;br&gt;&lt;b&gt;Interfaz web&lt;/b&gt;&lt;br&gt;Next.js" vertex="1">
+          <mxGeometry height="90" width="230" x="510" y="750" as="geometry" />
         </mxCell>
-        <mxCell id="edge-orders-inventory" value="&lt;&lt;use&gt;&gt; IInventario" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-inventory">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-151" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;external channel&gt;&gt;&lt;br&gt;&lt;b&gt;Aplicación móvil&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="230" x="510" y="890" as="geometry" />
         </mxCell>
-        <mxCell id="edge-orders-payments" value="&lt;&lt;use&gt;&gt; IPagos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-payments">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-152" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;legacy system&gt;&gt;&lt;br&gt;&lt;b&gt;POS de tiendas (x32)&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="230" x="510" y="1020" as="geometry" />
         </mxCell>
-        <mxCell id="edge-orders-billing" value="&lt;&lt;use&gt;&gt; IFacturacionFiscal" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-billing">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-153" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;external channel&gt;&gt;&lt;br&gt;&lt;b&gt;Centro de atención&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="230" x="510" y="1150" as="geometry" />
         </mxCell>
-        <mxCell id="edge-orders-logistics" value="&lt;&lt;use&gt;&gt; ILogistica" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-logistics">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-154" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;PayKlik&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="220" x="2390" y="1390" as="geometry" />
         </mxCell>
-        <mxCell id="edge-orders-status" value="&lt;&lt;use&gt;&gt; IEstadoOrden" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="i-status">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-155" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;SAT&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="220" x="2660" y="1390" as="geometry" />
         </mxCell>
-
-        <mxCell id="edge-orders-outbox" value="&lt;&lt;use&gt;&gt; registrar evento" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="orders" target="outbox">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-156" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;LogiExpress&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="220" x="2390" y="1560" as="geometry" />
         </mxCell>
-        <mxCell id="edge-worker-outbox" value="&lt;&lt;use&gt;&gt; reclamar trabajos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="outbox">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-157" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;external system&gt;&gt;&lt;br&gt;&lt;b&gt;Proveedor de notificaciones&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="220" x="2660" y="1560" as="geometry" />
         </mxCell>
-        <mxCell id="edge-erp-persistence" value="&lt;&lt;use&gt;&gt; ventas confirmadas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="erp-job" target="persistence">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-158" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;legacy system&gt;&gt;&lt;br&gt;&lt;b&gt;Instancias POS&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="220" x="2390" y="1730" as="geometry" />
         </mxCell>
-        <mxCell id="edge-outbox-db" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#6A687A;" edge="1" parent="system" source="outbox" target="persistence">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-159" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;legacy system&gt;&gt;&lt;br&gt;&lt;b&gt;ERP-Core AS/400&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="220" x="2660" y="1730" as="geometry" />
         </mxCell>
-        <mxCell id="edge-audit-db" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#6A687A;" edge="1" parent="system" source="audit" target="persistence">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-160" parent="1" style="shape=component;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#84828F;strokeWidth=2;dashed=1;fontColor=#3E4C5E;align=center;verticalAlign=middle;" value="&lt;&lt;external platform&gt;&gt;&lt;br&gt;&lt;b&gt;Plataforma de observabilidad&lt;/b&gt;" vertex="1">
+          <mxGeometry height="80" width="260" x="2530" y="1190" as="geometry" />
         </mxCell>
-
-        <mxCell id="edge-payment-adapter" value="&lt;&lt;use&gt;&gt; IPasarelaPago" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="payments" target="adapter-pay">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-161" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-150" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-93" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="770" y="795" />
+              <mxPoint x="770" y="757.96" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-billing-adapter" value="&lt;&lt;use&gt;&gt; ISAT" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="billing" target="adapter-sat">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-162" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-151" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-93" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="810" y="930" />
+              <mxPoint x="810" y="758" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-logistics-adapter" value="&lt;&lt;use&gt;&gt; ILogisticaExterna" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="logistics" target="adapter-logi">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-163" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-152" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-93" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="800" y="1060" />
+              <mxPoint x="800" y="758" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-status-notif" value="&lt;&lt;use&gt;&gt; INotificaciones" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="status" target="adapter-notif">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-164" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-153" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#536271;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-93" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="780" y="1190" />
+              <mxPoint x="780" y="758" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-worker-sat" value="&lt;&lt;use&gt;&gt; reintento" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="adapter-sat">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-165" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-116" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-154" value="HTTPS / token">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="990" y="1680.06" />
+              <mxPoint x="2320" y="1680.06" />
+              <mxPoint x="2320" y="1430.06" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-worker-logi" value="&lt;&lt;use&gt;&gt; reintento" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="adapter-logi">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-166" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-117" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-155" value="XML fiscal">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1215.06" y="1890.06" />
+              <mxPoint x="2900" y="1890.06" />
+              <mxPoint x="2900" y="1430.06" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-worker-notif" value="&lt;&lt;use&gt;&gt; envío asíncrono" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="adapter-notif">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-167" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-118" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-156" value="Guías y estados">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1440" y="1850.06" />
+              <mxPoint x="2340" y="1850.06" />
+              <mxPoint x="2340" y="1600.06" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-worker-pos" value="&lt;&lt;use&gt;&gt; eventos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="worker" target="adapter-pos">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-168" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-119" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-157" value="SMS / correo / push">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1670" y="1870.08" />
+              <mxPoint x="2630" y="1870.08" />
+              <mxPoint x="2630" y="1600.08" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-erp-adapter" value="&lt;&lt;use&gt;&gt; IExportacionVentas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#6A687A;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="system" source="erp-job" target="adapter-erp">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-169" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-120" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;startArrow=open;startFill=0;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-158" value="Eventos y reintentos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1900" y="1810.06" />
+              <mxPoint x="2360" y="1810.06" />
+              <mxPoint x="2360" y="1770.06" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-
-        <mxCell id="edge-pay-external" value="HTTPS / token" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-pay" target="payklik">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-170" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-121" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-159" value="CSV/XML · 30 min">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2125.06" y="1830.06" />
+              <mxPoint x="2640" y="1830.06" />
+              <mxPoint x="2640" y="1770.06" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-sat-external" value="XML fiscal" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-sat" target="sat">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-171" edge="1" parent="1" source="OSGvdfndBlnoxIyJrWHJ-115" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" target="OSGvdfndBlnoxIyJrWHJ-160" value="Métricas, logs y trazas">
+          <mxGeometry relative="1" x="0.5483" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="2300" y="1530" />
+              <mxPoint x="2300" y="1230.08" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge-logi-external" value="Guías y estados" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-logi" target="logiexpress">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-notif-external" value="SMS / correo / push" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-notif" target="notifications">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-pos-external" value="Eventos y reintentos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;startArrow=open;startFill=0;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-pos" target="external-pos">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-erp-external" value="CSV/XML · 30 min" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="adapter-erp" target="erp">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-observability" value="Métricas, logs y trazas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;dashPattern=8 4;endArrow=open;endFill=0;strokeColor=#84828F;fontColor=#3E4C5E;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="observability" target="monitoring">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-
-        <mxCell id="note" value="&lt;b&gt;Notación&lt;/b&gt;&lt;br&gt;Componente UML: figura con icono de componente.&lt;br&gt;Lollipop: interfaz proporcionada.&lt;br&gt;Flecha discontinua: dependencia de uso.&lt;br&gt;Línea continua: asociación estructural." style="shape=note;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;fontColor=#3E4C5E;align=left;verticalAlign=top;spacing=8;" vertex="1" parent="1">
-          <mxGeometry x="30" y="720" width="270" height="150" as="geometry" />
+        <mxCell id="OSGvdfndBlnoxIyJrWHJ-172" parent="1" style="shape=note;html=1;whiteSpace=wrap;fillColor=#F5F5F7;strokeColor=#84828F;fontColor=#3E4C5E;align=left;verticalAlign=top;spacing=8;" value="&lt;b&gt;Notación&lt;/b&gt;&lt;br&gt;Componente UML: figura con icono de componente.&lt;br&gt;Lollipop: interfaz proporcionada.&lt;br&gt;Flecha discontinua: dependencia de uso.&lt;br&gt;Línea continua: asociación estructural." vertex="1">
+          <mxGeometry height="150" width="270" x="510" y="1340" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
