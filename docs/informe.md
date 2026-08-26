@@ -81,6 +81,8 @@
 - [Apéndice A. Glosario](#apéndice-a-glosario)
 - [Apéndice B. Inventario de artefactos](#apéndice-b-inventario-de-artefactos)
 - [Revisión final de la estructura del DDA](#revisión-final-de-la-estructura-del-dda)
+- [Tablero](#Tablero-utilizado)
+
 
 ## 1. Resumen ejecutivo
 
@@ -537,21 +539,6 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 | Reglas de negocio | - RN-16: la consulta de estado debe responder en menos de 5 segundos. <br> - RN-17: una falla del proveedor de notificaciones no debe impedir la continuidad del flujo principal de la orden. <br> - RN-18 (Registro de resultado de notificación): cada envío de notificación, exitoso o fallido, debe quedar registrado con su canal, resultado y marca de tiempo. <br> - RN-19 (Vista consolidada para atención): el centro de atención debe poder consultar compras, pagos, despachos, entregas, devoluciones e incidencias de un cliente en una sola vista. |
 
 
-### Plantilla de descripción textual para cada CDU
-
-| Campo | Descripción |
-|---|---|
-| ID y nombre | CDU-XX — Nombre |
-| CUN de origen |  |
-| Objetivo |  |
-| Actores |  |
-| Precondiciones |  |
-| Disparador |  |
-| Flujo principal |  |
-| Flujos alternativos |  |
-| Excepciones |  |
-| Postcondiciones |  |
-| Reglas de negocio |  |
 
 ## 7. Drivers de calidad
 | ID | Atributo | Fuente/estímulo | Ambiente y artefacto | Respuesta | Medida | Prioridad y justificación | Mecanismo arquitectónico relacionado |
@@ -1082,3 +1069,8 @@ La evolución se guía por evidencia operativa: pruebas de carga de 8x, inyecci�
 | ART-07 | Diagrama de bloques | Fuente editable conservada por el equipo | `diagramas/exportaciones/bloques/Diagrama de bloques.drawio.png` | Completo |
 | ART-08 | Mockups y flujo principal | [`mockups.pen`](../diagramas/fuentes/mockups.pen) | `diagramas/exportaciones/mockups/00a`–`10` | Completo |
 | ART-09 | Justificación y ADR-001–ADR-007 | Sección 11 y sección 12 de este documento | Matrices y vistas vinculadas | Completo |
+
+
+## Tablero
+
+Tablero utlizado-[Linear](https://linear.app/r-ayd2/team/SGO/all).
