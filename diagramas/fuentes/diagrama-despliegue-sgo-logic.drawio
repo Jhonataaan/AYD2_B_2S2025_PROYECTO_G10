@@ -1,26 +1,26 @@
-<mxfile host="app.diagrams.net">
+<mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 Edg/151.0.0.0" version="29.5.4">
   <diagram name="Página-1" id="RWdoD_ozopgzqyC5Qo6q">
-    <mxGraphModel dx="4597" dy="1769" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="4299" dy="978" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="UkejRa2XpKFHdasVG_u8-137" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="" vertex="1">
-          <mxGeometry height="1675" width="2530" x="-880" y="45" as="geometry" />
+          <mxGeometry height="1675" width="2630" x="-980" y="45" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-1" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="Diagrama de Despliegue - SGO-Logic&amp;nbsp;" vertex="1">
           <mxGeometry height="30" width="640" x="130" y="60" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-3" parent="1" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="Data Center On-Premises (MegaStore)" vertex="1">
-          <mxGeometry height="1190" width="2090" x="-830" y="140" as="geometry" />
+          <mxGeometry height="1190" width="2170" x="-910" y="140" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-4" parent="1" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="Servidor de Aplicaciones - SGO-Logic" vertex="1">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-4" parent="1" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="Servidor de Aplicaciones - SGO-Logic (contenedores Docker)" vertex="1">
           <mxGeometry height="660" width="1228.7" x="-120" y="310" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-33" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-16" style="edgeStyle=none;curved=1;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=12;startSize=8;endSize=8;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="UkejRa2XpKFHdasVG_u8-30" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-16" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="&lt;div&gt;API Gateway&lt;/div&gt;&lt;div&gt;«TLS / cifrado en tránsito»&lt;/div&gt;&lt;div&gt;«EAC-06 Seguridad»&lt;/div&gt;" vertex="1">
-          <mxGeometry height="90" width="170" x="335" y="360" as="geometry" />
+        <mxCell id="UkejRa2XpKFHdasVG_u8-16" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="&lt;div&gt;API omnicanal (réplicas stateless x2+)&lt;/div&gt;&lt;div&gt;«REST / OpenAPI»&lt;/div&gt;&lt;div&gt;«EAC-06 Seguridad»&lt;/div&gt;" vertex="1">
+          <mxGeometry height="90" width="245" x="305" y="360" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-17" parent="UkejRa2XpKFHdasVG_u8-16" style="shape=module;jettyWidth=8;jettyHeight=4;" value="" vertex="1">
           <mxGeometry height="20" relative="1" width="20" x="1" as="geometry">
@@ -28,34 +28,25 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-20" connectable="0" parent="1" style="group" value="" vertex="1">
-          <mxGeometry height="65" width="230" x="320" y="200" as="geometry" />
+          <mxGeometry height="95" width="300" x="290" y="180" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-18" parent="UkejRa2XpKFHdasVG_u8-20" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="" vertex="1">
-          <mxGeometry height="65" width="230" as="geometry" />
+          <mxGeometry height="95" width="300" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-19" parent="UkejRa2XpKFHdasVG_u8-20" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;Balanceador de Carga&lt;/div&gt;&lt;div&gt;«EAC-01 Escalabilidad»&lt;/div&gt;" vertex="1">
-          <mxGeometry height="30" width="200" x="10" y="20" as="geometry" />
+        <mxCell id="UkejRa2XpKFHdasVG_u8-19" parent="UkejRa2XpKFHdasVG_u8-20" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;Nginx reverse proxy / balanceador&lt;/div&gt;&lt;div&gt;«TLS + enrutamiento»&lt;/div&gt;&lt;div&gt;«EAC-01 Escalabilidad»&lt;/div&gt;" vertex="1">
+          <mxGeometry height="43.84615384615385" width="260.8695652173913" x="13.043478260869566" y="29.23076923076923" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-21" connectable="0" parent="1" style="group" value="" vertex="1">
-          <mxGeometry height="100" width="250" x="-400" y="690" as="geometry" />
+          <mxGeometry height="100" width="250" x="-390" y="630" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-22" parent="UkejRa2XpKFHdasVG_u8-21" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="" vertex="1">
           <mxGeometry height="100" width="250" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-23" parent="UkejRa2XpKFHdasVG_u8-21" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;Cache de Estado de Orden&lt;/div&gt;&lt;div&gt;«EAC-04 Rendimiento»&lt;/div&gt;&lt;div&gt;&amp;lt;&amp;lt; respuesta &amp;lt; 5s&amp;gt;&amp;gt;&lt;/div&gt;" vertex="1">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-23" parent="UkejRa2XpKFHdasVG_u8-21" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;Vista consolidada de estado de orden&lt;/div&gt;&lt;div&gt;«EAC-04 Rendimiento»&lt;/div&gt;&lt;div&gt;«respuesta &amp;lt; 5 s»&lt;/div&gt;" vertex="1">
           <mxGeometry height="46.15384615384615" width="217.39130434782606" x="10.869565217391305" y="30.76923076923077" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-24" connectable="0" parent="1" style="group" value="" vertex="1">
-          <mxGeometry height="100" width="217.39" x="130" y="1040" as="geometry" />
-        </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-25" parent="UkejRa2XpKFHdasVG_u8-24" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="" vertex="1">
-          <mxGeometry height="100" width="217.39" as="geometry" />
-        </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-26" parent="UkejRa2XpKFHdasVG_u8-24" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;Message Broker&lt;/div&gt;&lt;div&gt;«EAC-03 / EAC-08»&lt;/div&gt;&lt;div&gt;«colas y reintentos»&lt;/div&gt;" vertex="1">
-          <mxGeometry height="46.15384615384615" width="189.03478260869562" x="9.451739130434783" y="30.76923076923077" as="geometry" />
-        </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-27" connectable="0" parent="1" style="group" value="" vertex="1">
-          <mxGeometry height="100" width="250" x="520" y="1030" as="geometry" />
+          <mxGeometry height="100" width="250" x="520" y="1040" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-28" parent="UkejRa2XpKFHdasVG_u8-27" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="" vertex="1">
           <mxGeometry height="100" width="250" as="geometry" />
@@ -78,13 +69,21 @@
         <mxCell id="UkejRa2XpKFHdasVG_u8-72" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-30" style="edgeStyle=none;curved=1;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=12;startSize=8;endSize=8;" target="UkejRa2XpKFHdasVG_u8-36" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-73" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-30" style="edgeStyle=none;curved=1;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=12;startSize=8;endSize=8;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="UkejRa2XpKFHdasVG_u8-38">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="UkejRa2XpKFHdasVG_u8-73" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-30" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=12;startSize=8;endSize=8;entryX=-0.013;entryY=0.094;entryDx=0;entryDy=0;entryPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-25" value="registra trabajo en Outbox">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="440" y="850" />
+              <mxPoint x="336" y="850" />
+            </Array>
+          </mxGeometry>
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-74" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-30" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=12;startSize=8;endSize=8;" target="UkejRa2XpKFHdasVG_u8-40">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-75" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-30" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=12;startSize=8;endSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="UkejRa2XpKFHdasVG_u8-42">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="7i7TCGY0Tvz2c39nH87J-3" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-30" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="UkejRa2XpKFHdasVG_u8-38">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-30" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="Order Service" vertex="1">
@@ -95,8 +94,10 @@
             <mxPoint x="-27" y="7" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-32" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-18" style="edgeStyle=none;curved=1;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=12;startSize=8;endSize=8;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0;exitY=0;exitDx=65;exitDy=120;exitPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-16" value="">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="UkejRa2XpKFHdasVG_u8-32" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-18" style="edgeStyle=none;curved=1;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=12;startSize=8;endSize=8;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0;exitY=0;exitDx=95;exitDy=155;exitPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-16" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="440" y="280" as="sourcePoint" />
+          </mxGeometry>
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-34" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="&lt;div&gt;Inventory Service&lt;/div&gt;&lt;div&gt;«EAC-07 Consistencia»&lt;/div&gt;" vertex="1">
           <mxGeometry height="90" width="180" x="-100" y="494" as="geometry" />
@@ -109,16 +110,16 @@
         <mxCell id="UkejRa2XpKFHdasVG_u8-87" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-36" style="edgeStyle=none;curved=1;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=12;startSize=8;endSize=8;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="UkejRa2XpKFHdasVG_u8-84">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-36" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="&lt;div&gt;Audit / Log Service&lt;/div&gt;&lt;div&gt;«EAC-05 Auditabilidad»&lt;/div&gt;" vertex="1">
-          <mxGeometry height="90" width="180" x="-86" y="780" as="geometry" />
+        <mxCell id="UkejRa2XpKFHdasVG_u8-36" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="&lt;div&gt;Auditoría append-only + OpenTelemetry&lt;/div&gt;&lt;div&gt;«EAC-05 / EAC-12»&lt;/div&gt;" vertex="1">
+          <mxGeometry height="90" width="180" x="-90" y="730" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-37" parent="UkejRa2XpKFHdasVG_u8-36" style="shape=module;jettyWidth=8;jettyHeight=4;" value="" vertex="1">
           <mxGeometry height="20" relative="1" width="20" x="1" as="geometry">
             <mxPoint x="-27" y="7" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-38" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="&lt;div&gt;Notification Adapter&lt;/div&gt;&lt;div&gt;«EAC-08 Resiliencia»&lt;/div&gt;&lt;div&gt;«async / cola»&lt;/div&gt;" vertex="1">
-          <mxGeometry height="90" width="180" x="200" y="720" as="geometry" />
+        <mxCell id="UkejRa2XpKFHdasVG_u8-38" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="&lt;div&gt;Notification Adapter&lt;/div&gt;&lt;div&gt;«EAC-08 Resiliencia»&lt;/div&gt;&lt;div&gt;«async / Outbox»&lt;/div&gt;" vertex="1">
+          <mxGeometry height="90" width="180" x="150" y="730" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-39" parent="UkejRa2XpKFHdasVG_u8-38" style="shape=module;jettyWidth=8;jettyHeight=4;" value="" vertex="1">
           <mxGeometry height="20" relative="1" width="20" x="1" as="geometry">
@@ -133,17 +134,15 @@
             <mxPoint x="-27" y="7" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-89" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-42" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=12;startSize=8;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0;entryDx=100;entryDy=113.695;entryPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-25">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-89" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=12;startSize=8;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=1;entryDx=0;entryDy=0;" target="UkejRa2XpKFHdasVG_u8-42" value="reintentos + backoff">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="970" y="810" />
-              <mxPoint x="867.29" y="810" />
-              <mxPoint x="867.29" y="1170" />
-              <mxPoint x="233.71" y="1170" />
-            </Array>
+            <mxPoint x="970" y="760" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-42" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="&lt;div&gt;Integration Adapter&lt;/div&gt;&lt;div&gt;«EAC-03 Confiabilidad»&lt;/div&gt;&lt;div&gt;«retry + backoff»&lt;/div&gt;" vertex="1">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-159" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;fontSize=12;startSize=8;endSize=8;" target="UkejRa2XpKFHdasVG_u8-77" value="lee trabajos del Outbox">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="UkejRa2XpKFHdasVG_u8-42" parent="1" style="html=1;dropTarget=0;whiteSpace=wrap;" value="&lt;div&gt;Integration Adapter&lt;/div&gt;&lt;div&gt;«EAC-03 Confiabilidad»&lt;/div&gt;&lt;div&gt;«timeout + retry + idempotencia»&lt;/div&gt;" vertex="1">
           <mxGeometry height="90" width="180" x="880" y="670" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-43" parent="UkejRa2XpKFHdasVG_u8-42" style="shape=module;jettyWidth=8;jettyHeight=4;" value="" vertex="1">
@@ -152,15 +151,15 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-76" connectable="0" parent="1" style="group" value="" vertex="1">
-          <mxGeometry height="100" width="250" x="-400" y="380" as="geometry" />
+          <mxGeometry height="100" width="250" x="-560" y="380" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-77" parent="UkejRa2XpKFHdasVG_u8-76" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="" vertex="1">
           <mxGeometry height="100" width="250" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-78" parent="UkejRa2XpKFHdasVG_u8-76" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;Base de Datos - Ordenes / Inventario&lt;/div&gt;&lt;div&gt;«replicada, EAC-09»&lt;/div&gt;" vertex="1">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-78" parent="UkejRa2XpKFHdasVG_u8-76" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;PostgreSQL - Órdenes / Inventario / Outbox&lt;/div&gt;&lt;div&gt;«replicada, EAC-09»&lt;/div&gt;" vertex="1">
           <mxGeometry height="46.15384615384615" width="217.39130434782606" x="10.869565217391305" y="30.76923076923077" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-80" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-34" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=100;entryDy=130;entryPerimeter=0;fontSize=12;startSize=8;endSize=8;" target="UkejRa2XpKFHdasVG_u8-77">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-80" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-34" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=1.051;entryY=0.341;entryDx=0;entryDy=0;entryPerimeter=0;fontSize=12;startSize=8;endSize=8;" target="UkejRa2XpKFHdasVG_u8-77">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-81" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-30" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=45;entryDy=0;entryPerimeter=0;fontSize=12;startSize=8;endSize=8;" target="UkejRa2XpKFHdasVG_u8-77">
@@ -172,7 +171,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-83" connectable="0" parent="1" style="group" value="" vertex="1">
-          <mxGeometry height="80" width="250" x="-413" y="960" as="geometry" />
+          <mxGeometry height="80" width="250" x="-413" y="890" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-84" parent="UkejRa2XpKFHdasVG_u8-83" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="" vertex="1">
           <mxGeometry height="80" width="250" as="geometry" />
@@ -180,16 +179,17 @@
         <mxCell id="UkejRa2XpKFHdasVG_u8-85" parent="UkejRa2XpKFHdasVG_u8-83" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;Log de Auditoría (inmutable)&lt;/div&gt;&lt;div&gt;«EAC-05»&lt;/div&gt;" vertex="1">
           <mxGeometry height="36.92307692307692" width="217.39130434782606" x="10.869565217391305" y="24.615384615384617" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-88" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-38" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=0;entryDy=103.695;entryPerimeter=0;fontSize=12;startSize=8;endSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="UkejRa2XpKFHdasVG_u8-25">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-88" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-25" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;fontSize=12;startSize=8;endSize=8;exitX=0;exitY=0;exitDx=0;exitDy=175;exitPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-38" value="envío asíncrono">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-91" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-28" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;fontSize=12;startSize=8;endSize=8;dashed=1;exitX=0;exitY=0;exitDx=0;exitDy=103.695;exitPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-40">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-91" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;fontSize=12;startSize=8;endSize=8;dashed=1;" target="UkejRa2XpKFHdasVG_u8-40">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="628.65" y="1030" />
-              <mxPoint x="628.65" y="750" />
-              <mxPoint x="770.06" y="750" />
+              <mxPoint x="629" y="1040" />
+              <mxPoint x="629" y="750" />
+              <mxPoint x="770" y="750" />
             </Array>
+            <mxPoint x="630" y="1040" as="sourcePoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-94" connectable="0" parent="UkejRa2XpKFHdasVG_u8-91" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" value="monitorea" vertex="1">
@@ -216,7 +216,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-100" connectable="0" parent="1" style="group" value="" vertex="1">
-          <mxGeometry height="100" width="217.39" x="-337.39" y="1360" as="geometry" />
+          <mxGeometry height="100" width="217.39" x="-500" y="1370" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-101" parent="UkejRa2XpKFHdasVG_u8-100" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="" vertex="1">
           <mxGeometry height="100" width="217.39" as="geometry" />
@@ -318,7 +318,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-139" connectable="0" parent="1" style="group" value="" vertex="1">
-          <mxGeometry height="100" width="250" x="-750" y="700" as="geometry" />
+          <mxGeometry height="100" width="250" x="-810" y="700" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-140" parent="UkejRa2XpKFHdasVG_u8-139" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="" vertex="1">
           <mxGeometry height="100" width="250" as="geometry" />
@@ -326,7 +326,7 @@
         <mxCell id="UkejRa2XpKFHdasVG_u8-141" parent="UkejRa2XpKFHdasVG_u8-139" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;Servidor de Backup / Recuperación&lt;/div&gt;&lt;div&gt;«EAC-09 Recuperación»&lt;/div&gt;&lt;div&gt;«respaldo periódico + réplica»&lt;/div&gt;" vertex="1">
           <mxGeometry height="46.15384615384615" width="217.39130434782606" x="10.869565217391305" y="30.76923076923077" as="geometry" />
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-142" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-77" style="edgeStyle=none;curved=1;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=0;entryDy=120;entryPerimeter=0;fontSize=12;startSize=8;endSize=8;exitX=0.683;exitY=0.997;exitDx=0;exitDy=0;exitPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-140">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-142" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-77" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=0;entryDy=120;entryPerimeter=0;fontSize=12;startSize=8;endSize=8;exitX=0.683;exitY=0.997;exitDx=0;exitDy=0;exitPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-140">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-143" connectable="0" parent="UkejRa2XpKFHdasVG_u8-142" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" value="respaldo periódico" vertex="1">
@@ -334,7 +334,7 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="UkejRa2XpKFHdasVG_u8-144" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-84" style="edgeStyle=none;curved=1;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=45;entryDy=0;entryPerimeter=0;fontSize=12;startSize=8;endSize=8;exitX=0;exitY=0;exitDx=45;exitDy=250;exitPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-140">
+        <mxCell id="UkejRa2XpKFHdasVG_u8-144" edge="1" parent="1" source="UkejRa2XpKFHdasVG_u8-84" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=45;entryDy=0;entryPerimeter=0;fontSize=12;startSize=8;endSize=8;exitX=0;exitY=0;exitDx=45;exitDy=250;exitPerimeter=0;" target="UkejRa2XpKFHdasVG_u8-140">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="UkejRa2XpKFHdasVG_u8-145" connectable="0" parent="UkejRa2XpKFHdasVG_u8-144" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" value="respaldo periódico" vertex="1">
@@ -346,8 +346,8 @@
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="634" y="1240" />
-              <mxPoint x="-780" y="1240" />
-              <mxPoint x="-780" y="755" />
+              <mxPoint x="-850" y="1240" />
+              <mxPoint x="-850" y="755" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -388,6 +388,12 @@
           <mxGeometry relative="1" x="-0.805" y="-5" as="geometry">
             <mxPoint x="-1" as="offset" />
           </mxGeometry>
+        </mxCell>
+        <mxCell id="UkejRa2XpKFHdasVG_u8-25" parent="1" style="verticalAlign=top;align=center;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;" value="" vertex="1">
+          <mxGeometry height="130" width="360" x="10" y="1050" as="geometry" />
+        </mxCell>
+        <mxCell id="UkejRa2XpKFHdasVG_u8-26" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=16;" value="&lt;div&gt;Worker asíncrono (réplicas planificadas)&lt;/div&gt;&lt;div&gt;«Transactional Outbox en PostgreSQL»&lt;/div&gt;&lt;div&gt;«reintentos limitados + vencimientos»&lt;/div&gt;" vertex="1">
+          <mxGeometry height="110" width="320" x="15" y="1070" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

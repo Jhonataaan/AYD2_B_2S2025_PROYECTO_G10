@@ -5,15 +5,14 @@
 **Proyecto:** Fase 1  
 **Grupo:** 10  
 **Curso:** Análisis y Diseño de Sistemas 2  
-**Fecha:** <!-- DD/MM/AAAA -->
-
-> Los comentarios `<!-- ... -->` indican responsables, tickets e instrucciones internas. Deben eliminarse antes de entregar el informe.
+**Fecha:** 26/08/2026
 
 ## Control del documento
 
 | Versión | Fecha | Descripción | Autor |
 |---|---|---|---|
-| 0.1 | <!-- fecha --> | Creación de la estructura inicial | Equipo G10 |
+| 0.1 | 26/08/2026 | Creación de la estructura inicial | Equipo G10 |
+| 1.0 | 26/08/2026 | Versión final de Fase 1: vistas, prototipo, conclusiones, referencias, apéndices y revisión del DDA | Equipo G10 |
 
 ## Distribución del trabajo
 
@@ -85,11 +84,17 @@
 
 ## 1. Resumen ejecutivo
 
-<!-- Integrar al final: problema, alcance, drivers decisivos, solución arquitectónica y beneficios esperados. -->
+MegaStore necesita unificar la operación de compras, inventario, pagos, facturación y logística entre su sitio web, aplicación móvil, 32 tiendas, POS y centro de atención. La situación actual genera silos de información, verificaciones manuales de inventario, demoras en devoluciones y cambios, conciliación financiera manual y pérdidas durante interrupciones de proveedores externos.
+
+SGO-Logic se define como una capa de orquestación omnicanal con un núcleo transaccional modular, PostgreSQL como fuente central de órdenes e inventario, Transactional Outbox y workers asíncronos para trabajos diferibles, y puertos y adaptadores para PayKlik, SAT, LogiExpress, POS, ERP-Core y notificaciones. El despliegue inicial utiliza contenedores Docker on-premises, Nginx para entrada y balanceo, y una ruta documentada de migración hacia GCP.
+
+La propuesta atiende los drivers principales del negocio: continuidad ante la demanda de Black Friday de hasta 8x, conservación de órdenes ante fallas de PayKlik, consistencia para evitar vender dos veces la misma unidad, facturación XML ante la SAT, sincronización CSV/XML con ERP-Core, auditabilidad menor a un segundo, consulta de estado menor a cinco segundos, seguridad de datos de pago y mantenibilidad por el equipo interno.
 
 ## 2. Introducción
 
-<!-- Presentar MegaStore, el propósito del DDA, el método utilizado y la organización del documento. -->
+Este Documento de Definición de Arquitectura (DDA) presenta la línea base arquitectónica de SGO-Logic para la Fase 1 del proyecto de MegaStore. El documento parte del caso de negocio y sus restricciones, identifica stakeholders y drivers, desarrolla los CUN y CDU, establece escenarios de calidad, documenta la trazabilidad y justifica las decisiones arquitectónicas mediante ADR.
+
+La solución se comunica mediante las vistas de contexto, componentes, despliegue y bloques, además de un prototipo arquitectónico no funcional. Cada vista mantiene correspondencia con los requisitos funcionales, los drivers de calidad, las restricciones y los mecanismos de integración. Las fuentes editables y exportaciones de los diagramas se encuentran en las carpetas `diagramas/fuentes/` y `diagramas/exportaciones/`.
 
 ## 3. Identificación del caso de negocio
 
@@ -295,8 +300,6 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 
 ## 4. Stakeholders y preocupaciones arquitectónicas
 
-<!-- Responsable: Javier Andrés | Linear: SGO-16 -->
-
 | ID | Stakeholder | Rol | Preocupación | Evidencia | Impacto arquitectónico |
 |---|---|---|---|---|---|
 | STK-01 | Carlos Méndez | Gerente de TI, responsable de operar la solución | Garantizar continuidad del negocio en eventos de alta demanda; rechaza modificar ERP-Core o POS; exige mantenibilidad por el equipo interno y monitoreo de sistemas externos | "Si el sistema explota en el próximo Black Friday, mi puesto está en riesgo. Necesito que esté preparado para crecer." | Impone RES-01, RES-02 y RES-09 como restricciones no negociables; exige mecanismos de escalabilidad, observabilidad y despliegue mantenible por el equipo interno |
@@ -315,8 +318,6 @@ Estos ocho procesos constituyen el punto de partida para la primera descomposici
 | STK-14 | Proveedor de notificaciones (SMS/correo/push) | Proveedor externo de canales de comunicación con el cliente | Prestar el servicio de notificación sin que su disponibilidad, fuera del control de MegaStore, afecte la operación principal | "MegaStore utiliza además un proveedor externo para SMS, correo y notificaciones push; su disponibilidad se encuentra fuera del control de la organización" | Exige que el envío de notificaciones sea asíncrono y desacoplado del flujo principal de la orden (EAC-08) |
 
 ## 5. Características del sistema priorizadas
-
-<!-- Responsable: Javier Andrés | Linear: SGO-17 -->
 
 | ID | Característica | Evidencia | Valor de negocio | Riesgo | Urgencia | Impacto arquitectónico | Prioridad |
 |---|---|---|---|---|---|---|---|
@@ -529,7 +530,7 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 | Actores | Cliente, Agente del Centro de Atención, SGO-Logic, Proveedor de Notificaciones (SMS/correo/push) |
 | Precondiciones | La orden debe existir y estar registrada en SGO-Logic con un identificador válido. El cliente debe estar identificado (CDU-01) o el agente debe contar con permisos de consulta. El canal de interacción debe tener conectividad con la API de SGO-Logic. |
 | Disparador | El cliente o el agente del centro de atención solicita el estado de una orden desde cualquier dispositivo o canal; o bien, el estado de una orden cambia internamente (confirmación, preparación, tránsito, entrega o incidencia) y debe comunicarse. |
-| Flujo principal | 1. El canal de interacción envía la solicitud de consulta de estado indicando el ID de orden a la API de SGO-Logic. <br> 2. SGO-Logic valida que la orden exista y que el solicitante tenga permiso de consulta sobre ella. <br> 3. SGO-Logic recupera el estado consolidado de la orden (compra, pago, despacho, entrega, devoluciones e incidencias) desde la caché de estado de orden. <br> 4. SGO-Logic construye el historial de cambios de estado, ordenado cronológicamente. <br> 5. SGO-Logic retorna el estado actual y el historial completo al canal solicitante en menos de 5 segundos, según el EAC de rendimiento |
+| Flujo principal | 1. El canal de interacción envía la solicitud de consulta de estado indicando el ID de orden a la API de SGO-Logic. <br> 2. SGO-Logic valida que la orden exista y que el solicitante tenga permiso de consulta sobre ella. <br> 3. SGO-Logic recupera el estado consolidado de la orden (compra, pago, despacho, entrega, devoluciones e incidencias) desde la vista consolidada indexada de estado de orden. <br> 4. SGO-Logic construye el historial de cambios de estado, ordenado cronológicamente. <br> 5. SGO-Logic retorna el estado actual y el historial completo al canal solicitante en menos de 5 segundos, según el EAC de rendimiento |
 | Flujos alternativos | A1. Comunicación proactiva de cambio de estado: cuando el estado de una orden cambia (confirmación, preparación, tránsito, entrega, incidencia), SGO-Logic genera el evento automáticamente y lo envía al Adaptador de Notificaciones para comunicarlo al cliente por SMS, correo o push. <br> A2. Consulta consolidada por el centro de atención: el agente consulta con criterio extendido por cliente (no solo por orden) y SGO-Logic retorna la vista consolidada de compras, pagos, despachos, entregas, devoluciones e incidencias del cliente. <br> A3. Reintento de notificación fallida: si el envío inicial de una notificación falla, SGO-Logic reintenta según la política de reintentos configurada y registra cada intento realizado. |
 | Excepciones | E1. Orden inexistente: SGO-Logic notifica que la orden no existe o que el identificador proporcionado es inválido. <br> E2. Falla del proveedor de notificaciones: si el proveedor de SMS/correo/push no está disponible, SGO-Logic registra la notificación como pendiente y continúa la operación principal sin bloquearse. <br> E3. Timeout en la recuperación del estado: si la consulta no se completa en el tiempo esperado, SGO-Logic retorna la última información consolidada disponible junto con su marca de tiempo. |
 | Postcondiciones | El cliente o el agente obtiene el estado y el historial completo de la orden. Cada notificación enviada, exitosa o fallida, queda registrada para trazabilidad. El flujo principal del negocio no se ve interrumpido por fallas en los canales de comunicación. |
@@ -553,30 +554,22 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 | Reglas de negocio |  |
 
 ## 7. Drivers de calidad
-<!-- Responsable: Jaqueline | Linear: SGO-33 -->
-<!-- Son escenarios redactados, no diagramas independientes. Sus mecanismos deben reflejarse en el despliegue. -->
-
-<!-- Se agregaron las columnas "Prioridad y justificacion" y "Mecanismo arquitectónico relacionado" (exigidas por el formato del entregable) -->
-
 | ID | Atributo | Fuente/estímulo | Ambiente y artefacto | Respuesta | Medida | Prioridad y justificación | Mecanismo arquitectónico relacionado |
 |---|---|---|---|---|---|---|---|
 | EAC-01 | Escalabilidad | Demanda de hasta 8 veces la operación normal | Pico de demanda estacional (Black Friday, noviembre); módulo de checkout/procesamiento de órdenes | El sistema procesa las órdenes sin caídas ni pérdida de ventas | Sostiene el pico de 8x sin degradar el tiempo de respuesta ni perder órdenes | **Alta** — pérdida estimada de USD 150,000 en el Black Friday anterior; fecha comercial fija | Escalamiento horizontal / balanceo de carga del checkout |
-| EAC-02 | Disponibilidad | Caída de PayKlik | Picos de demanda; módulo de procesamiento de pagos | El sistema no pierde la orden aunque PayKlik falle o responda lento | Procesa pagos sin depender exclusivamente del proveedor externo; cada intento fallido queda auditado | **Alta** — 45 min de caída en Black Friday pasado, pérdida directa de USD 150,000 | Circuit breaker / cola de reintentos / medio de pago alterno |
-| EAC-03 | Confiabilidad | Timeout o fallo de LogiExpress/sistema externo  | Operación normal; componentes de integración con proveedores externos | El sistema reintenta y no pierde información ante fallas transitorias | LogiExpress: 1 de cada 50 solicitudes en timeout, manejado sin pérdida de datos | **Alta** — afecta directamente despacho, facturación fiscal y ventas en tienda | Reintentos con backoff, colas de mensajes |
-| EAC-04 | Rendimiento | Consulta del estado de una orden | Operación normal, cualquier canal; servicio de consulta de estado | El sistema responde con el estado consolidado de la orden | Menos de 5 segundos | **Alta** — el caso indica explícitamente que consultas mayores a 5s son inaceptables | Vista consolidada / caché de estado de orden |
+| EAC-02 | Disponibilidad | Caída de PayKlik | Picos de demanda; módulo de procesamiento de pagos | El sistema conserva la orden y registra el intento aunque PayKlik falle o responda lento | Cada intento queda auditado y la orden permanece en un estado explícito de pago pendiente o fallido, sin duplicar cobros | **Alta** — 45 min de caída en Black Friday pasado, pérdida directa de USD 150,000 | Timeout, circuit breaker, Transactional Outbox, reintentos idempotentes y estado explícito de pago |
+| EAC-03 | Confiabilidad | Timeout o fallo de LogiExpress/sistema externo  | Operación normal; componentes de integración con proveedores externos | El sistema reintenta y no pierde información ante fallas transitorias | LogiExpress: 1 de cada 50 solicitudes en timeout, manejado sin pérdida de datos | **Alta** — afecta directamente despacho, facturación fiscal y ventas en tienda | Transactional Outbox, reintentos con backoff, vencimiento e idempotencia |
+| EAC-04 | Rendimiento | Consulta del estado de una orden | Operación normal, cualquier canal; servicio de consulta de estado | El sistema responde con el estado consolidado de la orden | Menos de 5 segundos | **Alta** — el caso indica explícitamente que consultas mayores a 5s son inaceptables | Vista consolidada indexada de estado de orden |
 | EAC-05 | Auditabilidad | Recuperación de evidencia de una transacción | Auditorías anuales de la SAT; registro de transacciones | El sistema recupera la evidencia completa de cualquier transacción | Menos de 1 segundo | **Alta** — Directora de Finanzas tiene veto sobre decisiones que reduzcan trazabilidad o cumplimiento fiscal | Log de auditoría inmutable / trazabilidad end-to-end |
 | EAC-06 | Seguridad y privacidad | Acceso o exposición de datos sensibles | Operación normal; módulo de pagos y datos de cliente | No se almacenan números completos de tarjeta ni CVV; cada cobro se relaciona con orden, canal, fecha y resultado | Cumplimiento verificable de la política de no almacenar datos sensibles de tarjeta | **Alta** — política corporativa y de cumplimiento explícita, no negociable | Tokenización de pagos / registro de intentos de cobro |
 | EAC-07 | Consistencia | Compra concurrente de la misma unidad | Alta concurrencia multicanal; módulo de inventario/reservas | Garantiza que una unidad no se compromete a más de un cliente; libera reservas no concluidas a tiempo | No vender dos veces la misma unidad; liberación de reserva en un tiempo acorde a la operación comercial | **Alta** — es la base del modelo omnicanal exigido por Dirección ("no podemos tener silos") | Bloqueo/reserva transaccional de inventario centralizado |
 | EAC-08 | Resiliencia | Fallo del servicio de notificaciones | Operación normal; módulo de notificaciones | Una falla en notificaciones no detiene el flujo principal | No detener el flujo principal | **Media** — afecta experiencia del cliente pero no la operación crítica del negocio | Notificaciones desacopladas de forma asíncrona  |
 | EAC-09 | Recuperación | Interrupción del servicio | Falla de infraestructura o de un componente crítico; sistema en general | El sistema se recupera y continúa operando sin pérdida de datos | No hay cifra propia en el caso más allá de lo cubierto en EAC-02/EAC-03 | **Media** — se solapa en gran parte con Disponibilidad (EAC-02) y Confiabilidad (EAC-03); se mantiene como fila propia solo para trazabilidad | Mismos mecanismos de EAC-02/EAC-03 (circuit breaker, reintentos, respaldo de datos) |
 | EAC-10 | Mantenibilidad | Cambio realizado por el equipo interno | Operación y evolución continua del sistema; toda la arquitectura | El equipo interno mantiene y evoluciona la solución sin dependencia permanente del equipo de entrega | No hay métrica cuantitativa en el caso; se valida mediante un ejercicio de modificación, prueba, diagnóstico y despliegue ejecutado por personal interno después de la capacitación | **Media** — condiciona la elección tecnológica más que el comportamiento en ejecución; se relaciona con los Drivers de Restricción | Stack unificado TypeScript, documentación y pruebas automatizadas, más un plan de capacitación y transferencia para atender la diferencia respecto a Java/.NET indicada en RES-09 |
-| EAC-11 | Eficiencia energética | Operación de la infraestructura | Infraestructura on-premises | Minimizar el consumo energético de la infraestructura | El caso no da umbral ni métrica concreta; no se define medida verificable | **Baja** — mencionado como intención general, sin cifra ni urgencia asociada en el caso | No se define mecanismo específico en esta fase; pendiente de mayor evidencia |
+| EAC-11 | Eficiencia energética | Operación de la infraestructura | Infraestructura on-premises | Minimizar el consumo energético de la infraestructura | Medir utilización y consumo por periodo; mantener apagadas las réplicas no necesarias fuera de los picos y evitar capacidad fija sobredimensionada | **Baja** — mencionado como intención general, sin cifra ni urgencia asociada en el caso | Escalamiento temporal y planificado de réplicas Docker para API y workers, con reducción de capacidad después del pico |
 | EAC-12 | Observabilidad | Necesidad de monitoreo constante de sistemas externos (PayKlik, SAT, LogiExpress, POS) | Operación continua, especialmente en picos de demanda | El equipo interno detecta fallas o degradación antes de que impacten al negocio | Monitoreo activo con alertas ante caídas o latencias anómalas de los proveedores | **Media** — preocupación explícita de Carlos Méndez, Gerente de TI, responsable de operar la solución | Monitoreo/observabilidad centralizada de integraciones externas |
 
 ## 8. Drivers de restricción
-
-<!-- Responsable: Javier Andrés | Linear: SGO-18 -->
-<!-- Se documentan en una tabla; no requieren diagramas independientes. -->
 
 | ID | Categoría | Restricción | Evidencia | Impacto | Decisiones/componentes afectados |
 |---|---|---|---|---|---|
@@ -595,8 +588,6 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 ## 9. Matrices de trazabilidad
 
 ### 9.1 Matriz A — Evidencia a driver
-<!-- Responsable: Javier Andrés | Linear: SGO-19 -->
-
 | Evidencia | Stakeholder | Preocupación | Driver resultante |
 |---|---|---|---|
 | Pasarela PayKlik indisponible 45 min en Black Friday (pérdida USD 150,000); demanda esperada 8x lo normal | STK-01 Carlos Méndez | Continuidad del negocio ante picos de demanda y fallas de terceros | CAR-04, CAR-12, RES-11, EAC-01, EAC-02 |
@@ -623,8 +614,6 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 | La organización desea minimizar el consumo energético de la infraestructura y mantener la facturación totalmente electrónica | STK-07 Junta Directiva | Minimizar el consumo energético de la infraestructura | EAC-11 |
 
 ### 9.2 Matriz B — Driver a decisión y vista
-<!-- Responsable: Javier Andrés | Linear: SGO-20 -->
-
 | Driver | Decisión o ADR | Componente/mecanismo | Diagrama o vista |
 |---|---|---|---|
 | RES-01 — ERP-Core no se reemplaza ni modifica | DEC-02 / ADR-002 | Adaptador ERP-Core y Proceso ERP | Componentes y despliegue |
@@ -663,21 +652,19 @@ Cada CDU debe derivarse de un CUN. Además del diagrama, debe contener una descr
 | CAR-12 — Escalabilidad elástica para eventos de alta demanda | DEC-01 / ADR-001; DEC-06 / ADR-006 | Réplicas stateless y workers escalables | Bloques, componentes y despliegue |
 
 ### 9.3 Matriz C — Calidad a validación
-<!-- Responsable: Javier Andrés | Linear: SGO-21 -->
-
 | EAC | Mecanismo arquitectónico | Representación en despliegue | Forma de validación |
 |---|---|---|---|
-| EAC-01 — Escalabilidad (demanda hasta 8x) | Escalamiento horizontal y balanceo de carga en el módulo de checkout | Nodo "Balanceador de Carga" etiquetado «EAC-01 Escalabilidad» dentro del Data Center On-Premises, ubicado justo antes del "Servidor de Aplicaciones - SGO-Logic" (API Gateway) | Prueba de carga escalonada (stress test) que incremente el tráfico hasta 8 veces la operación normal sobre el checkout, verificando que el escalamiento horizontal mantenga el tiempo de respuesta sin pérdida de órdenes |
-| EAC-02 — Disponibilidad ante caída de PayKlik | Circuit breaker con cola de reintentos y medio de pago alterno | Nodo "Payment Adapter" etiquetado «EAC-02 Disponibilidad» «circuit breaker» «tokenización, EAC-06», con enlace REST hacia el sistema externo PayKlik anotado «EAC-02, timeout~800ms-5s» | Prueba de inyección de fallos (chaos testing) simulando la caída o lentitud de PayKlik, verificando la activación del circuit breaker, el uso del medio de pago alterno y el registro de auditoría de cada intento fallido |
-| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress | Reintentos con backoff y colas de mensajes | Nodo "Integration Adapter" etiquetado «EAC-03 Confiabilidad» «retry + backoff», con enlaces anotados «eventos + manejo de errores y reintentos, EAC-03» hacia POS de Tiendas y «REST, EAC-03, 2% timeout» hacia LogiExpress; el "Message Broker" se etiqueta «EAC-03 / EAC-08» «colas y reintentos» | Prueba de inyección de fallos simulando la tasa de timeout observada en LogiExpress (1 de cada 50 solicitudes), verificando que los reintentos con backoff eviten la pérdida de datos |
-| EAC-04 — Rendimiento en consulta de estado (&lt;5 s) | Vista consolidada con caché de estado de orden | Nodo "Cache de Estado de Orden" etiquetado «EAC-04 Rendimiento» «<<respuesta < 5s>>», conectado directamente al "Order Service" | Prueba de carga cronometrada sobre la consulta de estado de orden, midiendo el percentil 95 de tiempo de respuesta bajo carga simulada y verificando que se mantenga por debajo de 5 segundos |
+| EAC-01 — Escalabilidad (demanda hasta 8x) | Escalamiento horizontal de réplicas stateless y balanceo mediante Nginx | Nodo "Balanceador de Carga" implementado por Nginx y etiquetado «EAC-01 Escalabilidad» dentro del Data Center On-Premises, ubicado antes de las réplicas de la API SGO-Logic | Prueba de carga escalonada (stress test) que incremente el tráfico hasta 8 veces la operación normal sobre el checkout, verificando que Nginx distribuya las solicitudes entre réplicas saludables sin pérdida de órdenes |
+| EAC-02 — Disponibilidad ante caída de PayKlik | Timeout, circuit breaker, Transactional Outbox, reintentos idempotentes y estado explícito de pago pendiente o fallido | Nodo "Payment Adapter" etiquetado «EAC-02 Disponibilidad» «circuit breaker» «tokenización, EAC-06», con enlace REST hacia PayKlik anotado «EAC-02, timeout~800ms-5s»; la API conserva la orden y el Outbox registra el trabajo pendiente | Prueba de inyección de fallos simulando la caída o lentitud de PayKlik, verificando que el circuito se abra, que no se duplique el cobro y que cada intento quede auditado |
+| EAC-03 — Confiabilidad ante timeout/fallo de LogiExpress | Transactional Outbox, reintentos con backoff, vencimiento e idempotencia | Nodo "Integration Adapter" etiquetado «EAC-03 Confiabilidad» «timeout + retry + idempotencia», con enlaces hacia POS y LogiExpress; el Worker asíncrono lee trabajos persistidos en PostgreSQL y ejecuta los reintentos | Prueba de inyección de fallos simulando la tasa de timeout observada en LogiExpress (1 de cada 50 solicitudes), verificando que los reintentos con backoff eviten la pérdida de datos y terminen en un estado controlado al vencer |
+| EAC-04 — Rendimiento en consulta de estado (&lt;5 s) | Vista consolidada indexada de estado de orden | Nodo "Vista consolidada de estado de orden" etiquetado «EAC-04 Rendimiento» «respuesta &lt; 5 s», consultado por la API y respaldado por PostgreSQL | Prueba de carga cronometrada sobre la consulta de estado de orden, midiendo el percentil 95 bajo carga simulada y verificando que se mantenga por debajo de 5 segundos |
 | EAC-05 — Auditabilidad (evidencia &lt;1 s) | Bitácora de auditoría inmutable con trazabilidad end-to-end | Nodo "Audit / Log Service" etiquetado «EAC-05 Auditabilidad» dentro del servidor de aplicaciones, que escribe hacia el nodo externo "Log de Auditoría (inmutable)" etiquetado «EAC-05», el cual tiene respaldo periódico hacia el "Servidor de Backup / Recuperación" | Prueba de carga cronometrada sobre la recuperación de evidencia/bitácora de una transacción, verificando que el tiempo de respuesta se mantenga por debajo de 1 segundo |
 | EAC-06 — Seguridad y privacidad de datos sensibles | Tokenización de pagos y registro de intentos de cobro | Doble anotación en el diagrama: "API Gateway" etiquetado «TLS / cifrado en tránsito» «EAC-06 Seguridad» en el perímetro, y "Payment Adapter" etiquetado «tokenización, EAC-06» para los datos de pago | Auditoría de almacenamiento (revisión de datos en reposo) verificando que no existan números de tarjeta completos ni CVV almacenados, y que cada intento de cobro quede registrado con orden, canal, fecha y resultado |
 | EAC-07 — Consistencia ante compra concurrente | Bloqueo/reserva transaccional centralizada de inventario | Nodo "Inventory Service" etiquetado «EAC-07 Consistencia», conectado al "Order Service" y a la "Base de Datos - Ordenes / Inventario" | Prueba de concurrencia con solicitudes simultáneas de compra sobre la misma unidad de inventario, verificando que solo una reserva se confirme y las demás sean rechazadas |
-| EAC-08 — Resiliencia ante fallo de notificaciones | Notificaciones desacopladas y asíncronas del flujo principal | Nodo "Notification Adapter" etiquetado «EAC-08 Resiliencia» «async / cola», conectado al "Message Broker" («EAC-03 / EAC-08», colas y reintentos) y de ahí al nodo externo "Proveedor de Notificaciones", con el enlace anotado «EAC-08, no bloqueante» | Prueba de inyección de fallos (chaos testing) simulando la caída del proveedor de notificaciones, verificando que el flujo principal de la orden continúe sin bloquearse |
+| EAC-08 — Resiliencia ante fallo de notificaciones | Notificaciones desacopladas y asíncronas del flujo principal mediante Outbox y Worker | Nodo "Notification Adapter" etiquetado «EAC-08 Resiliencia» «async / Outbox», conectado al Worker asíncrono y al proveedor externo mediante el enlace «EAC-08, no bloqueante» | Prueba de inyección de fallos simulando la caída del proveedor de notificaciones, verificando que el flujo principal de la orden continúe sin bloquearse y que el trabajo quede pendiente para reintento |
 | EAC-09 — Recuperación ante interrupción del servicio | Mismos mecanismos de disponibilidad y confiabilidad (circuit breaker, reintentos, respaldo de datos) | Nodo "Base de Datos - Ordenes / Inventario" etiquetado «replicada, EAC-09» y nodo "Servidor de Backup / Recuperación" etiquetado «EAC-09 Recuperación» «respaldo periódico + réplica», con flechas de respaldo periódico desde la base de datos y desde el Log de Auditoría; una nota adicional junto a la "Nube Pública" (fuera del despliegue inicial) vincula la futura migración con EAC-01/EAC-09 mediante respaldo externo (disaster recovery) | Mismas pruebas de inyección de fallos usadas en EAC-02 y EAC-03, verificando que el sistema se recupere sin pérdida de datos tras la interrupción |
-| EAC-10 — Mantenibilidad por el equipo interno | Stack unificado NestJS/Next.js con TypeScript, estándares, documentación y transferencia de conocimiento (actualiza el mecanismo original de la sección 7, que aún referencia Java/.NET/Docker, con base en la decisión DEC-07/ADR-007 de adoptar NestJS/TypeScript) | Sin representación en el diagrama: ningún nodo, enlace o etiqueta menciona EAC-10 ni el stack tecnológico o la mantenibilidad del equipo interno; es coherente con que se trata de un mecanismo organizacional (selección de stack, capacitación), no un elemento de infraestructura representable en un diagrama de despliegue | Ejercicio de mantenibilidad posterior a la capacitación: personal interno modifica una regla controlada, ejecuta pruebas, diagnostica un fallo simulado y despliega los contenedores usando únicamente la documentación del proyecto |
-| EAC-11 — Eficiencia energética | Sin mecanismo definido aún (ver sección 7, EAC-11) | Sin representación en el diagrama: ningún nodo, enlace o etiqueta menciona EAC-11 ni eficiencia energética, consistente con que la sección 7 tampoco define un mecanismo para este EAC | Pendiente |
+| EAC-10 — Mantenibilidad por el equipo interno | Stack unificado NestJS/Next.js con TypeScript, estándares, documentación y transferencia de conocimiento | La línea base tecnológica, las imágenes Docker y la documentación del DDA representan el mecanismo; la mantenibilidad se valida como práctica operativa, no como un nodo adicional | Ejercicio de mantenibilidad: personal interno modifica una regla controlada, ejecuta pruebas, diagnostica un fallo simulado y despliega los contenedores usando únicamente la documentación del proyecto |
+| EAC-11 — Eficiencia energética | Escalamiento temporal y planificado de réplicas Docker para API y workers | El despliegue muestra réplicas planificadas en el servidor de aplicaciones; la capacidad se reduce después del pico y no se mantiene sobredimensionada permanentemente | Medición de utilización y consumo por periodo, verificando la reducción de réplicas no necesarias fuera de Black Friday y la ausencia de capacidad fija sobredimensionada |
 
 ## 10. Vistas arquitectónicas
 
@@ -727,10 +714,9 @@ La interacción con los proveedores utiliza puertos definidos por SGO-Logic y ad
 
 ### 10.3 Diagrama de despliegue
 
-![Diagrama de despliegue](../diagramas/exportaciones/Despliegue/diagrama-despliegue.png)
+![Diagrama de despliegue](../diagramas/exportaciones/Despliegue/diagrama-despliegue.svg)
 
 ### 10.4 Diagrama de bloques
-<!-- Responsable: Jhonatan Tubac | Linear: SGO-36 -->
 
 La Figura 10-4 presenta SGO-Logic como una vista lógica de alto nivel orientada a stakeholders. Los bloques representan responsabilidades arquitectónicas y no tecnologías concretas; el stack seleccionado se documenta en DEC-07 y ADR-007. El núcleo reúne las capacidades transaccionales del negocio, mientras el procesamiento asíncrono atiende trabajos diferibles y reintentos. La persistencia central conserva órdenes, inventario, reservas, auditoría y el Transactional Outbox. Las integraciones externas se aíslan mediante puertos y adaptadores.
 
@@ -771,8 +757,6 @@ La Figura 10-4 presenta SGO-Logic como una vista lógica de alto nivel orientada
 
 ## 11. Justificación de decisiones arquitectónicas
 
-<!-- Responsable: Jhonatan Tubac | Linear: SGO-37 -->
-
 Las decisiones se derivan de los drivers priorizados y no de una lista predeterminada de tecnologías. Cada elección conserva trazabilidad hacia el ADR que registra su contexto completo y hacia las vistas que la representan. La línea base privilegia continuidad, consistencia y mantenibilidad dentro de las restricciones de costo, tiempo y experiencia interna; una alternativa descartada se reconsidera cuando aparece nueva evidencia.
 
 | ID | Decisión y drivers | Alternativas evaluadas | Elección y justificación | Consecuencias y trade-offs | ADR y vistas afectadas |
@@ -782,7 +766,7 @@ Las decisiones se derivan de los drivers priorizados y no de una lista predeterm
 | DEC-03 | Controlar el ciclo de vida completo de la orden. CAR-03 a CAR-06, CAR-08, CAR-11; EAC-02, EAC-05, EAC-06, EAC-07, EAC-09; RES-04, RES-05, RES-10, RES-11. | Transacción síncrona distribuida; coreografía; orquestación con máquina de estados. | **Orquestación persistida:** el módulo de órdenes gobierna transiciones, reintentos, cambio de entrega, devolución y compensaciones. Una orden pagada no se confirma hasta enviar el XML a SAT. | Aumenta la lógica del orquestador, pero evita estados ambiguos, doble cobro, doble factura, despachos incoherentes y pérdida de relación con la venta original. | ADR-003; bloques, componentes y despliegue. |
 | DEC-04 | Proteger inventario y proporcionar consulta consolidada. CAR-03, CAR-06, CAR-07, CAR-09; EAC-04, EAC-05, EAC-07, EAC-09; RES-02, RES-06, RES-07. | Datos distribuidos eventualmente consistentes; bloqueo distribuido; base relacional central. | **PostgreSQL con consistencia fuerte:** reservas atómicas, restricciones e índices garantizan una única venta por unidad. Se utiliza una vista consolidada indexada antes de introducir caché. | PostgreSQL se vuelve crítico y puede sufrir contención; a cambio se evita otro coordinador y la invalidación de caché. | ADR-004; componentes y despliegue. |
 | DEC-05 | Garantizar evidencia, privacidad y monitoreo. CAR-06, CAR-09, CAR-10; EAC-04, EAC-05, EAC-06, EAC-08; RES-10. | Logs técnicos como evidencia; auditoría mezclada en cada tabla; bitácora append-only correlacionada. | **Auditoría append-only + seguridad por diseño + OpenTelemetry:** separa evidencia funcional de telemetría técnica, evita almacenar tarjeta completa/CVV y permite monitorear integraciones. | Consume almacenamiento y exige controles de retención y enmascaramiento; a cambio permite reconstrucción e investigación confiable. | ADR-005; componentes y despliegue. |
-| DEC-06 | Cumplir despliegue on-premises, demanda 8x, recuperación, costo y evolución a nube. CAR-12; EAC-01, EAC-02, EAC-03, EAC-09, EAC-10, EAC-11; RES-06 a RES-09, RES-11. | Instalación directa; Kubernetes inicial; Docker on-premises con migración administrada. | **Contenedores Docker on-premises y ruta a GCP:** réplicas stateless, workers y PostgreSQL con réplica; posteriormente Cloud Run, Cloud SQL y Pub/Sub cuando el costo y la escala lo justifiquen. | La operación inicial tiene automatización limitada, pero evita Kubernetes y conserva portabilidad de las imágenes. | ADR-006; despliegue, componentes y bloques. |
+| DEC-06 | Cumplir despliegue on-premises, demanda 8x, recuperación, costo y evolución a nube. CAR-12; EAC-01, EAC-02, EAC-03, EAC-09, EAC-10, EAC-11; RES-06 a RES-09, RES-11. | Instalación directa; Kubernetes inicial; Docker on-premises con reverse proxy/balanceador. | **Contenedores Docker on-premises, Nginx y ruta a GCP:** Nginx termina TLS y distribuye tráfico entre réplicas stateless de la API; los workers escalan por separado y PostgreSQL utiliza réplica en espera. Posteriormente se emplean Cloud Run, Cloud SQL y Pub/Sub cuando el costo y la escala lo justifican. | La operación inicial requiere escalamiento planificado y redundancia del punto de entrada; a cambio evita Kubernetes y conserva portabilidad de las imágenes. | ADR-006; despliegue, componentes y bloques. |
 | DEC-07 | Elegir un stack productivo y transferible al equipo interno. EAC-10; RES-06, RES-07, RES-08, RES-09. | Java/Spring Boot; .NET/ASP.NET Core; TypeScript con NestJS/Next.js; varios backends por módulo. | **NestJS + TypeScript para API y workers; Next.js + TypeScript para la interfaz web.** Unifica el lenguaje y las herramientas, aprovecha la experiencia del equipo de entrega y mantiene desacoplado el frontend mediante REST/OpenAPI. La diferencia respecto a Java/.NET se acepta con capacitación y transferencia verificable. | Reduce cambios de contexto y diversidad de runtimes, pero introduce una curva de adopción para el equipo interno de MegaStore. Se acepta ese costo a cambio de productividad inicial y uniformidad, sin crear dependencia permanente. | ADR-007; componentes, despliegue y prototipo. |
 
 ### 11.1 Línea base tecnológica
@@ -801,6 +785,7 @@ Esta selección concreta las decisiones sin convertir cada biblioteca en una res
 | Resiliencia | Timeouts, circuit breaker, backoff e idempotencia implementados en los adaptadores | Limita la propagación de fallas de PayKlik, SAT, LogiExpress, ERP y POS. No requiere service mesh. |
 | Observabilidad | OpenTelemetry y plataforma central mínima | Estandariza métricas, logs y trazas sin imponer una suite pesada de productos. |
 | Empaquetado inicial | Docker | Produce imágenes portables para API, frontend, workers y proceso ERP. |
+| Entrada y balanceo on-premises | Nginx | Funciona como reverse proxy, termina TLS, enruta el frontend y `/api`, y distribuye solicitudes entre las réplicas stateless de SGO-Logic. Docker crea las réplicas de forma planificada; Nginx no realiza autoescalamiento. |
 | Plataforma futura | Google Cloud Platform | Artifact Registry, Cloud Run, Cloud Run Jobs/Worker Pool, Cloud Scheduler, Cloud SQL, Pub/Sub, Secret Manager, Cloud Storage y Cloud Logging/Monitoring según ADR-006. |
 
 No se seleccionan inicialmente Kubernetes, RabbitMQ, Redis, ESB, service mesh, motor externo de workflows ni bases separadas por módulo. Tampoco se prescribe un ORM, una biblioteca de interfaz o una herramienta CI/CD concreta porque esas elecciones no alteran todavía los drivers ni las estructuras arquitectónicas de esta fase.
@@ -824,8 +809,6 @@ No se seleccionan inicialmente Kubernetes, RabbitMQ, Redis, ESB, service mesh, m
 
 ## 12. Registros de decisiones arquitectónicas — ADR
 
-<!-- Responsable: Jhonatan Tubac | Linear: SGO-38 -->
-
 Los siguientes ADR registran las decisiones arquitectónicas iniciales adoptadas para SGO-Logic. Su estado es **Aceptado** dentro de la línea base de la Fase 1. Si nueva evidencia obliga a cambiar una decisión, el ADR afectado no se elimina: se marca como reemplazado y se crea un nuevo registro que conserve la trazabilidad.
 
 | ADR | Decisión resumida |
@@ -835,7 +818,7 @@ Los siguientes ADR registran las decisiones arquitectónicas iniciales adoptadas
 | ADR-003 | Ciclo de la orden controlado por una máquina de estados orquestada. |
 | ADR-004 | Inventario y órdenes persistidos en una fuente relacional central con consistencia fuerte. |
 | ADR-005 | Auditoría append-only, seguridad por diseño y observabilidad transversal. |
-| ADR-006 | Despliegue inicial en contenedores Docker on-premises, portable y escalable horizontalmente. |
+| ADR-006 | Despliegue inicial en contenedores Docker on-premises, con Nginx como reverse proxy/balanceador y escalamiento horizontal planificado. |
 | ADR-007 | Stack TypeScript unificado con NestJS para el núcleo y los workers, y Next.js para la interfaz web. |
 
 ### ADR-001 — Adoptar una arquitectura modular evolutiva con trabajadores asíncronos
@@ -920,13 +903,13 @@ Los siguientes ADR registran las decisiones arquitectónicas iniciales adoptadas
 | Estado | **Aceptado** |
 | Contexto y evidencia | El despliegue inicial debe ser on-premises, permitir migración planificada a nube, soportar hasta 8 veces la demanda normal, recuperarse de fallas y mantenerse dentro del costo operativo aprobado. El equipo tiene conocimientos básicos de Docker, pero no se declara experiencia operando Kubernetes. También se desea minimizar consumo energético. |
 | Drivers relacionados | CAR-12; EAC-01, EAC-02, EAC-03, EAC-09, EAC-10, EAC-11; RES-06, RES-07, RES-08, RES-09, RES-11. |
-| Alternativas consideradas | **Instalación directa en máquinas virtuales:** conocida, pero menos portable y reproducible. **Kubernetes desde el inicio:** ofrece orquestación avanzada, pero aumenta costo y curva operativa. **Contenedores Docker sobre máquinas on-premises con balanceo externo:** proporciona portabilidad y escalamiento suficiente con menor complejidad inicial. |
-| Decisión | La API/núcleo, los trabajadores y el proceso programado de integración ERP se empaquetan en **contenedores Docker** configurados externamente. El entorno on-premises utiliza al menos dos réplicas stateless de la API detrás de un reverse proxy con balanceo y health checks, uno o más trabajadores escalables y PostgreSQL con réplica en espera, respaldos automáticos y pruebas periódicas de restauración. La capacidad aumenta temporalmente para Black Friday y se reduce después del pico. La Fase 1 no adopta Kubernetes ni RabbitMQ. En el escenario objetivo de **Google Cloud Platform**, las mismas imágenes se almacenan en Artifact Registry; Cloud Run Services ejecuta la API y los consumidores activados por eventos; un Cloud Run Worker Pool ejecuta el publicador continuo del Outbox; Cloud Run Jobs y Cloud Scheduler ejecutan el lote ERP; Cloud SQL for PostgreSQL aloja los datos y el Outbox; Pub/Sub distribuye eventos; Secret Manager custodia secretos; Cloud Storage almacena archivos de intercambio y exportaciones de respaldo cuando corresponde; y Cloud Logging/Monitoring recibe la telemetría. El Outbox se conserva en GCP para garantizar atomicidad antes de publicar a Pub/Sub. Estos servicios pertenecen al escenario de migración condicionado por escala y costo, no al despliegue on-premises inicial. |
-| Consecuencias positivas | Satisface on-premises, reduce diferencias entre ambientes, permite escalamiento horizontal y define una ruta concreta hacia GCP sin reescribir los módulos; evita introducir Kubernetes y un broker autogestionado antes de que el equipo pueda operarlos. |
-| Consecuencias negativas | El escalamiento y recuperación tendrán más tareas operativas que una plataforma administrada; la réplica y los respaldos consumen infraestructura; Docker por sí solo no resuelve alta disponibilidad. |
+| Alternativas consideradas | **Instalación directa en máquinas virtuales:** conocida, pero menos portable y reproducible. **Kubernetes desde el inicio:** ofrece orquestación y autoescalamiento, pero aumenta costo y curva operativa. **Docker con Nginx:** mantiene contenedores portables, permite crear réplicas de forma planificada y utiliza un reverse proxy liviano para TLS, enrutamiento y balanceo, con menor complejidad inicial. |
+| Decisión | La API/núcleo, la interfaz Next.js, los trabajadores y el proceso programado de integración ERP se empaquetan en **contenedores Docker** configurados externamente. **Nginx** funciona como punto de entrada on-premises: termina TLS, enruta la interfaz y `/api`, y distribuye solicitudes entre al menos dos réplicas stateless de la API. Docker Compose crea o reduce las réplicas de API y workers de forma manual y planificada; Nginx balancea las réplicas existentes, pero no las crea ni realiza autoescalamiento. Los workers escalan independientemente según la profundidad y antigüedad del Outbox. PostgreSQL utiliza réplica en espera, respaldos automáticos y pruebas periódicas de restauración; no se replica mediante `docker compose --scale`. La capacidad aumenta temporalmente para Black Friday y se reduce después del pico. La Fase 1 no adopta Kubernetes ni RabbitMQ. En el escenario objetivo de **Google Cloud Platform**, las mismas imágenes se almacenan en Artifact Registry; Cloud Run Services ejecuta la API y los consumidores activados por eventos; un Cloud Run Worker Pool ejecuta el publicador continuo del Outbox; Cloud Run Jobs y Cloud Scheduler ejecutan el lote ERP; Cloud SQL for PostgreSQL aloja los datos y el Outbox; Pub/Sub distribuye eventos; Secret Manager custodia secretos; Cloud Storage almacena archivos de intercambio y exportaciones de respaldo cuando corresponde; y Cloud Logging/Monitoring recibe la telemetría. El Outbox se conserva en GCP para garantizar atomicidad antes de publicar a Pub/Sub. Estos servicios pertenecen al escenario de migración condicionado por escala y costo, no al despliegue on-premises inicial. |
+| Consecuencias positivas | Satisface el despliegue on-premises, centraliza TLS y enrutamiento, distribuye carga entre réplicas, reduce diferencias entre ambientes y define una ruta concreta hacia GCP sin reescribir los módulos; evita introducir Kubernetes y un broker autogestionado antes de que el equipo pueda operarlos. |
+| Consecuencias negativas | El escalamiento y la recuperación requieren procedimientos operativos; Nginx se convierte en un punto de entrada crítico si existe una sola instancia; las réplicas y respaldos consumen infraestructura; Docker y Nginx por sí solos no proporcionan alta disponibilidad entre servidores físicos. |
 | Trade-offs | Se elige una plataforma más simple y económica ahora, aceptando automatización limitada. La portabilidad de imágenes y la externalización de estado preservan la evolución futura. El escalamiento temporal y el apagado de réplicas no necesarias reducen costo y consumo energético. |
-| Riesgos y mitigación | **Riesgo:** capacidad insuficiente en Black Friday. **Mitigación:** prueba 8x, reserva de capacidad y ensayo de escalamiento antes del evento. **Riesgo:** falla del nodo de datos. **Mitigación:** réplica, persistencia durable, respaldo y procedimiento probado. **Riesgo:** saturación del Outbox. **Mitigación:** escalamiento de trabajadores, índices, lotes, alertas y política de retención. **Riesgo:** migración falsa por dependencias locales. **Mitigación:** configuración externa, almacenamiento abstraído, contratos de mensajería y prohibición de rutas/servicios exclusivos del host. |
-| Componentes y vistas afectadas | Réplicas de API/núcleo, trabajadores, proceso ERP programado, reverse proxy/balanceador, PostgreSQL primario/réplica, Outbox, almacenamiento de respaldos y plataforma de observabilidad; en GCP: Artifact Registry, Cloud Run Services/Worker Pool/Jobs, Cloud Scheduler, Cloud SQL, Pub/Sub, Secret Manager, Cloud Storage y Cloud Logging/Monitoring; despliegue, componentes y bloques. |
+| Riesgos y mitigación | **Riesgo:** capacidad insuficiente en Black Friday. **Mitigación:** prueba 8x, reserva de capacidad y ensayo de escalamiento antes del evento. **Riesgo:** caída de la única instancia Nginx. **Mitigación:** dos instancias Nginx detrás de una IP virtual o del balanceador existente de MegaStore; health checks y procedimiento de conmutación probado. **Riesgo:** falla del nodo de datos. **Mitigación:** réplica, persistencia durable, respaldo y procedimiento probado. **Riesgo:** saturación del Outbox. **Mitigación:** escalamiento de trabajadores, índices, lotes, alertas y política de retención. **Riesgo:** migración falsa por dependencias locales. **Mitigación:** configuración externa, almacenamiento abstraído, contratos de mensajería y prohibición de rutas/servicios exclusivos del host. |
+| Componentes y vistas afectadas | Nginx, réplicas de API/núcleo, interfaz Next.js, trabajadores, proceso ERP programado, PostgreSQL primario/réplica, Outbox, almacenamiento de respaldos y plataforma de observabilidad; en GCP: Artifact Registry, Cloud Run Services/Worker Pool/Jobs, Cloud Scheduler, Cloud SQL, Pub/Sub, Secret Manager, Cloud Storage y Cloud Logging/Monitoring; despliegue, componentes y bloques. |
 
 ### ADR-007 — Adoptar un stack TypeScript con NestJS y Next.js
 
@@ -1041,36 +1024,61 @@ El cliente explora el catálogo y consulta el detalle de un producto. Al continu
 
 ## 14. Conclusiones y evolución
 
-<!-- Sintetizar la coherencia de la propuesta, riesgos pendientes y ruta de evolución. -->
+SGO-Logic responde al problema central de MegaStore: la operación fragmentada entre canales, tiendas, sistemas heredados y proveedores externos. La propuesta establece una fuente central de verdad para órdenes, inventario y reservas; conserva la continuidad del carrito y del cliente; y permite consultar el estado consolidado desde web, móvil, POS y centro de atención.
+
+La arquitectura modular evolutiva mantiene el núcleo transaccional como un monolito modular y separa únicamente los trabajos que pueden esperar mediante el Transactional Outbox y workers asíncronos. Esta decisión reduce la complejidad operativa inicial, conserva las transacciones críticas en PostgreSQL y permite manejar reintentos, vencimientos, notificaciones, eventos POS y sincronización ERP sin bloquear la compra.
+
+Los puertos y adaptadores aíslan a PayKlik, SAT, LogiExpress, POS, ERP-Core y el proveedor de notificaciones. Los timeouts, circuit breakers, idempotencia y estados explícitos evitan que una falla externa se convierta en pérdida de la orden, doble cobro, factura duplicada o despacho inconsistente. La facturación XML se mantiene como condición del flujo fiscal y la sincronización con ERP-Core conserva el intervalo obligatorio de 30 minutos.
+
+Los drivers de calidad quedan vinculados con mecanismos y vistas: réplicas stateless y Nginx para la demanda de hasta 8x; PostgreSQL para consistencia de inventario; auditoría append-only y OpenTelemetry para evidencia y observabilidad; tokenización y TLS para seguridad; y escalamiento temporal para controlar costo y consumo energético. El despliegue inicial on-premises conserva portabilidad mediante Docker y una ruta documentada hacia GCP, sin introducir Kubernetes ni RabbitMQ en esta fase.
+
+La principal concesión es aceptar consistencia eventual en integraciones externas y sincronización ERP, mientras las órdenes, reservas e inventario mantienen consistencia fuerte. También se acepta una etapa de transferencia de conocimiento para que el equipo interno opere NestJS, Next.js, TypeScript, Docker, PostgreSQL y la observabilidad definida. Estas concesiones son explícitas, medibles y están registradas en los ADR.
+
+La evolución se guía por evidencia operativa: pruebas de carga de 8x, inyección de fallos, verificación de idempotencia, consultas de estado menores de 5 segundos, recuperación de auditoría menor de 1 segundo, medición de backlog del Outbox y control de consumo. La extracción de módulos, la incorporación de caché o broker y la migración efectiva a GCP sólo se justifican cuando esas mediciones demuestran que la línea base dejó de ser suficiente.
 
 ## 15. Referencias
 
-<!-- Registrar el enunciado, estándares, documentación y demás fuentes consultadas. -->
+1. MegaStore. *Proyecto Fase 1: Sistema de Gestión de Órdenes y Logística Omnicanal*. Enunciado entregado para el curso Análisis y Diseño de Sistemas 2, archivo `Proyecto Fase 1.pdf`.
+2. Object Management Group. *OMG Unified Modeling Language (UML), Version 2.5.1*. 2017. [Especificación UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF).
+3. Docker. *Docker Compose Documentation*. [Documentación oficial](https://docs.docker.com/compose/).
+4. OpenTelemetry. *Documentation*. [Documentación oficial](https://opentelemetry.io/docs/).
+5. PostgreSQL Global Development Group. *PostgreSQL Documentation*. [Documentación oficial](https://www.postgresql.org/docs/).
+6. NestJS. *NestJS Documentation*. [Documentación oficial](https://docs.nestjs.com/).
+7. Vercel. *Next.js Documentation*. [Documentación oficial](https://nextjs.org/docs).
+8. NGINX. *HTTP Load Balancing*. [Documentación oficial](https://nginx.org/en/docs/http/load_balancing.html).
+9. Google Cloud. *What is Cloud Run?* [Documentación oficial](https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run).
 
 ## Apéndice A. Glosario
 
 | Término | Definición |
 |---|---|
-| CUN | Caso de uso de negocio |
-| CDU | Caso de uso |
-| EAC | Escenario de atributo de calidad |
-| ADR | Architecture Decision Record |
+| ADR | *Architecture Decision Record*: registro de contexto, alternativas, decisión y consecuencias arquitectónicas. |
+| API | Interfaz mediante la cual un sistema expone operaciones a otros consumidores. |
+| CDU | Caso de uso del sistema; describe una capacidad funcional de SGO-Logic con actores, flujos y reglas. |
+| CUN | Caso de uso de negocio; representa un proceso de negocio de MegaStore y su primera descomposición. |
+| DDA | Documento de Definición de Arquitectura. |
+| EAC | Escenario de atributo de calidad, con estímulo, ambiente, respuesta y medida verificable. |
+| ERP-Core | Sistema financiero/contable AS/400 que permanece como legado y recibe resúmenes CSV/XML. |
+| Idempotencia | Propiedad que permite repetir una solicitud sin producir cobros, facturas, movimientos o eventos duplicados. |
+| Outbox transaccional | Registro persistido en PostgreSQL dentro de la misma transacción de negocio para conservar trabajos pendientes. |
+| POS | Sistema de punto de venta instalado en las 32 tiendas de MegaStore. |
+| Worker asíncrono | Proceso que reclama trabajos del Outbox y ejecuta operaciones diferibles con reintentos y vencimientos. |
+| Puertos y adaptadores | Patrón que separa el núcleo de negocio de los contratos y formatos de sistemas externos. |
+| Circuit breaker | Mecanismo que interrumpe temporalmente llamadas a un proveedor degradado y evita propagar la falla. |
+| OpenTelemetry | Instrumentación estándar para emitir métricas, logs y trazas correlacionadas. |
+| Nginx | Reverse proxy y balanceador de entrada para las réplicas de la API en el despliegue on-premises. |
+| GCP | Google Cloud Platform, destino de migración planificada para el escenario de crecimiento. |
 
 ## Apéndice B. Inventario de artefactos
 
-| ID | Artefacto | Fuente editable | Exportación | Estado |
+| ID | Artefacto | Fuente editable | Exportación o evidencia | Estado |
 |---|---|---|---|---|
-|  |  |  |  |  |
-
-## Revisión final de la estructura del DDA
-
-<!-- Responsable: Daniel Abraham | Linear: SGO-15 -->
-
-- [ ] Están todas las secciones exigidas por el enunciado.
-- [ ] Cada CDU se deriva de un CUN y tiene diagrama y descripción textual.
-- [ ] Los EAC se reflejan en mecanismos y en el diagrama de despliegue.
-- [ ] Las restricciones están vinculadas con decisiones o componentes.
-- [ ] Las matrices conservan identificadores consistentes.
-- [ ] Los diagramas tienen fuente editable y exportación legible.
-- [ ] Se eliminaron comentarios internos y textos pendientes.
-- [ ] El índice, numeración, referencias y enlaces están actualizados.
+| ART-01 | Documento de Definición de Arquitectura | [`docs/informe.md`](informe.md) | Este documento | Completo |
+| ART-02 | Diagrama de contexto | [`Diagrama_Contexto.drawio`](../diagramas/fuentes/Diagrama_Contexto.drawio) | [`Contexto.png`](../diagramas/exportaciones/Contexto/Contexto.png) | Completo |
+| ART-03 | CUN de alto nivel y primera descomposición | Fuente editable mantenida por el equipo | `diagramas/exportaciones/cun/CUN.png` y `CUN01.png`–`CUN08.png` | Completo |
+| ART-04 | CDU y drivers funcionales | Fuentes `.drawio` en `diagramas/fuentes/` | `diagramas/exportaciones/cdu-drivers/CDU-01.png`–`CDU-11.png` | Completo |
+| ART-05 | Diagrama de componentes | [`diagrama-componentes-sgo-logic.drawio`](../diagramas/fuentes/diagrama-componentes-sgo-logic.drawio) | [`Diagrama de componentes.png`](../diagramas/exportaciones/componentes/Diagrama%20de%20componentes.png) | Completo |
+| ART-06 | Diagrama de despliegue | [`diagrama-despliegue-sgo-logic.drawio`](../diagramas/fuentes/diagrama-despliegue-sgo-logic.drawio) | `diagramas/exportaciones/Despliegue/diagrama-despliegue.png` y `.svg` | Completo |
+| ART-07 | Diagrama de bloques | Fuente editable conservada por el equipo | `diagramas/exportaciones/bloques/Diagrama de bloques.drawio.png` | Completo |
+| ART-08 | Mockups y flujo principal | [`mockups.pen`](../diagramas/fuentes/mockups.pen) | `diagramas/exportaciones/mockups/00a`–`10` | Completo |
+| ART-09 | Justificación y ADR-001–ADR-007 | Sección 11 y sección 12 de este documento | Matrices y vistas vinculadas | Completo |
