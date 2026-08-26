@@ -11,7 +11,7 @@
 
 | Versión | Fecha | Descripción | Autor |
 |---|---|---|---|
-| 0.1 | 26/08/2026 | Creación de la estructura inicial | Equipo G10 |
+| 0.1 | 12/08/2026 | Creación de la estructura inicial | Equipo G10 |
 | 1.0 | 26/08/2026 | Versión final de Fase 1: vistas, prototipo, conclusiones, referencias, apéndices y revisión del DDA | Equipo G10 |
 
 ## Distribución del trabajo
