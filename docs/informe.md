@@ -1,7 +1,6 @@
 # Documento de Definición de Arquitectura
 
 ## Sistema de Gestión de Órdenes y Logística Omnicanal — SGO-Logic
-
 **Proyecto:** Fase 1  
 **Grupo:** 10  
 **Curso:** Análisis y Diseño de Sistemas 2  
