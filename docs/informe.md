@@ -150,8 +150,9 @@ Para garantizar el cumplimiento de las restricciones operativas y presupuestaria
 - **Emisión Fiscal (SAT):** El proceso formal de facturación electrónica se mantiene bajo los esquemas regulados por la Superintendencia de Administración Tributaria (SAT). SGO-Logic preparará y transmitirá la información requerida sin alterar el flujo normativo vigente.
 - **Servicios de Notificación de Terceros:** La infraestructura de envío de notificaciones (SMS, correo electrónico, mensajes push) opera de manera externa a MegaStore. Aunque SGO-Logic consumirá estos servicios para informar a los clientes, la eventual indisponibilidad del proveedor de notificaciones no afectará ni interrumpirá el ciclo de vida principal de las órdenes.
 
-
-### 3.2 Diagrama de casos de uso de negocio de alto nivel
+### 3.2.1 Diagrama de casos de uso de negocio de alto nivel
+![Diagrama de casos de uso de negocio de alto nivel](../diagramas/exportaciones/cun/CUN00.png)
+### 3.2.2 Diagrama de Primera desocmposición
 
 ![Diagrama de casos de uso de negocio de alto nivel](../diagramas/exportaciones/cun/CUN.png)
 El diagrama presenta el Caso de Uso de Negocio (CUN) de alto nivel de SGO-Logic, delimitando la frontera del sistema y sus actores.
