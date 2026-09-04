@@ -664,7 +664,7 @@ La Figura 10-2 descompone SGO-Logic en componentes de software, responsabilidade
 
 ![Diagrama de componentes UML de SGO-Logic](../diagramas/exportaciones/componentes/Diagrama%20de%20componentes.png)
 
-**Figura 10-2. Diagrama de componentes UML 2.5.1 de SGO-Logic.** La figura de componente representa una unidad de software; el círculo o *lollipop* representa una interfaz proporcionada; la flecha discontinua `<<use>>` representa una dependencia de uso; y la línea continua representa una asociación estructural. El límite `<<subsystem>>` separa los componentes administrados por SGO-Logic de los canales, plataformas y sistemas externos.
+**Figura 10-2. Diagrama de componentes UML 2.5.1 de SGO-Logic.** La figura de componente representa una unidad de software; el círculo representa una interfaz ofrecida y el semicírculo una interfaz requerida. La unión de ambos símbolos, `(○`, constituye un conector de ensamblaje y se ubica sobre la conexión entre el componente consumidor y el proveedor. Las flechas discontinuas `«use»` se reservan para dependencias sin una interfaz explícita, mientras que las líneas continuas sin flecha representan asociaciones con sistemas externos o persistencia. El límite `«subsystem»` separa los componentes administrados por SGO-Logic de los canales, plataformas y sistemas externos.
 
 #### Catálogo de componentes
 
