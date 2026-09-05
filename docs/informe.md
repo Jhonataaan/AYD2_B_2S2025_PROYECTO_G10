@@ -150,8 +150,9 @@ Para garantizar el cumplimiento de las restricciones operativas y presupuestaria
 - **Emisión Fiscal (SAT):** El proceso formal de facturación electrónica se mantiene bajo los esquemas regulados por la Superintendencia de Administración Tributaria (SAT). SGO-Logic preparará y transmitirá la información requerida sin alterar el flujo normativo vigente.
 - **Servicios de Notificación de Terceros:** La infraestructura de envío de notificaciones (SMS, correo electrónico, mensajes push) opera de manera externa a MegaStore. Aunque SGO-Logic consumirá estos servicios para informar a los clientes, la eventual indisponibilidad del proveedor de notificaciones no afectará ni interrumpirá el ciclo de vida principal de las órdenes.
 
-
-### 3.2 Diagrama de casos de uso de negocio de alto nivel
+### 3.2.1 Diagrama de casos de uso de negocio de alto nivel
+![Diagrama de casos de uso de negocio de alto nivel](../diagramas/exportaciones/cun/CUN00.png)
+### 3.2.2 Diagrama de Primera desocmposición
 
 ![Diagrama de casos de uso de negocio de alto nivel](../diagramas/exportaciones/cun/CUN.png)
 El diagrama presenta el Caso de Uso de Negocio (CUN) de alto nivel de SGO-Logic, delimitando la frontera del sistema y sus actores.
@@ -663,7 +664,7 @@ La Figura 10-2 descompone SGO-Logic en componentes de software, responsabilidade
 
 ![Diagrama de componentes UML de SGO-Logic](../diagramas/exportaciones/componentes/Diagrama%20de%20componentes.png)
 
-**Figura 10-2. Diagrama de componentes UML 2.5.1 de SGO-Logic.** La figura de componente representa una unidad de software; el círculo o *lollipop* representa una interfaz proporcionada; la flecha discontinua `<<use>>` representa una dependencia de uso; y la línea continua representa una asociación estructural. El límite `<<subsystem>>` separa los componentes administrados por SGO-Logic de los canales, plataformas y sistemas externos.
+**Figura 10-2. Diagrama de componentes UML 2.5.1 de SGO-Logic.** La figura de componente representa una unidad de software; el círculo representa una interfaz ofrecida y el semicírculo una interfaz requerida. La unión de ambos símbolos, `(○`, constituye un conector de ensamblaje y se ubica sobre la conexión entre el componente consumidor y el proveedor. Las flechas discontinuas `«use»` se reservan para dependencias sin una interfaz explícita, mientras que las líneas continuas sin flecha representan asociaciones con sistemas externos o persistencia. El límite `«subsystem»` separa los componentes administrados por SGO-Logic de los canales, plataformas y sistemas externos.
 
 #### Catálogo de componentes
 
