@@ -1,4 +1,5 @@
 export * from './common/operation-context.js';
+export * from './auth/auth.contracts.js';
 export * from './products/product-ref.js';
 export * from './cart/cart-snapshot.js';
 export * from './inventory/inventory-reservation.port.js';
