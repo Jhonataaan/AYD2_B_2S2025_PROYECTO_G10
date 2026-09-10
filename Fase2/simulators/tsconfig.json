@@ -6,6 +6,7 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "declaration": true,
+    "noEmitOnError": true,
     "removeComments": true,
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
@@ -23,35 +24,18 @@
     ],
     "paths": {
       "@simulators/simulator-core": [
-        "./libs/simulator-core/src"
+        "./libs/simulator-core/src/index.ts"
       ],
       "@simulators/simulator-core/*": [
         "./libs/simulator-core/src/*"
       ]
     }
   },
-  "files": [],
-  "references": [
-    {
-      "path": "./libs/simulator-core/tsconfig.lib.json"
-    },
-    {
-      "path": "./apps/logiexpress/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/sat/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/erp/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/pos/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/messaging/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/payklik/tsconfig.app.json"
-    }
-  ]
+  "include": [
+    "apps/**/*.ts",
+    "libs/**/*.ts",
+    "vitest.config.ts",
+    "vitest.config.e2e.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
 }

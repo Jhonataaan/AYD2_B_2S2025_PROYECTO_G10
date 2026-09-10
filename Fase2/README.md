@@ -12,7 +12,7 @@ docker compose up --build -d
 docker compose ps -a
 ```
 
-El arranque correcto muestra `postgres`, `api`, `web` y `nginx` como `healthy`; `worker` como `Up`; y `migrate` como `Exited (0)`. Este último estado es correcto: las migraciones terminaron y el proceso se cerró.
+El arranque correcto muestra `postgres`, `api`, `web`, `nginx` y los seis simuladores como `healthy`; `worker` como `Up`; y `migrate` como `Exited (0)`. Este último estado es correcto: las migraciones terminaron y el proceso se cerró.
 
 ## Direcciones
 
@@ -37,6 +37,10 @@ docker compose ps -a
 docker compose logs -f api
 docker compose logs -f worker
 docker compose logs -f web
+
+# Simular la caída y recuperación de PayKlik
+docker compose stop payklik
+docker compose start payklik
 
 # Detener el proyecto sin borrar PostgreSQL
 docker compose down
@@ -103,4 +107,6 @@ No modificar una migración que ya haya sido compartida o ejecutada; se crea una
 
 ## Simuladores
 
-Los simuladores se activarán con el perfil `simulators` cuando sus tickets implementen los contratos HTTP. Por ahora son placeholders y únicamente exponen `/health`.
+PayKlik, LogiExpress, SAT, ERP-Core, POS y Messaging se ejecutan como aplicaciones NestJS y contenedores independientes. Inicialmente exponen `/health`, `/health/live` y `/health/ready`; cada ticket funcional agregará sus endpoints de negocio en la aplicación correspondiente.
+
+API y worker reciben sus direcciones internas mediante las variables `PAYKLIK_BASE_URL`, `LOGIEXPRESS_BASE_URL`, `SAT_BASE_URL`, `ERP_BASE_URL`, `POS_BASE_URL` y `MESSAGING_BASE_URL`.

@@ -16,6 +16,7 @@
     "build:messaging": "nest build messaging",
     "deploy": "nest deploy",
     "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\"",
+    "typecheck": "tsc --project tsconfig.json --noEmit --pretty false",
     "start": "nest start payklik",
     "start:payklik:dev": "nest start payklik --watch",
     "start:logiexpress:dev": "nest start logiexpress --watch",

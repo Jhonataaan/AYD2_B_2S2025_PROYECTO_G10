@@ -9,6 +9,7 @@ Thumbs.db
 *.tmp
 *.bak
 *.swp
+*.log
 
 # Directorios de trabajo local
 tmp/
