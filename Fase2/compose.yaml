@@ -10,6 +10,12 @@ x-backend-environment: &backend-environment
   DB_SSL: ${DB_SSL:-false}
   DB_LOGGING: ${DB_LOGGING:-false}
   LOG_LEVEL: ${LOG_LEVEL:-info}
+  PAYKLIK_BASE_URL: ${PAYKLIK_BASE_URL:-http://payklik:3000}
+  LOGIEXPRESS_BASE_URL: ${LOGIEXPRESS_BASE_URL:-http://logiexpress:3000}
+  SAT_BASE_URL: ${SAT_BASE_URL:-http://sat:3000}
+  ERP_BASE_URL: ${ERP_BASE_URL:-http://erp:3000}
+  POS_BASE_URL: ${POS_BASE_URL:-http://pos:3000}
+  MESSAGING_BASE_URL: ${MESSAGING_BASE_URL:-http://messaging:3000}
 
 x-backend-service: &backend-service
   image: sgo-logic-backend:local
@@ -21,13 +27,19 @@ x-backend-service: &backend-service
   restart: unless-stopped
 
 x-simulator-service: &simulator-service
-  image: node:24-alpine
-  command: ["node", "/app/placeholder-server.ts"]
-  volumes:
-    - ./simulators/placeholder-server.ts:/app/placeholder-server.ts:ro
-  profiles: ["simulators"]
+  image: sgo-logic-simulators:local
+  build:
+    context: ./simulators
+  environment:
+    NODE_ENV: production
+    PORT: 3000
   networks:
     - internal
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health/ready >/dev/null || exit 1"]
+    interval: 10s
+    timeout: 3s
+    retries: 5
   restart: unless-stopped
 
 services:
@@ -117,32 +129,50 @@ services:
 
   payklik:
     <<: *simulator-service
+    command: ["node", "dist/apps/payklik/main.js"]
     environment:
+      NODE_ENV: production
+      PORT: 3000
       SIMULATOR_NAME: PayKlik
 
   logiexpress:
     <<: *simulator-service
+    command: ["node", "dist/apps/logiexpress/main.js"]
     environment:
+      NODE_ENV: production
+      PORT: 3000
       SIMULATOR_NAME: LogiExpress
 
   sat:
     <<: *simulator-service
+    command: ["node", "dist/apps/sat/main.js"]
     environment:
+      NODE_ENV: production
+      PORT: 3000
       SIMULATOR_NAME: SAT
 
   erp:
     <<: *simulator-service
+    command: ["node", "dist/apps/erp/main.js"]
     environment:
+      NODE_ENV: production
+      PORT: 3000
       SIMULATOR_NAME: ERP-Core
 
   pos:
     <<: *simulator-service
+    command: ["node", "dist/apps/pos/main.js"]
     environment:
+      NODE_ENV: production
+      PORT: 3000
       SIMULATOR_NAME: POS
 
   messaging:
     <<: *simulator-service
+    command: ["node", "dist/apps/messaging/main.js"]
     environment:
+      NODE_ENV: production
+      PORT: 3000
       SIMULATOR_NAME: Messaging
 
 volumes:
