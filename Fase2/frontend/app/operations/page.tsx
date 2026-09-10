@@ -1,5 +1,17 @@
+'use client';
+
+import React from 'react';
 import { ModulePlaceholder } from '../ui/module-placeholder';
+import { RoleGuard } from '../ui/role-guard';
 
 export default function OperationsPage() {
-  return <ModulePlaceholder eyebrow="Operaciones" title="Preparación y despacho" description="Colas de preparación, asignación de origen y seguimiento logístico." />;
+  return (
+    <RoleGuard allowedRoles={['LOGISTICS', 'ADMIN']}>
+      <ModulePlaceholder
+        eyebrow="Operaciones e inventario"
+        title="Centros de distribución y tiendas"
+        description="Existencias consolidadas, reservas activas, despacho y recepción de devoluciones."
+      />
+    </RoleGuard>
+  );
 }
