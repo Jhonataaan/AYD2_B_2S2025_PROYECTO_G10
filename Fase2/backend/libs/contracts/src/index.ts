@@ -3,6 +3,7 @@ export * from './auth/auth.contracts.js';
 export * from './catalog/catalog.contracts.js';
 export * from './products/product-ref.js';
 export * from './cart/cart-snapshot.js';
+export * from './cart/cart.contracts.js';
 export * from './inventory/inventory-reservation.port.js';
 export * from './payments/payment.port.js';
 export * from './fiscal/fiscal.port.js';

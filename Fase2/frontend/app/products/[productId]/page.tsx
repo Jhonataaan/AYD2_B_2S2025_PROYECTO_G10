@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { LocationAvailabilitySlot } from '../../ui/location-availability-slot';
 import { ProductIcon } from '../../ui/product-icon';
+import { useCart } from '../../lib/cart-context';
 
 interface Sku {
   id: string;
@@ -41,6 +42,7 @@ export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
   const productId = params?.productId as string;
+  const { addToCart } = useCart();
 
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [selectedSkuIndex, setSelectedSkuIndex] = useState<number>(0);
@@ -49,6 +51,7 @@ export default function ProductDetailPage() {
   const [isError, setIsError] = useState<boolean>(false);
   const [isAddingToCart, setIsAddingToCart] = useState<boolean>(false);
   const [cartSuccessMessage, setCartSuccessMessage] = useState<string | null>(null);
+  const [cartErrorMessage, setCartErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadProduct() {
@@ -85,16 +88,25 @@ export default function ProductDetailPage() {
 
     setIsAddingToCart(true);
     setCartSuccessMessage(null);
+    setCartErrorMessage(null);
 
-    // Simulate adding to cart (ready for Cart Step SGO2-4)
-    setTimeout(() => {
-      setIsAddingToCart(false);
-      setCartSuccessMessage(`¡${quantity} ${quantity === 1 ? 'unidad agregada' : 'unidades agregadas'} al carrito!`);
-
+    try {
+      await addToCart(selectedSku.code, quantity);
+      setCartSuccessMessage(
+        `¡${quantity} ${quantity === 1 ? 'unidad agregada' : 'unidades agregadas'} al carrito!`
+      );
       setTimeout(() => {
         setCartSuccessMessage(null);
       }, 4000);
-    }, 600);
+    } catch (err: any) {
+      console.error('Error adding to cart:', err);
+      setCartErrorMessage(err.message || 'No se pudo agregar al carrito. Verifica tu sesión.');
+      setTimeout(() => {
+        setCartErrorMessage(null);
+      }, 5000);
+    } finally {
+      setIsAddingToCart(false);
+    }
   };
 
   if (isLoading) {
@@ -310,6 +322,16 @@ export default function ProductDetailPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
               <span>{cartSuccessMessage}</span>
+            </div>
+          )}
+
+          {/* Error Toast */}
+          {cartErrorMessage && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 animate-fade-in flex items-center gap-2">
+              <svg className="h-4 w-4 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>{cartErrorMessage}</span>
             </div>
           )}
 
