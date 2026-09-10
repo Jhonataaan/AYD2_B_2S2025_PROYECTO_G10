@@ -1,0 +1,57 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2023",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "types": [
+      "vitest/globals",
+      "node"
+    ],
+    "paths": {
+      "@simulators/simulator-core": [
+        "./libs/simulator-core/src"
+      ],
+      "@simulators/simulator-core/*": [
+        "./libs/simulator-core/src/*"
+      ]
+    }
+  },
+  "files": [],
+  "references": [
+    {
+      "path": "./libs/simulator-core/tsconfig.lib.json"
+    },
+    {
+      "path": "./apps/logiexpress/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/sat/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/erp/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/pos/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/messaging/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/payklik/tsconfig.app.json"
+    }
+  ]
+}
