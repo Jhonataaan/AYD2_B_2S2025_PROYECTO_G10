@@ -1,0 +1,66 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2023",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "types": [
+      "vitest/globals",
+      "node"
+    ],
+    "paths": {
+      "@sgo/contracts": [
+        "./libs/contracts/src/index.ts"
+      ],
+      "@sgo/contracts/*": [
+        "./libs/contracts/src/*"
+      ],
+      "@sgo/database": [
+        "./libs/database/src/index.ts"
+      ],
+      "@sgo/database/*": [
+        "./libs/database/src/*"
+      ],
+      "@sgo/platform": [
+        "./libs/platform/src/index.ts"
+      ],
+      "@sgo/platform/*": [
+        "./libs/platform/src/*"
+      ]
+    }
+  },
+  "files": [],
+  "references": [
+    {
+      "path": "./libs/contracts/tsconfig.lib.json"
+    },
+    {
+      "path": "./libs/database/tsconfig.lib.json"
+    },
+    {
+      "path": "./libs/platform/tsconfig.lib.json"
+    },
+    {
+      "path": "./apps/api/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/worker/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/migrate/tsconfig.app.json"
+    }
+  ]
+}
