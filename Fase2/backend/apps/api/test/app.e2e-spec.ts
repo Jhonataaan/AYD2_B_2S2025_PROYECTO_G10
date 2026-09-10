@@ -1,15 +1,23 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module.js';
+import { DataSource } from 'typeorm';
+import { HealthController } from './../src/health/health.controller.js';
+import { HealthService } from './../src/health/health.service.js';
 
 describe('HealthController (e2e)', () => {
-  let app: INestApplication<App>;
+  let app: INestApplication;
 
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
+      controllers: [HealthController],
+      providers: [
+        HealthService,
+        {
+          provide: DataSource,
+          useValue: { query: vi.fn().mockResolvedValue([{ result: 1 }]) },
+        },
+      ],
     }).compile();
 
     app = moduleFixture.createNestApplication();

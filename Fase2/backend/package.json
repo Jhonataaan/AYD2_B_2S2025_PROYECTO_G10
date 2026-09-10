@@ -13,6 +13,7 @@
     "build:migrate": "nest build migrate",
     "deploy": "nest deploy",
     "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\"",
+    "typecheck": "tsc --project tsconfig.json --noEmit --pretty false",
     "start": "nest start api",
     "start:api:dev": "nest start api --watch",
     "start:worker:dev": "nest start worker --watch",

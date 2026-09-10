@@ -6,6 +6,7 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "declaration": true,
+    "noEmitOnError": true,
     "removeComments": true,
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
@@ -42,25 +43,11 @@
       ]
     }
   },
-  "files": [],
-  "references": [
-    {
-      "path": "./libs/contracts/tsconfig.lib.json"
-    },
-    {
-      "path": "./libs/database/tsconfig.lib.json"
-    },
-    {
-      "path": "./libs/platform/tsconfig.lib.json"
-    },
-    {
-      "path": "./apps/api/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/worker/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/migrate/tsconfig.app.json"
-    }
-  ]
+  "include": [
+    "apps/**/*.ts",
+    "libs/**/*.ts",
+    "vitest.config.ts",
+    "vitest.config.e2e.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
 }
