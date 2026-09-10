@@ -1,0 +1,106 @@
+# SGO-Logic — Fase 2
+
+Implementación del Sistema de Gestión de Órdenes omnicanal de MegaStore.
+
+## Levantar el proyecto
+
+Ejecutar desde `Fase2`:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up --build -d
+docker compose ps -a
+```
+
+El arranque correcto muestra `postgres`, `api`, `web` y `nginx` como `healthy`; `worker` como `Up`; y `migrate` como `Exited (0)`. Este último estado es correcto: las migraciones terminaron y el proceso se cerró.
+
+## Direcciones
+
+| Recurso | Dirección |
+|---|---|
+| Aplicación | <http://localhost:8080> |
+| Estado del sistema | <http://localhost:8080/system/health> |
+| API liveness | <http://localhost:8080/api/health/live> |
+| API readiness | <http://localhost:8080/api/health/ready> |
+| Swagger | <http://localhost:8080/api/docs> |
+| PostgreSQL local | `127.0.0.1:5432` |
+
+Nginx es la entrada HTTP pública. Los puertos internos `3000` de API y web no se exponen directamente.
+
+## Operación
+
+```powershell
+# Ver estado
+docker compose ps -a
+
+# Ver logs de un servicio
+docker compose logs -f api
+docker compose logs -f worker
+docker compose logs -f web
+
+# Detener el proyecto sin borrar PostgreSQL
+docker compose down
+```
+
+No ejecutar `docker compose down -v` salvo que se quiera borrar completamente la base de datos local.
+
+## Desarrollo fuera de Docker
+
+Levantar PostgreSQL:
+
+```powershell
+docker compose up -d postgres
+```
+
+Ejecutar NestJS en una terminal:
+
+```powershell
+cd backend
+pnpm install
+$env:PORT = "3001"
+pnpm run start:api:dev
+```
+
+Ejecutar Next.js en otra terminal:
+
+```powershell
+cd frontend
+pnpm install
+pnpm dev
+```
+
+Next queda en <http://localhost:3000> y reenvía `/api/*` hacia NestJS en el puerto `3001`. El proyecto utiliza pnpm; no deben generarse locks de npm o Yarn.
+
+## Migraciones
+
+Las migraciones están en `backend/libs/database/src/migrations/`. `synchronize` debe permanecer deshabilitado.
+
+Crear una migración desde `Fase2/backend`:
+
+```powershell
+pnpm exec typeorm migration:create libs/database/src/migrations/nombre-descriptivo
+```
+
+Después se debe:
+
+1. Implementar `up()` y `down()`.
+2. Exportar la clase en `migrations/index.ts`.
+3. Agregarla a `MODULE_MIGRATIONS`.
+
+No modificar una migración que ya haya sido compartida o ejecutada; se crea una nueva.
+
+## Reglas de implementación
+
+- Cada ticket funcional debe incluir su backend, persistencia, frontend y pruebas aplicables.
+- El frontend debe seguir los mockups de `../Fase1/diagramas/fuentes/mockups.pen` y sus exportaciones en `../Fase1/diagramas/exportaciones/mockups/`. Se debe conservar el flujo, la información y las acciones definidas; únicamente se permiten ajustes necesarios para hacerlo responsivo o mejorar su usabilidad sin alterar el alcance funcional.
+- La lógica de negocio vive en el módulo propietario, no en controladores ni simuladores.
+- Los actores externos se consumen mediante los puertos de `backend/libs/contracts` y adaptadores concretos.
+- Un módulo no consulta directamente las tablas privadas de otro módulo.
+- Las operaciones repetibles o sensibles deben manejar `Idempotency-Key`.
+- Los errores HTTP usan `application/problem+json`.
+- No se versionan credenciales, tokens, datos de tarjeta ni otros secretos.
+- Antes de entregar deben pasar `pnpm run lint`, `pnpm run test` y `pnpm run build` en el área modificada.
+
+## Simuladores
+
+Los simuladores se activarán con el perfil `simulators` cuando sus tickets implementen los contratos HTTP. Por ahora son placeholders y únicamente exponen `/health`.
