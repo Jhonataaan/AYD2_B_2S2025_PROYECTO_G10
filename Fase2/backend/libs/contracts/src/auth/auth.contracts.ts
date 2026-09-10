@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 
 export const ROLES = {
   CLIENT: 'CLIENT',
@@ -38,6 +38,66 @@ export class LoginRequestDto {
   @IsNotEmpty()
   @MinLength(6)
   password!: string;
+}
+
+export class RegisterCustomerDto {
+  @ApiProperty({
+    description: 'Nombre completo del cliente',
+    example: 'María González',
+  })
+  @IsString()
+  @IsNotEmpty()
+  fullName!: string;
+
+  @ApiProperty({
+    description: 'Correo electrónico del cliente',
+    example: 'maria.gonzalez@email.com',
+  })
+  @IsEmail()
+  @IsNotEmpty()
+  email!: string;
+
+  @ApiProperty({
+    description: 'Contraseña del cliente (mínimo 6 caracteres)',
+    example: 'MegaStore2026!',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(6)
+  password!: string;
+
+  @ApiPropertyOptional({
+    description: 'NIT del cliente para facturación',
+    example: '1234567-8',
+    default: 'CF',
+  })
+  @IsString()
+  @IsOptional()
+  nit?: string;
+
+  @ApiPropertyOptional({
+    description: 'CUI / DPI del cliente',
+    example: '2987654320101',
+  })
+  @IsString()
+  @IsOptional()
+  cui?: string;
+
+  @ApiPropertyOptional({
+    description: 'Número de teléfono',
+    example: '+502 5555-4321',
+  })
+  @IsString()
+  @IsOptional()
+  phone?: string;
+
+  @ApiPropertyOptional({
+    description: 'Dirección de entrega',
+    example: 'Ciudad de Guatemala',
+  })
+  @IsString()
+  @IsOptional()
+  address?: string;
 }
 
 export class RefreshTokenDto {

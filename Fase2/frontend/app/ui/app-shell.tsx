@@ -12,34 +12,32 @@ interface NavItem {
 }
 
 const ALL_NAVIGATION: NavItem[] = [
-  { href: '/products', label: 'Productos', roles: ['CLIENT', 'CALL_CENTER', 'LOGISTICS', 'ADMIN'] },
-  { href: '/cart', label: 'Carrito', roles: ['CLIENT', 'CALL_CENTER'] },
-  { href: '/orders', label: 'Órdenes', roles: ['CLIENT', 'CALL_CENTER', 'LOGISTICS', 'FINANCE', 'ADMIN'] },
+  { href: '/products', label: 'Tienda', roles: ['CLIENT', 'CALL_CENTER', 'LOGISTICS', 'ADMIN'] },
+  { href: '/orders', label: 'Mis pedidos', roles: ['CLIENT', 'CALL_CENTER', 'LOGISTICS', 'FINANCE', 'ADMIN'] },
   { href: '/support/customers', label: 'Atención', roles: ['CALL_CENTER', 'ADMIN'] },
-  { href: '/operations/inventory', label: 'Operaciones', roles: ['LOGISTICS', 'ADMIN'] },
-  { href: '/finance/audit', label: 'Finanzas', roles: ['FINANCE', 'ADMIN'] },
+  { href: '/operations/inventory', label: 'Inventario / Logística', roles: ['LOGISTICS', 'ADMIN'] },
+  { href: '/finance/audit', label: 'Finanzas / Auditoría', roles: ['FINANCE', 'ADMIN'] },
   { href: '/admin/simulators', label: 'Administración', roles: ['ADMIN'] },
 ];
 
-const ROLE_LABELS: Record<string, { label: string; color: string }> = {
-  CLIENT: { label: 'Cliente', color: 'bg-blue-100 text-blue-800 ring-blue-200' },
-  CALL_CENTER: { label: 'Atención', color: 'bg-purple-100 text-purple-800 ring-purple-200' },
-  LOGISTICS: { label: 'Logística', color: 'bg-amber-100 text-amber-800 ring-amber-200' },
-  FINANCE: { label: 'Finanzas', color: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
-  ADMIN: { label: 'Admin', color: 'bg-rose-100 text-rose-800 ring-rose-200' },
+const ROLE_BADGES: Record<string, { label: string; color: string }> = {
+  CLIENT: { label: 'Cliente', color: 'bg-slate-100 text-slate-800' },
+  CALL_CENTER: { label: 'Atención', color: 'bg-purple-100 text-purple-800' },
+  LOGISTICS: { label: 'Logística', color: 'bg-amber-100 text-amber-800' },
+  FINANCE: { label: 'Finanzas', color: 'bg-emerald-100 text-emerald-800' },
+  ADMIN: { label: 'Admin', color: 'bg-rose-100 text-rose-800' },
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const pathname = usePathname();
 
-  // If on login page, display clean shell
   const isLoginPage = pathname === '/login';
 
   // Filter navigation links based on user roles
   const allowedNav = ALL_NAVIGATION.filter((item) => {
     if (!item.roles || item.roles.length === 0) return true;
-    if (!isAuthenticated || !user) return item.roles.includes('CLIENT'); // public view defaults to client preview
+    if (!isAuthenticated || !user) return item.roles.includes('CLIENT');
     return user.roles.some((r) => item.roles?.includes(r));
   });
 
@@ -53,96 +51,99 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-950">
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2 text-xl font-black tracking-tight text-slate-950">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white font-bold text-sm">
-                MS
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 font-sans">
+      {/* Top Navigation Bar - Exact Mockup Style */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          {/* Logo & Main Nav */}
+          <div className="flex items-center gap-8">
+            <Link href="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900 hover:opacity-90 transition">
+              {/* Shopping bag icon */}
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-800 text-white shadow-sm">
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                </svg>
               </div>
-              <span>
-                MegaStore <span className="text-cyan-600 font-semibold text-sm uppercase tracking-wider">SGO</span>
-              </span>
+              <span className="font-extrabold text-xl tracking-tight text-slate-900">MegaStore</span>
             </Link>
 
-            {/* Mobile login / logout indicator */}
-            <div className="flex sm:hidden">
-              {isAuthenticated ? (
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"
-                >
-                  Salir
-                </button>
-              ) : (
-                <Link
-                  href="/login"
-                  className="rounded-lg bg-slate-900 px-3 py-1 text-xs font-semibold text-white"
-                >
-                  Entrar
-                </Link>
-              )}
-            </div>
+            {!isLoginPage && (
+              <nav aria-label="Navegación principal" className="hidden md:flex items-center gap-6">
+                {allowedNav.map((item) => {
+                  const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`text-sm font-medium transition ${
+                        isActive
+                          ? 'text-slate-950 font-bold'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            )}
           </div>
 
-          {!isLoginPage && (
-            <nav
-              aria-label="Navegación principal"
-              className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0"
-            >
-              {allowedNav.map((item) => {
-                const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      isActive
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
+          {/* Search Bar & User Actions */}
+          <div className="flex items-center gap-3">
+            {!isLoginPage && (
+              <div className="relative hidden lg:block w-64">
+                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </span>
+                <input
+                  type="text"
+                  placeholder="Buscar productos"
+                  className="w-full rounded-full border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-4 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+                />
+              </div>
+            )}
 
-          {/* User Profile / Status Bar */}
-          <div className="hidden sm:flex sm:items-center sm:gap-3">
+            {/* Shopping Cart Button */}
+            {!isLoginPage && (
+              <Link
+                href="/cart"
+                aria-label="Ver carrito"
+                className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
+              >
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+              </Link>
+            )}
+
+            {/* User Profile / Login */}
             {isLoading ? (
-              <div className="h-8 w-24 animate-pulse rounded-lg bg-slate-200" />
+              <div className="h-8 w-24 animate-pulse rounded-full bg-slate-200" />
             ) : isAuthenticated && user ? (
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white shadow-sm">
                     {getInitials(user.fullName)}
                   </div>
-                  <div className="flex flex-col text-left">
+                  <div className="hidden sm:flex flex-col text-left">
                     <span className="text-xs font-bold text-slate-900 leading-tight">
                       {user.fullName}
                     </span>
-                    <div className="flex items-center gap-1.5 mt-0.5">
+                    <div className="flex items-center gap-1 mt-0.5">
                       {user.roles.map((r) => {
-                        const style = ROLE_LABELS[r] || {
-                          label: r,
-                          color: 'bg-slate-100 text-slate-700 ring-slate-200',
-                        };
+                        const style = ROLE_BADGES[r] || { label: r, color: 'bg-slate-100 text-slate-700' };
                         return (
                           <span
                             key={r}
-                            className={`rounded px-1.5 py-0.2 text-[10px] font-semibold ring-1 ${style.color}`}
+                            className={`rounded px-1.5 py-0.2 text-[9px] font-semibold ${style.color}`}
                           >
                             {style.label}
                           </span>
                         );
                       })}
-                      <span className="rounded bg-slate-100 px-1 py-0.2 text-[9px] font-medium text-slate-500">
-                        {user.channel}
-                      </span>
                     </div>
                   </div>
                 </div>
@@ -166,19 +167,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ) : (
               <Link
                 href="/login"
-                className="flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-95"
+                className="flex items-center gap-1.5 rounded-full bg-slate-800 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-900"
               >
                 <span>Iniciar sesión</span>
-                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                </svg>
               </Link>
             )}
           </div>
         </div>
+
+        {/* Mobile Navigation Row */}
+        {!isLoginPage && (
+          <div className="flex md:hidden overflow-x-auto border-t border-slate-100 px-4 py-2 gap-2">
+            {allowedNav.map((item) => {
+              const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    isActive ? 'bg-slate-800 text-white font-semibold' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
+      {/* Main Body */}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
     </div>
   );
 }

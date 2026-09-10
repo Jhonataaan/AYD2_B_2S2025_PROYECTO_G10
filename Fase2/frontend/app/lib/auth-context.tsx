@@ -20,12 +20,23 @@ export interface UserSummary {
   identifier?: string;
 }
 
+export interface RegisterDto {
+  fullName: string;
+  email: string;
+  password: string;
+  nit?: string;
+  cui?: string;
+  phone?: string;
+  address?: string;
+}
+
 interface AuthContextType {
   user: UserSummary | null;
   accessToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (usernameOrEmail: string, password: string) => Promise<UserSummary>;
+  register: (dto: RegisterDto) => Promise<UserSummary>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<boolean>;
   getRedirectPathForRole: (roles: string[]) => string;
@@ -156,6 +167,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const register = useCallback(
+    async (dto: RegisterDto): Promise<UserSummary> => {
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dto),
+      });
+
+      if (!response.ok) {
+        let errorDetail = 'Error al registrar cliente';
+        try {
+          const errJson = await response.json();
+          errorDetail = errJson.detail || errJson.message || errorDetail;
+        } catch {
+          // ignore
+        }
+        throw new Error(errorDetail);
+      }
+
+      const data = await response.json();
+      setAccessToken(data.accessToken);
+      setUser(data.user);
+      localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, data.accessToken);
+      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
+
+      return data.user;
+    },
+    [],
+  );
+
   const logout = useCallback(async () => {
     const rfToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
     try {
@@ -181,11 +223,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: !!user && !!accessToken,
       isLoading,
       login,
+      register,
       logout,
       refreshSession,
       getRedirectPathForRole: (roles) => getRoleHomePath(roles),
     }),
-    [user, accessToken, isLoading, login, logout, refreshSession],
+    [user, accessToken, isLoading, login, register, logout, refreshSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

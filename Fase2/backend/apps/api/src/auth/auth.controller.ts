@@ -20,6 +20,7 @@ import {
   LoginRequestDto,
   LoginResponseDto,
   RefreshTokenDto,
+  RegisterCustomerDto,
   UserSummaryDto,
 } from '@sgo/contracts';
 import { AuthService } from './auth.service.js';
@@ -30,6 +31,19 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Post('register')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Registrar nuevo cliente omnicanal (Solo rol CLIENT)' })
+  @ApiResponse({ status: 201, type: LoginResponseDto, description: 'Cliente registrado e inicio de sesión automático' })
+  @ApiResponse({ status: 409, description: 'El correo electrónico ya se encuentra registrado' })
+  async register(
+    @Body() dto: RegisterCustomerDto,
+    @Headers('user-agent') userAgent?: string,
+    @Ip() ipAddress?: string,
+  ): Promise<LoginResponseDto> {
+    return this.authService.register(dto, userAgent, ipAddress);
+  }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -9,11 +10,13 @@ import type {
   ChannelName,
   LoginRequestDto,
   LoginResponseDto,
+  RegisterCustomerDto,
   RoleName,
   UserSummaryDto,
 } from '@sgo/contracts';
+import { ROLES } from '@sgo/contracts';
 import { JwtService } from './security/jwt.service.js';
-import { verifyPassword } from './security/password-hasher.js';
+import { hashPassword, verifyPassword } from './security/password-hasher.js';
 
 interface UserDbRow {
   id: string;
@@ -36,6 +39,113 @@ export class AuthService {
     private readonly dataSource: DataSource,
     private readonly jwtService: JwtService,
   ) {}
+
+  async register(
+    dto: RegisterCustomerDto,
+    userAgent?: string,
+    ipAddress?: string,
+  ): Promise<LoginResponseDto> {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+
+    // Check if email already exists
+    const existing = await this.dataSource.query(
+      `SELECT "id" FROM "identity"."users" WHERE LOWER("email") = $1 LIMIT 1;`,
+      [normalizedEmail],
+    );
+
+    if (existing && existing.length > 0) {
+      throw new ConflictException('El correo electrónico ya se encuentra registrado.');
+    }
+
+    const passwordHash = hashPassword(dto.password);
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    let userId: string;
+    let customerId: string;
+
+    try {
+      // 1. Insert user
+      const userRes = await queryRunner.query(
+        `INSERT INTO "identity"."users" ("email", "password_hash", "full_name", "channel", "is_active")
+         VALUES ($1, $2, $3, $4, true)
+         RETURNING "id";`,
+        [normalizedEmail, passwordHash, dto.fullName.trim(), 'WEB'],
+      );
+      userId = userRes[0].id;
+
+      // 2. Insert user_role as CLIENT (strictly CLIENT)
+      await queryRunner.query(
+        `INSERT INTO "identity"."user_roles" ("user_id", "role_id")
+         VALUES ($1, $2);`,
+        [userId, ROLES.CLIENT],
+      );
+
+      // 3. Insert customer profile
+      const custRes = await queryRunner.query(
+        `INSERT INTO "identity"."customers" ("user_id", "nit", "cui", "phone", "address")
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING "id";`,
+        [
+          userId,
+          dto.nit?.trim() || 'CF',
+          dto.cui?.trim() || null,
+          dto.phone?.trim() || null,
+          dto.address?.trim() || null,
+        ],
+      );
+      customerId = custRes[0].id;
+
+      await queryRunner.commitTransaction();
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
+
+    const userSummary: UserSummaryDto = {
+      id: userId,
+      email: normalizedEmail,
+      fullName: dto.fullName.trim(),
+      roles: [ROLES.CLIENT],
+      channel: 'WEB',
+      customerId,
+    };
+
+    const accessToken = this.jwtService.sign(
+      {
+        sub: userId,
+        email: normalizedEmail,
+        fullName: dto.fullName.trim(),
+        roles: [ROLES.CLIENT],
+        channel: 'WEB',
+        customerId,
+      },
+      this.ACCESS_TOKEN_TTL_SECONDS,
+    );
+
+    const rawRefreshToken = randomBytes(32).toString('hex');
+    const refreshTokenHash = this.hashRefreshToken(rawRefreshToken);
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + this.REFRESH_TOKEN_TTL_DAYS);
+
+    await this.dataSource.query(
+      `INSERT INTO "identity"."sessions" ("user_id", "refresh_token_hash", "user_agent", "ip_address", "expires_at")
+       VALUES ($1, $2, $3, $4, $5);`,
+      [userId, refreshTokenHash, userAgent ?? null, ipAddress ?? null, expiresAt],
+    );
+
+    return {
+      accessToken,
+      refreshToken: rawRefreshToken,
+      expiresIn: this.ACCESS_TOKEN_TTL_SECONDS,
+      user: userSummary,
+    };
+  }
 
   async login(
     dto: LoginRequestDto,
