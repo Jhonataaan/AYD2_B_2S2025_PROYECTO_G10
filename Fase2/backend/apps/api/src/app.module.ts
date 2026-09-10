@@ -4,6 +4,7 @@ import { DatabaseModule } from '@sgo/database';
 import { environmentValidationSchema, PlatformModule } from '@sgo/platform';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
 import { HealthModule } from './health/health.module.js';
 
 @Module({
@@ -24,6 +25,7 @@ import { HealthModule } from './health/health.module.js';
     PlatformModule,
     HealthModule,
     AuthModule,
+    CatalogModule,
   ],
 })
 export class AppModule {}
