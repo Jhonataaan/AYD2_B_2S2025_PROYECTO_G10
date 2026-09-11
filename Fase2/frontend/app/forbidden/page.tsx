@@ -1,17 +1,17 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '../lib/auth-context';
+import { getRoleHomePath, useLogout, useSession } from '../features/auth';
 
 export default function ForbiddenPage() {
-  const { user, getRedirectPathForRole, logout } = useAuth();
+  const { user } = useSession();
+  const logout = useLogout();
   const router = useRouter();
 
   const handleGoHome = () => {
     if (user?.roles) {
-      router.push(getRedirectPathForRole(user.roles));
+      router.push(getRoleHomePath(user.roles));
     } else {
       router.push('/login');
     }

@@ -3,8 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useAuth } from '../../../lib/auth-context';
-import { RoleGuard } from '../../../ui/role-guard';
+import { RoleGuard, useSession } from '../../../features/auth';
 import { CustomerProfileCard } from '../../components/customer-profile-card';
 import { CustomerCartPreviewCard } from '../../components/customer-cart-preview-card';
 import { CustomerHistoryTabs } from '../../components/customer-history-tabs';
@@ -57,7 +56,7 @@ export default function CustomerDetailPage() {
   const params = useParams();
   const router = useRouter();
   const customerId = params?.customerId as string;
-  const { accessToken } = useAuth();
+  const { accessToken } = useSession();
 
   const [detail, setDetail] = useState<CustomerDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);

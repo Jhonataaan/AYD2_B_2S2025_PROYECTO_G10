@@ -37,6 +37,15 @@
         "tsConfigPath": "libs/database/tsconfig.lib.json"
       }
     },
+    "identity-seed": {
+      "type": "application",
+      "root": "apps/identity-seed",
+      "entryFile": "main",
+      "sourceRoot": "apps/identity-seed/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/identity-seed/tsconfig.app.json"
+      }
+    },
     "migrate": {
       "type": "application",
       "root": "apps/migrate",
@@ -53,6 +62,15 @@
       "sourceRoot": "libs/platform/src",
       "compilerOptions": {
         "tsConfigPath": "libs/platform/tsconfig.lib.json"
+      }
+    },
+    "security": {
+      "type": "library",
+      "root": "libs/security",
+      "entryFile": "index",
+      "sourceRoot": "libs/security/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/security/tsconfig.lib.json"
       }
     },
     "worker": {

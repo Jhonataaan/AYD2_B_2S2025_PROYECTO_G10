@@ -68,7 +68,9 @@ interface AuditRow {
 export class SupportService {
   constructor(private readonly dataSource: DataSource) {}
 
-  async searchCustomers(dto: CustomerSearchQueryDto): Promise<PaginatedCustomersResultDto> {
+  async searchCustomers(
+    dto: CustomerSearchQueryDto,
+  ): Promise<PaginatedCustomersResultDto> {
     const page = Math.max(1, dto.page || 1);
     const limit = Math.min(50, Math.max(1, dto.limit || 10));
     const offset = (page - 1) * limit;
@@ -142,7 +144,10 @@ export class SupportService {
       LIMIT $${limitIndex} OFFSET $${offsetIndex};
     `;
 
-    const rows: CustomerRow[] = await this.dataSource.query(searchQuery, dataParams);
+    const rows: CustomerRow[] = await this.dataSource.query(
+      searchQuery,
+      dataParams,
+    );
 
     const items = rows.map((r) => {
       const amount = parseFloat(r.active_cart_total || '0');
@@ -213,7 +218,9 @@ export class SupportService {
       LIMIT 1;
     `;
 
-    const rows: CustomerRow[] = await this.dataSource.query(query, [customerId]);
+    const rows: CustomerRow[] = await this.dataSource.query(query, [
+      customerId,
+    ]);
     if (!rows || rows.length === 0) {
       throw new NotFoundException('Cliente no encontrado.');
     }
@@ -248,7 +255,10 @@ export class SupportService {
       ORDER BY ss."started_at" DESC
       LIMIT 5;
     `;
-    const sessionRows: SessionRow[] = await this.dataSource.query(sessionsQuery, [customerId]);
+    const sessionRows: SessionRow[] = await this.dataSource.query(
+      sessionsQuery,
+      [customerId],
+    );
 
     // Recent Audit Logs
     const auditQuery = `
@@ -274,7 +284,9 @@ export class SupportService {
       ORDER BY al."created_at" DESC
       LIMIT 10;
     `;
-    const auditRows: AuditRow[] = await this.dataSource.query(auditQuery, [customerId]);
+    const auditRows: AuditRow[] = await this.dataSource.query(auditQuery, [
+      customerId,
+    ]);
 
     return {
       customer: {
@@ -355,7 +367,9 @@ export class SupportService {
     return this.getSessionById(sessionId);
   }
 
-  async getActiveSession(agentUserId: string): Promise<SupportSessionDto | null> {
+  async getActiveSession(
+    agentUserId: string,
+  ): Promise<SupportSessionDto | null> {
     const query = `
       SELECT 
         ss."id",
@@ -382,7 +396,9 @@ export class SupportService {
       LIMIT 1;
     `;
 
-    const rows: SessionRow[] = await this.dataSource.query(query, [agentUserId]);
+    const rows: SessionRow[] = await this.dataSource.query(query, [
+      agentUserId,
+    ]);
     return rows && rows.length > 0 ? this.mapSessionDto(rows[0]) : null;
   }
 
@@ -399,7 +415,9 @@ export class SupportService {
         [agentUserId],
       );
       if (!userRole || userRole.length === 0) {
-        throw new BadRequestException('No tienes permiso para cerrar una sesión de otro agente.');
+        throw new BadRequestException(
+          'No tienes permiso para cerrar una sesión de otro agente.',
+        );
       }
     }
 
@@ -427,7 +445,9 @@ export class SupportService {
     return this.getSessionById(sessionId);
   }
 
-  async getCustomerAuditLogs(customerId: string): Promise<SupportAuditLogDto[]> {
+  async getCustomerAuditLogs(
+    customerId: string,
+  ): Promise<SupportAuditLogDto[]> {
     const query = `
       SELECT 
         al."id",

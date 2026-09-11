@@ -20,4 +20,12 @@ export const environmentValidationSchema = Joi.object({
     .falsy('false')
     .default(true),
   DB_LOGGING: Joi.boolean().truthy('true').falsy('false').default(false),
+  JWT_SECRET: Joi.string()
+    .min(64)
+    .invalid(
+      'replace-this-with-a-random-secret-of-at-least-64-characters-before-running',
+    )
+    .required(),
+  JWT_ACCESS_TTL_SECONDS: Joi.number().integer().min(60).max(3600).default(900),
+  AUTH_REFRESH_TTL_DAYS: Joi.number().integer().min(1).max(30).default(7),
 }).unknown(true);

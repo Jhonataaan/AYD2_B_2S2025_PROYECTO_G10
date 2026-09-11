@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { RoleGuard } from '../../ui/role-guard';
+import { RoleGuard } from '../../features/auth';
 
 export default function AdminSimulatorsPage() {
   return (

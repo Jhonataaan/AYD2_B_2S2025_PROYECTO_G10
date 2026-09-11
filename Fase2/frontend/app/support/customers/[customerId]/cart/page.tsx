@@ -2,8 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useAuth } from '../../../../lib/auth-context';
-import { RoleGuard } from '../../../../ui/role-guard';
+import { RoleGuard, useSession } from '../../../../features/auth';
 import { AgentSupportHeader } from '../../../components/agent-support-header';
 import { AssistedCartItemRow } from '../../../components/assisted-cart-item-row';
 import { AssistedCartSummary } from '../../../components/assisted-cart-summary';
@@ -91,7 +90,7 @@ export default function SupportCustomerCartPage() {
   const params = useParams();
   const router = useRouter();
   const customerId = params?.customerId as string;
-  const { user, accessToken } = useAuth();
+  const { user, accessToken } = useSession();
 
   const [cart, setCart] = useState<Cart | null>(null);
   const [customer, setCustomer] = useState<CustomerInfo | null>(null);

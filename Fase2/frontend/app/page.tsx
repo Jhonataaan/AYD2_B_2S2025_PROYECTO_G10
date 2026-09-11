@@ -2,22 +2,22 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from './lib/auth-context';
+import { getRoleHomePath, useSession } from './features/auth';
 
 export default function Home() {
-  const { isAuthenticated, user, isLoading, getRedirectPathForRole } = useAuth();
+  const { isAuthenticated, user, isLoading } = useSession();
   const router = useRouter();
 
   useEffect(() => {
     if (!isLoading) {
       if (isAuthenticated && user) {
-        const destination = getRedirectPathForRole(user.roles);
+        const destination = getRoleHomePath(user.roles);
         router.replace(destination);
       } else {
         router.replace('/login');
       }
     }
-  }, [isAuthenticated, user, isLoading, getRedirectPathForRole, router]);
+  }, [isAuthenticated, user, isLoading, router]);
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center space-y-4">

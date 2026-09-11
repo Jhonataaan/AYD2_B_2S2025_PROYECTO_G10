@@ -227,9 +227,15 @@ export class CreateCatalogTables1789002800000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "catalog"."product_prices" CASCADE;`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "catalog"."product_prices" CASCADE;`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "catalog"."skus" CASCADE;`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "catalog"."products" CASCADE;`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "catalog"."categories" CASCADE;`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "catalog"."products" CASCADE;`,
+    );
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "catalog"."categories" CASCADE;`,
+    );
   }
 }

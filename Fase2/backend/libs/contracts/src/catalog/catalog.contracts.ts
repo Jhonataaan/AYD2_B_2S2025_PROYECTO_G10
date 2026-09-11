@@ -1,6 +1,12 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsPositive, IsString, Max, Min } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 export interface CategoryDto {
   id: string;
@@ -57,7 +63,9 @@ export interface ProductDetailDto {
 }
 
 export class ProductQueryDto {
-  @ApiPropertyOptional({ description: 'Búsqueda por nombre, marca o código de SKU' })
+  @ApiPropertyOptional({
+    description: 'Búsqueda por nombre, marca o código de SKU',
+  })
   @IsOptional()
   @IsString()
   q?: string;
@@ -74,7 +82,10 @@ export class ProductQueryDto {
   @Min(1)
   page: number = 1;
 
-  @ApiPropertyOptional({ description: 'Cantidad de elementos por página', default: 12 })
+  @ApiPropertyOptional({
+    description: 'Cantidad de elementos por página',
+    default: 12,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -82,7 +93,11 @@ export class ProductQueryDto {
   @Max(50)
   limit: number = 12;
 
-  @ApiPropertyOptional({ description: 'Criterio de ordenamiento', enum: ['price_asc', 'price_desc', 'name_asc', 'newest'], default: 'newest' })
+  @ApiPropertyOptional({
+    description: 'Criterio de ordenamiento',
+    enum: ['price_asc', 'price_desc', 'name_asc', 'newest'],
+    default: 'newest',
+  })
   @IsOptional()
   @IsString()
   sort?: 'price_asc' | 'price_desc' | 'name_asc' | 'newest' = 'newest';

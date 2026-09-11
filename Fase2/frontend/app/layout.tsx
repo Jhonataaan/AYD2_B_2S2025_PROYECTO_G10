@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Geist, Geist_Mono } from 'next/font/google';
-import { AuthProvider } from './lib/auth-context';
+import { SessionBootstrap } from './features/auth';
 import { CartProvider } from './lib/cart-context';
+import { QueryProvider } from './shared/query/query-provider';
 import { AppShell } from './ui/app-shell';
 import './globals.css';
 
@@ -28,11 +29,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-slate-50 text-slate-950">
-        <AuthProvider>
-          <CartProvider>
-            <AppShell>{children}</AppShell>
-          </CartProvider>
-        </AuthProvider>
+        <QueryProvider>
+          <SessionBootstrap>
+            <CartProvider>
+              <AppShell>{children}</AppShell>
+            </CartProvider>
+          </SessionBootstrap>
+        </QueryProvider>
       </body>
     </html>
   );
