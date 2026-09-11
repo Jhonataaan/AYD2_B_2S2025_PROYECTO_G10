@@ -79,10 +79,16 @@ describe('CatalogService', () => {
         if (sql.includes('WITH product_base AS')) {
           return Promise.resolve(mockProductRows);
         }
-        if (sql.includes('SELECT') && sql.includes('FROM "catalog"."categories"')) {
+        if (
+          sql.includes('SELECT') &&
+          sql.includes('FROM "catalog"."categories"')
+        ) {
           return Promise.resolve(mockCategories);
         }
-        if (sql.includes('FROM "catalog"."products" p') && sql.includes('WHERE')) {
+        if (
+          sql.includes('FROM "catalog"."products" p') &&
+          sql.includes('WHERE')
+        ) {
           if (params && params[0] === 'non-existent') {
             return Promise.resolve([]);
           }
@@ -125,7 +131,11 @@ describe('CatalogService', () => {
     });
 
     it('should handle category filtering', async () => {
-      const result = await service.findAll({ category: 'audio', page: 1, limit: 10 });
+      const result = await service.findAll({
+        category: 'audio',
+        page: 1,
+        limit: 10,
+      });
 
       expect(mockDataSource.query).toHaveBeenCalled();
       expect(result.data).toBeDefined();
@@ -145,7 +155,9 @@ describe('CatalogService', () => {
     });
 
     it('should throw NotFoundException for non-existent product', async () => {
-      await expect(service.findById('non-existent')).rejects.toThrow(NotFoundException);
+      await expect(service.findById('non-existent')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 

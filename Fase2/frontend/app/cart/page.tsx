@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useAuth } from '../lib/auth-context';
+import { useSession } from '../features/auth';
 import { useCart } from '../lib/cart-context';
 import { CartConflictModal } from './components/cart-conflict-modal';
 import { CartEmptyState } from './components/cart-empty-state';
@@ -10,7 +10,7 @@ import { CartSkeleton } from './components/cart-skeleton';
 import { CartSummary } from './components/cart-summary';
 
 export default function CartPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated } = useSession();
   const {
     cart,
     isLoading,

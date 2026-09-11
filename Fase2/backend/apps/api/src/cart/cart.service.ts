@@ -60,7 +60,10 @@ export class CartService {
     const cart = await this.findOrCreateActiveCartRow(customerId, channel);
 
     // Concurrency version check
-    if (dto.expectedVersion !== undefined && cart.version !== dto.expectedVersion) {
+    if (
+      dto.expectedVersion !== undefined &&
+      cart.version !== dto.expectedVersion
+    ) {
       throw new ConflictException(
         'El carrito fue modificado desde otro canal (CART_VERSION_CONFLICT)',
       );
@@ -69,7 +72,9 @@ export class CartService {
     // Resolve SKU
     const sku = await this.resolveSku(dto.skuId, dto.skuCode);
     if (!sku) {
-      throw new NotFoundException('El SKU especificado no existe o no está activo.');
+      throw new NotFoundException(
+        'El SKU especificado no existe o no está activo.',
+      );
     }
 
     const queryRunner = this.dataSource.createQueryRunner();
@@ -127,7 +132,10 @@ export class CartService {
     const cart = await this.findOrCreateActiveCartRow(customerId, channel);
 
     // Concurrency version check
-    if (dto.expectedVersion !== undefined && cart.version !== dto.expectedVersion) {
+    if (
+      dto.expectedVersion !== undefined &&
+      cart.version !== dto.expectedVersion
+    ) {
       throw new ConflictException(
         'El carrito fue modificado desde otro canal (CART_VERSION_CONFLICT)',
       );
@@ -155,7 +163,9 @@ export class CartService {
         );
 
         if (!existing || existing.length === 0) {
-          throw new NotFoundException('El producto no se encuentra en el carrito.');
+          throw new NotFoundException(
+            'El producto no se encuentra en el carrito.',
+          );
         }
 
         await queryRunner.query(
@@ -343,19 +353,26 @@ export class CartService {
         unitPrice: {
           amount: unitAmount,
           currency: row.current_price_currency || 'GTQ',
-          formatted: this.formatCurrency(unitAmount, row.current_price_currency || 'GTQ'),
+          formatted: this.formatCurrency(
+            unitAmount,
+            row.current_price_currency || 'GTQ',
+          ),
         },
         subtotal: {
           amount: itemSubtotal,
           currency: row.current_price_currency || 'GTQ',
-          formatted: this.formatCurrency(itemSubtotal, row.current_price_currency || 'GTQ'),
+          formatted: this.formatCurrency(
+            itemSubtotal,
+            row.current_price_currency || 'GTQ',
+          ),
         },
       };
     });
 
     const snapshotItems: CartSnapshotItem[] = items.map((item) => {
       const productRef: ProductRef = {
-        productId: itemRows.find((r) => r.sku_id === item.skuId)?.product_id || '',
+        productId:
+          itemRows.find((r) => r.sku_id === item.skuId)?.product_id || '',
         skuId: item.skuId,
         sku: item.skuCode,
         name: item.productName,
@@ -415,7 +432,11 @@ export class CartService {
     skuId?: string,
     skuCode?: string,
   ): Promise<{ id: string; code: string; price_amount: string } | null> {
-    const isUuid = skuId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(skuId);
+    const isUuid =
+      skuId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        skuId,
+      );
 
     const query = `
       SELECT 

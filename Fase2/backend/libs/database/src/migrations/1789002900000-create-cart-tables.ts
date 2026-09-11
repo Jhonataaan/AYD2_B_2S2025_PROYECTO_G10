@@ -45,7 +45,9 @@ export class CreateCartTables1789002900000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "cart"."cart_items" CASCADE;`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "cart"."cart_items" CASCADE;`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "cart"."carts" CASCADE;`);
   }
 }

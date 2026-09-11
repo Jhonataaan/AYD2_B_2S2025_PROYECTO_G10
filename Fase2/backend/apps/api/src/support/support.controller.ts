@@ -15,7 +15,6 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
-  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -45,8 +44,13 @@ export class SupportController {
 
   @Get('customers')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Búsqueda paginada de clientes para atención telefónica' })
-  @ApiResponse({ status: 200, description: 'Lista paginada de clientes encontrados' })
+  @ApiOperation({
+    summary: 'Búsqueda paginada de clientes para atención telefónica',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lista paginada de clientes encontrados',
+  })
   async searchCustomers(
     @Query() query: CustomerSearchQueryDto,
   ): Promise<PaginatedCustomersResultDto> {
@@ -55,9 +59,14 @@ export class SupportController {
 
   @Get('customers/:customerId')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Consultar ficha detallada y resumen del carrito de un cliente' })
+  @ApiOperation({
+    summary: 'Consultar ficha detallada y resumen del carrito de un cliente',
+  })
   @ApiParam({ name: 'customerId', description: 'ID del cliente' })
-  @ApiResponse({ status: 200, description: 'Ficha del cliente, carrito activo y sesiones recientes' })
+  @ApiResponse({
+    status: 200,
+    description: 'Ficha del cliente, carrito activo y sesiones recientes',
+  })
   async getCustomerDetail(
     @Param('customerId') customerId: string,
   ): Promise<CustomerDetailDto> {
@@ -66,8 +75,13 @@ export class SupportController {
 
   @Post('sessions')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Iniciar o retomar sesión de atención telefónica para un cliente' })
-  @ApiResponse({ status: 201, description: 'Sesión de atención iniciada con auditoría' })
+  @ApiOperation({
+    summary: 'Iniciar o retomar sesión de atención telefónica para un cliente',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Sesión de atención iniciada con auditoría',
+  })
   async startSupportSession(
     @CurrentUser() user: AuthUserContext,
     @Body() dto: StartSupportSessionDto,
@@ -84,7 +98,9 @@ export class SupportController {
 
   @Get('sessions/active')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Obtener la sesión de atención activa del agente autenticado' })
+  @ApiOperation({
+    summary: 'Obtener la sesión de atención activa del agente autenticado',
+  })
   @ApiResponse({ status: 200, description: 'Sesión activa actual o null' })
   async getActiveSession(
     @CurrentUser() user: AuthUserContext,
@@ -102,12 +118,18 @@ export class SupportController {
     @Param('sessionId') sessionId: string,
     @Body() dto: CloseSupportSessionDto,
   ): Promise<SupportSessionDto> {
-    return this.supportService.closeSupportSession(user.id, sessionId, dto.notes);
+    return this.supportService.closeSupportSession(
+      user.id,
+      sessionId,
+      dto.notes,
+    );
   }
 
   @Get('customers/:customerId/audit')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Consultar registro de auditoría de atención de un cliente' })
+  @ApiOperation({
+    summary: 'Consultar registro de auditoría de atención de un cliente',
+  })
   @ApiParam({ name: 'customerId', description: 'ID del cliente' })
   @ApiResponse({ status: 200, description: 'Historial de auditoría' })
   async getCustomerAuditLogs(

@@ -8,6 +8,10 @@ FROM dependencies AS build
 COPY . .
 RUN pnpm run build
 
+FROM dependencies AS test
+COPY . .
+CMD ["pnpm", "run", "test:e2e"]
+
 FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production

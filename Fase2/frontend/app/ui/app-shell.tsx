@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useAuth } from '../lib/auth-context';
+import { useLogout, useSession } from '../features/auth';
 import { useCart } from '../lib/cart-context';
 
 interface NavItem {
@@ -30,7 +30,8 @@ const ROLE_BADGES: Record<string, { label: string; color: string }> = {
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const { user, isAuthenticated, isLoading } = useSession();
+  const logout = useLogout();
   const { itemsCount } = useCart();
   const pathname = usePathname();
 

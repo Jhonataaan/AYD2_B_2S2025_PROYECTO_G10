@@ -21,11 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { AuthUserContext } from '@sgo/contracts';
-import {
-  AddItemToCartDto,
-  CartDto,
-  UpdateCartItemDto,
-} from '@sgo/contracts';
+import { AddItemToCartDto, CartDto, UpdateCartItemDto } from '@sgo/contracts';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CartService } from './cart.service.js';
@@ -39,9 +35,19 @@ export class CartController {
 
   @Get('current')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Obtener el carrito activo del cliente autenticado con recálculo de totales' })
-  @ApiQuery({ name: 'customerId', required: false, description: 'ID de cliente (solo para Call Center / Admin)' })
-  @ApiResponse({ status: 200, description: 'Carrito activo y snapshot inmutable' })
+  @ApiOperation({
+    summary:
+      'Obtener el carrito activo del cliente autenticado con recálculo de totales',
+  })
+  @ApiQuery({
+    name: 'customerId',
+    required: false,
+    description: 'ID de cliente (solo para Call Center / Admin)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Carrito activo y snapshot inmutable',
+  })
   async getCurrentCart(
     @CurrentUser() user: AuthUserContext,
     @Query('customerId') targetCustomerId?: string,
@@ -53,10 +59,19 @@ export class CartController {
 
   @Post('current/items')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Agregar un ítem al carrito (acumulativo e idempotente)' })
-  @ApiQuery({ name: 'customerId', required: false, description: 'ID de cliente (solo para Call Center / Admin)' })
+  @ApiOperation({
+    summary: 'Agregar un ítem al carrito (acumulativo e idempotente)',
+  })
+  @ApiQuery({
+    name: 'customerId',
+    required: false,
+    description: 'ID de cliente (solo para Call Center / Admin)',
+  })
   @ApiResponse({ status: 200, description: 'Carrito actualizado' })
-  @ApiResponse({ status: 409, description: 'Conflicto de concurrencia optimista (CART_VERSION_CONFLICT)' })
+  @ApiResponse({
+    status: 409,
+    description: 'Conflicto de concurrencia optimista (CART_VERSION_CONFLICT)',
+  })
   async addItem(
     @CurrentUser() user: AuthUserContext,
     @Body() dto: AddItemToCartDto,
@@ -69,11 +84,21 @@ export class CartController {
 
   @Patch('current/items/:sku')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Modificar la cantidad de un ítem en el carrito con control de versión' })
+  @ApiOperation({
+    summary:
+      'Modificar la cantidad de un ítem en el carrito con control de versión',
+  })
   @ApiParam({ name: 'sku', description: 'UUID o Código del SKU' })
-  @ApiQuery({ name: 'customerId', required: false, description: 'ID de cliente (solo para Call Center / Admin)' })
+  @ApiQuery({
+    name: 'customerId',
+    required: false,
+    description: 'ID de cliente (solo para Call Center / Admin)',
+  })
   @ApiResponse({ status: 200, description: 'Carrito actualizado' })
-  @ApiResponse({ status: 409, description: 'Conflicto de concurrencia optimista (CART_VERSION_CONFLICT)' })
+  @ApiResponse({
+    status: 409,
+    description: 'Conflicto de concurrencia optimista (CART_VERSION_CONFLICT)',
+  })
   async updateItemQuantity(
     @CurrentUser() user: AuthUserContext,
     @Param('sku') sku: string,
@@ -89,9 +114,20 @@ export class CartController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Eliminar un ítem específico del carrito' })
   @ApiParam({ name: 'sku', description: 'UUID o Código del SKU' })
-  @ApiQuery({ name: 'customerId', required: false, description: 'ID de cliente (solo para Call Center / Admin)' })
-  @ApiQuery({ name: 'expectedVersion', required: false, description: 'Versión esperada del carrito' })
-  @ApiResponse({ status: 200, description: 'Carrito actualizado tras eliminación' })
+  @ApiQuery({
+    name: 'customerId',
+    required: false,
+    description: 'ID de cliente (solo para Call Center / Admin)',
+  })
+  @ApiQuery({
+    name: 'expectedVersion',
+    required: false,
+    description: 'Versión esperada del carrito',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Carrito actualizado tras eliminación',
+  })
   async removeItem(
     @CurrentUser() user: AuthUserContext,
     @Param('sku') sku: string,
@@ -100,15 +136,25 @@ export class CartController {
   ): Promise<CartDto> {
     const customerId = this.resolveCustomerId(user, targetCustomerId);
     const channel = user.channel === 'CALL_CENTER' ? 'CALL_CENTER' : 'WEB';
-    const versionNum = expectedVersion ? parseInt(expectedVersion.toString(), 10) : undefined;
+    const versionNum = expectedVersion
+      ? parseInt(expectedVersion.toString(), 10)
+      : undefined;
     return this.cartService.removeItem(customerId, channel, sku, versionNum);
   }
 
   @Delete('current')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Vaciar todos los ítems del carrito' })
-  @ApiQuery({ name: 'customerId', required: false, description: 'ID de cliente (solo para Call Center / Admin)' })
-  @ApiQuery({ name: 'expectedVersion', required: false, description: 'Versión esperada del carrito' })
+  @ApiQuery({
+    name: 'customerId',
+    required: false,
+    description: 'ID de cliente (solo para Call Center / Admin)',
+  })
+  @ApiQuery({
+    name: 'expectedVersion',
+    required: false,
+    description: 'Versión esperada del carrito',
+  })
   @ApiResponse({ status: 200, description: 'Carrito vaciado' })
   async clearCart(
     @CurrentUser() user: AuthUserContext,
@@ -117,18 +163,27 @@ export class CartController {
   ): Promise<CartDto> {
     const customerId = this.resolveCustomerId(user, targetCustomerId);
     const channel = user.channel === 'CALL_CENTER' ? 'CALL_CENTER' : 'WEB';
-    const versionNum = expectedVersion ? parseInt(expectedVersion.toString(), 10) : undefined;
+    const versionNum = expectedVersion
+      ? parseInt(expectedVersion.toString(), 10)
+      : undefined;
     return this.cartService.clearCart(customerId, channel, versionNum);
   }
 
-  private resolveCustomerId(user: AuthUserContext, targetCustomerId?: string): string {
-    const isStaff = user.roles.some((r) => ['CALL_CENTER', 'ADMIN'].includes(r));
+  private resolveCustomerId(
+    user: AuthUserContext,
+    targetCustomerId?: string,
+  ): string {
+    const isStaff = user.roles.some((r) =>
+      ['CALL_CENTER', 'ADMIN'].includes(r),
+    );
     if (isStaff && targetCustomerId && targetCustomerId.trim() !== '') {
       return targetCustomerId.trim();
     }
 
     if (!user.customerId) {
-      throw new UnauthorizedException('El usuario autenticado no tiene un perfil de cliente asociado.');
+      throw new UnauthorizedException(
+        'El usuario autenticado no tiene un perfil de cliente asociado.',
+      );
     }
 
     return user.customerId;

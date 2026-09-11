@@ -31,7 +31,10 @@ export interface PaginatedCustomersResultDto {
 }
 
 export class CustomerSearchQueryDto {
-  @ApiPropertyOptional({ description: 'Término de búsqueda (nombre, correo, teléfono, NIT, CUI o carnet)' })
+  @ApiPropertyOptional({
+    description:
+      'Término de búsqueda (nombre, correo, teléfono, NIT, CUI o carnet)',
+  })
   @IsOptional()
   @IsString()
   query?: string;
@@ -75,14 +78,18 @@ export class StartSupportSessionDto {
   @IsString()
   customerId: string;
 
-  @ApiPropertyOptional({ description: 'Notas iniciales de la llamada / motivo de atención' })
+  @ApiPropertyOptional({
+    description: 'Notas iniciales de la llamada / motivo de atención',
+  })
   @IsOptional()
   @IsString()
   notes?: string;
 }
 
 export class CloseSupportSessionDto {
-  @ApiPropertyOptional({ description: 'Notas de resolución o cierre de la llamada' })
+  @ApiPropertyOptional({
+    description: 'Notas de resolución o cierre de la llamada',
+  })
   @IsOptional()
   @IsString()
   notes?: string;

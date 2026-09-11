@@ -1,364 +1,225 @@
-import { createHash, randomBytes } from 'node:crypto';
 import {
   ConflictException,
+  Inject,
   Injectable,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import { PasswordHasher } from '@sgo/security';
 import type {
-  ChannelName,
-  LoginRequestDto,
-  LoginResponseDto,
-  RegisterCustomerDto,
-  RoleName,
+  AuthenticationResponseDto,
   UserSummaryDto,
 } from '@sgo/contracts';
-import { ROLES } from '@sgo/contracts';
-import { JwtService } from './security/jwt.service.js';
-import { hashPassword, verifyPassword } from './security/password-hasher.js';
+import type { LoginInput } from './application/inputs/login.input.js';
+import type { RegisterClientInput } from './application/inputs/register-client.input.js';
+import {
+  IDENTITY_REPOSITORY,
+  type IdentityRepositoryPort,
+} from './application/ports/identity-repository.port.js';
+import {
+  SESSION_REPOSITORY,
+  type SessionMetadata,
+  type SessionRepositoryPort,
+} from './application/ports/session-repository.port.js';
+import type { IdentityAccount } from './domain/identity-account.js';
+import { IdentityAlreadyExistsError } from './domain/identity.errors.js';
+import {
+  InvalidSessionError,
+  ReusedRefreshTokenError,
+} from './domain/session.errors.js';
+import { AccessTokenService } from './infrastructure/security/access-token.service.js';
+import { RefreshTokenService } from './infrastructure/security/refresh-token.service.js';
 
-interface UserDbRow {
-  id: string;
-  email: string;
-  identifier: string | null;
-  password_hash: string;
-  full_name: string;
-  is_active: boolean;
-  channel: ChannelName;
-  customer_id: string | null;
-  roles: RoleName[];
+export interface AuthenticationResult {
+  response: AuthenticationResponseDto;
+  refreshToken: string;
 }
 
 @Injectable()
 export class AuthService {
-  private readonly ACCESS_TOKEN_TTL_SECONDS = 900; // 15 minutos
-  private readonly REFRESH_TOKEN_TTL_DAYS = 7;
+  private readonly refreshTtlDays: number;
 
   constructor(
-    private readonly dataSource: DataSource,
-    private readonly jwtService: JwtService,
-  ) {}
-
-  async register(
-    dto: RegisterCustomerDto,
-    userAgent?: string,
-    ipAddress?: string,
-  ): Promise<LoginResponseDto> {
-    const normalizedEmail = dto.email.trim().toLowerCase();
-
-    // Check if email already exists
-    const existing = await this.dataSource.query(
-      `SELECT "id" FROM "identity"."users" WHERE LOWER("email") = $1 LIMIT 1;`,
-      [normalizedEmail],
+    @Inject(IDENTITY_REPOSITORY)
+    private readonly identities: IdentityRepositoryPort,
+    @Inject(SESSION_REPOSITORY)
+    private readonly sessions: SessionRepositoryPort,
+    private readonly passwordHasher: PasswordHasher,
+    private readonly refreshTokens: RefreshTokenService,
+    private readonly accessTokens: AccessTokenService,
+    configService: ConfigService,
+  ) {
+    this.refreshTtlDays = configService.getOrThrow<number>(
+      'AUTH_REFRESH_TTL_DAYS',
     );
-
-    if (existing && existing.length > 0) {
-      throw new ConflictException('El correo electrónico ya se encuentra registrado.');
-    }
-
-    const passwordHash = hashPassword(dto.password);
-
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
-    let userId: string;
-    let customerId: string;
-
-    try {
-      // 1. Insert user
-      const userRes = await queryRunner.query(
-        `INSERT INTO "identity"."users" ("email", "password_hash", "full_name", "channel", "is_active")
-         VALUES ($1, $2, $3, $4, true)
-         RETURNING "id";`,
-        [normalizedEmail, passwordHash, dto.fullName.trim(), 'WEB'],
-      );
-      userId = userRes[0].id;
-
-      // 2. Insert user_role as CLIENT (strictly CLIENT)
-      await queryRunner.query(
-        `INSERT INTO "identity"."user_roles" ("user_id", "role_id")
-         VALUES ($1, $2);`,
-        [userId, ROLES.CLIENT],
-      );
-
-      // 3. Insert customer profile
-      const custRes = await queryRunner.query(
-        `INSERT INTO "identity"."customers" ("user_id", "nit", "cui", "phone", "address")
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING "id";`,
-        [
-          userId,
-          dto.nit?.trim() || 'CF',
-          dto.cui?.trim() || null,
-          dto.phone?.trim() || null,
-          dto.address?.trim() || null,
-        ],
-      );
-      customerId = custRes[0].id;
-
-      await queryRunner.commitTransaction();
-    } catch (err) {
-      await queryRunner.rollbackTransaction();
-      throw err;
-    } finally {
-      await queryRunner.release();
-    }
-
-    const userSummary: UserSummaryDto = {
-      id: userId,
-      email: normalizedEmail,
-      fullName: dto.fullName.trim(),
-      roles: [ROLES.CLIENT],
-      channel: 'WEB',
-      customerId,
-    };
-
-    const accessToken = this.jwtService.sign(
-      {
-        sub: userId,
-        email: normalizedEmail,
-        fullName: dto.fullName.trim(),
-        roles: [ROLES.CLIENT],
-        channel: 'WEB',
-        customerId,
-      },
-      this.ACCESS_TOKEN_TTL_SECONDS,
-    );
-
-    const rawRefreshToken = randomBytes(32).toString('hex');
-    const refreshTokenHash = this.hashRefreshToken(rawRefreshToken);
-
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + this.REFRESH_TOKEN_TTL_DAYS);
-
-    await this.dataSource.query(
-      `INSERT INTO "identity"."sessions" ("user_id", "refresh_token_hash", "user_agent", "ip_address", "expires_at")
-       VALUES ($1, $2, $3, $4, $5);`,
-      [userId, refreshTokenHash, userAgent ?? null, ipAddress ?? null, expiresAt],
-    );
-
-    return {
-      accessToken,
-      refreshToken: rawRefreshToken,
-      expiresIn: this.ACCESS_TOKEN_TTL_SECONDS,
-      user: userSummary,
-    };
   }
 
   async login(
-    dto: LoginRequestDto,
-    userAgent?: string,
-    ipAddress?: string,
-  ): Promise<LoginResponseDto> {
-    const user = await this.findUserByCredentials(dto.usernameOrEmail);
+    dto: LoginInput,
+    metadata: SessionMetadata,
+  ): Promise<AuthenticationResult> {
+    const account = await this.identities.findAccountByIdentifier(
+      dto.identifier,
+    );
+    const passwordMatches = account
+      ? await this.verifyPasswordSafely(account.passwordHash, dto.password)
+      : false;
 
-    if (!user || !user.is_active) {
-      throw new UnauthorizedException('Credenciales incorrectas o usuario inactivo');
+    if (
+      !account ||
+      !account.isActive ||
+      !passwordMatches ||
+      account.roles.length === 0
+    ) {
+      throw this.invalidCredentials();
     }
 
-    const isPasswordValid = verifyPassword(dto.password, user.password_hash);
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Credenciales incorrectas');
+    return this.startSession(account, metadata);
+  }
+
+  async registerClient(
+    dto: RegisterClientInput,
+    metadata: SessionMetadata,
+  ): Promise<AuthenticationResult> {
+    const passwordHash = await this.passwordHasher.hash(dto.password);
+
+    try {
+      const account = await this.identities.createClient({
+        email: dto.email,
+        fullName: dto.fullName,
+        passwordHash,
+        nit: dto.nit,
+        cui: dto.cui,
+        phone: dto.phone,
+        address: dto.address,
+      });
+      return this.startSession(account, metadata);
+    } catch (error) {
+      if (error instanceof IdentityAlreadyExistsError) {
+        throw new ConflictException(
+          'Ya existe una cuenta con el correo o CUI proporcionado.',
+        );
+      }
+      throw error;
     }
+  }
 
-    const userSummary: UserSummaryDto = {
-      id: user.id,
-      email: user.email,
-      fullName: user.full_name,
-      roles: user.roles,
-      channel: user.channel,
-      customerId: user.customer_id ?? undefined,
-      identifier: user.identifier ?? undefined,
-    };
+  async refresh(
+    currentRefreshToken: string,
+    metadata: SessionMetadata,
+  ): Promise<AuthenticationResult> {
+    const nextRefreshToken = this.refreshTokens.generate();
 
-    const accessToken = this.jwtService.sign(
-      {
-        sub: user.id,
-        email: user.email,
-        fullName: user.full_name,
-        roles: user.roles,
-        channel: user.channel,
-        customerId: user.customer_id ?? undefined,
-      },
-      this.ACCESS_TOKEN_TTL_SECONDS,
+    try {
+      const rotation = await this.sessions.rotate(
+        this.refreshTokens.hash(currentRefreshToken),
+        this.refreshTokens.hash(nextRefreshToken),
+        this.refreshExpiration(),
+        metadata,
+      );
+      const account = await this.identities.findAccountById(rotation.userId);
+
+      if (!account || !account.isActive || account.roles.length === 0) {
+        await this.sessions.revokeByTokenHash(
+          this.refreshTokens.hash(nextRefreshToken),
+        );
+        throw new UnauthorizedException('La cuenta ya no está disponible.');
+      }
+
+      return {
+        response: await this.authenticationResponse(
+          this.toSummary(account),
+        ),
+        refreshToken: nextRefreshToken,
+      };
+    } catch (error) {
+      if (error instanceof ReusedRefreshTokenError) {
+        throw new UnauthorizedException(
+          'La sesión fue revocada porque se reutilizó un token anterior.',
+        );
+      }
+      if (error instanceof InvalidSessionError) {
+        throw new UnauthorizedException('La sesión es inválida o expiró.');
+      }
+      throw error;
+    }
+  }
+
+  async logout(refreshToken?: string): Promise<void> {
+    if (!refreshToken) {
+      return;
+    }
+    await this.sessions.revokeByTokenHash(
+      this.refreshTokens.hash(refreshToken),
     );
+  }
 
-    const rawRefreshToken = randomBytes(32).toString('hex');
-    const refreshTokenHash = this.hashRefreshToken(rawRefreshToken);
+  async getCurrentUser(userId: string): Promise<UserSummaryDto> {
+    const account = await this.identities.findAccountById(userId);
+    if (!account || !account.isActive) {
+      throw new UnauthorizedException('La cuenta ya no está disponible.');
+    }
+    return this.toSummary(account);
+  }
 
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + this.REFRESH_TOKEN_TTL_DAYS);
-
-    await this.dataSource.query(
-      `INSERT INTO "identity"."sessions" ("user_id", "refresh_token_hash", "user_agent", "ip_address", "expires_at")
-       VALUES ($1, $2, $3, $4, $5);`,
-      [user.id, refreshTokenHash, userAgent ?? null, ipAddress ?? null, expiresAt],
-    );
-
+  private async authenticationResponse(
+    user: UserSummaryDto,
+  ): Promise<AuthenticationResponseDto> {
+    const accessToken = await this.accessTokens.issue(user);
     return {
-      accessToken,
-      refreshToken: rawRefreshToken,
-      expiresIn: this.ACCESS_TOKEN_TTL_SECONDS,
-      user: userSummary,
+      accessToken: accessToken.token,
+      expiresIn: accessToken.expiresIn,
+      user,
     };
   }
 
-  async refresh(refreshToken: string): Promise<{
-    accessToken: string;
-    refreshToken: string;
-    expiresIn: number;
-    user: UserSummaryDto;
-  }> {
-    const tokenHash = this.hashRefreshToken(refreshToken);
-
-    const sessions = await this.dataSource.query(
-      `SELECT s."id" AS session_id, s."user_id", s."expires_at", s."revoked_at"
-       FROM "identity"."sessions" s
-       WHERE s."refresh_token_hash" = $1
-       ORDER BY s."created_at" DESC
-       LIMIT 1;`,
-      [tokenHash],
-    );
-
-    if (!sessions || sessions.length === 0) {
-      throw new UnauthorizedException('Sesión inválida o token de refresco no reconocido');
-    }
-
-    const session = sessions[0];
-    if (session.revoked_at) {
-      throw new UnauthorizedException('La sesión ha sido revocada');
-    }
-
-    if (new Date(session.expires_at) < new Date()) {
-      throw new UnauthorizedException('El token de refresco ha expirado');
-    }
-
-    const user = await this.findUserById(session.user_id);
-    if (!user || !user.is_active) {
-      throw new UnauthorizedException('Usuario no encontrado o inactivo');
-    }
-
-    const userSummary: UserSummaryDto = {
-      id: user.id,
-      email: user.email,
-      fullName: user.full_name,
-      roles: user.roles,
-      channel: user.channel,
-      customerId: user.customer_id ?? undefined,
-      identifier: user.identifier ?? undefined,
-    };
-
-    const accessToken = this.jwtService.sign(
-      {
-        sub: user.id,
-        email: user.email,
-        fullName: user.full_name,
-        roles: user.roles,
-        channel: user.channel,
-        customerId: user.customer_id ?? undefined,
-      },
-      this.ACCESS_TOKEN_TTL_SECONDS,
+  private async startSession(
+    account: IdentityAccount,
+    metadata: SessionMetadata,
+  ): Promise<AuthenticationResult> {
+    const refreshToken = this.refreshTokens.generate();
+    await this.sessions.create(
+      account.id,
+      this.refreshTokens.hash(refreshToken),
+      this.refreshExpiration(),
+      metadata,
     );
 
     return {
-      accessToken,
+      response: await this.authenticationResponse(
+        this.toSummary(account),
+      ),
       refreshToken,
-      expiresIn: this.ACCESS_TOKEN_TTL_SECONDS,
-      user: userSummary,
     };
   }
 
-  async logout(refreshToken?: string, userId?: string): Promise<{ message: string }> {
-    if (refreshToken) {
-      const tokenHash = this.hashRefreshToken(refreshToken);
-      await this.dataSource.query(
-        `UPDATE "identity"."sessions" SET "revoked_at" = NOW() WHERE "refresh_token_hash" = $1;`,
-        [tokenHash],
-      );
-    } else if (userId) {
-      await this.dataSource.query(
-        `UPDATE "identity"."sessions" SET "revoked_at" = NOW() WHERE "user_id" = $1 AND "revoked_at" IS NULL;`,
-        [userId],
-      );
-    }
-
-    return { message: 'Sesión cerrada correctamente' };
+  private refreshExpiration(): Date {
+    return new Date(Date.now() + this.refreshTtlDays * 24 * 60 * 60 * 1_000);
   }
 
-  async getMe(userId: string): Promise<UserSummaryDto> {
-    const user = await this.findUserById(userId);
-    if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
-    }
-
+  private toSummary(account: IdentityAccount): UserSummaryDto {
     return {
-      id: user.id,
-      email: user.email,
-      fullName: user.full_name,
-      roles: user.roles,
-      channel: user.channel,
-      customerId: user.customer_id ?? undefined,
-      identifier: user.identifier ?? undefined,
+      id: account.id,
+      email: account.email,
+      fullName: account.fullName,
+      roles: account.roles,
+      channel: account.channel,
+      customerId: account.customerId,
     };
   }
 
-  private async findUserByCredentials(usernameOrEmail: string): Promise<UserDbRow | null> {
-    const rows = await this.dataSource.query(
-      `SELECT 
-        u."id",
-        u."email",
-        u."identifier",
-        u."password_hash",
-        u."full_name",
-        u."is_active",
-        u."channel",
-        c."id" AS customer_id,
-        COALESCE(
-          array_agg(ur."role_id") FILTER (WHERE ur."role_id" IS NOT NULL),
-          ARRAY[]::VARCHAR[]
-        ) AS roles
-      FROM "identity"."users" u
-      LEFT JOIN "identity"."customers" c ON c."user_id" = u."id"
-      LEFT JOIN "identity"."user_roles" ur ON ur."user_id" = u."id"
-      WHERE LOWER(u."email") = LOWER($1) OR LOWER(u."identifier") = LOWER($1)
-      GROUP BY u."id", c."id"
-      LIMIT 1;`,
-      [usernameOrEmail.trim()],
-    );
-
-    return rows && rows.length > 0 ? (rows[0] as UserDbRow) : null;
+  private async verifyPasswordSafely(
+    passwordHash: string,
+    password: string,
+  ): Promise<boolean> {
+    try {
+      return await this.passwordHasher.verify(passwordHash, password);
+    } catch {
+      return false;
+    }
   }
 
-  private async findUserById(userId: string): Promise<UserDbRow | null> {
-    const rows = await this.dataSource.query(
-      `SELECT 
-        u."id",
-        u."email",
-        u."identifier",
-        u."password_hash",
-        u."full_name",
-        u."is_active",
-        u."channel",
-        c."id" AS customer_id,
-        COALESCE(
-          array_agg(ur."role_id") FILTER (WHERE ur."role_id" IS NOT NULL),
-          ARRAY[]::VARCHAR[]
-        ) AS roles
-      FROM "identity"."users" u
-      LEFT JOIN "identity"."customers" c ON c."user_id" = u."id"
-      LEFT JOIN "identity"."user_roles" ur ON ur."user_id" = u."id"
-      WHERE u."id" = $1
-      GROUP BY u."id", c."id"
-      LIMIT 1;`,
-      [userId],
-    );
-
-    return rows && rows.length > 0 ? (rows[0] as UserDbRow) : null;
-  }
-
-  private hashRefreshToken(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
+  private invalidCredentials(): UnauthorizedException {
+    return new UnauthorizedException('Credenciales incorrectas.');
   }
 }

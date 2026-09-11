@@ -50,7 +50,10 @@ describe('SupportService', () => {
         if (sql.includes('SELECT COUNT(c."id") AS total')) {
           return Promise.resolve([{ total: '1' }]);
         }
-        if (sql.includes('FROM "identity"."customers" c') && sql.includes('LIMIT $')) {
+        if (
+          sql.includes('FROM "identity"."customers" c') &&
+          sql.includes('LIMIT $')
+        ) {
           return Promise.resolve([mockCustomerRow]);
         }
         if (sql.includes('WHERE c."id" = $1')) {
@@ -59,10 +62,16 @@ describe('SupportService', () => {
           }
           return Promise.resolve([mockCustomerRow]);
         }
-        if (sql.includes('FROM "support"."support_sessions" ss') && sql.includes('WHERE ss."id" = $1')) {
+        if (
+          sql.includes('FROM "support"."support_sessions" ss') &&
+          sql.includes('WHERE ss."id" = $1')
+        ) {
           return Promise.resolve([mockSessionRow]);
         }
-        if (sql.includes('FROM "support"."support_sessions" ss') && sql.includes('WHERE ss."agent_id" = $1 AND ss."status" = \'ACTIVE\'')) {
+        if (
+          sql.includes('FROM "support"."support_sessions" ss') &&
+          sql.includes('WHERE ss."agent_id" = $1 AND ss."status" = \'ACTIVE\'')
+        ) {
           return Promise.resolve([mockSessionRow]);
         }
         if (sql.includes('INSERT INTO "support"."support_sessions"')) {
@@ -90,13 +99,17 @@ describe('SupportService', () => {
 
   describe('searchCustomers', () => {
     it('should return paginated customers list with cart information', async () => {
-      const result = await service.searchCustomers({ query: 'Ana', page: 1, limit: 10 });
+      const result = await service.searchCustomers({
+        query: 'Ana',
+        page: 1,
+        limit: 10,
+      });
 
       expect(result).toBeDefined();
       expect(result.items.length).toBe(1);
       expect(result.items[0].fullName).toBe('Ana Morales');
       expect(result.items[0].hasActiveCart).toBe(true);
-      expect(result.items[0].activeCartTotal.amount).toBe(1798.00);
+      expect(result.items[0].activeCartTotal.amount).toBe(1798.0);
       expect(result.total).toBe(1);
     });
   });
@@ -113,7 +126,9 @@ describe('SupportService', () => {
     });
 
     it('should throw NotFoundException if customer does not exist', async () => {
-      await expect(service.getCustomerDetail('non-existent')).rejects.toThrow(NotFoundException);
+      await expect(service.getCustomerDetail('non-existent')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -147,7 +162,11 @@ describe('SupportService', () => {
 
   describe('closeSupportSession', () => {
     it('should close active session and log audit', async () => {
-      const session = await service.closeSupportSession('agent-999', 'session-001', 'Atención finalizada');
+      const session = await service.closeSupportSession(
+        'agent-999',
+        'session-001',
+        'Atención finalizada',
+      );
       expect(session).toBeDefined();
       expect(mockDataSource.query).toHaveBeenCalledWith(
         expect.stringContaining('UPDATE "support"."support_sessions"'),

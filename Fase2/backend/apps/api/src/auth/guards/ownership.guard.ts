@@ -4,49 +4,44 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { ROLES } from '@sgo/contracts';
-import type { AuthenticatedRequest } from './jwt-auth.guard.js';
+import type { AuthUserContext } from '@sgo/contracts';
+import type { Request } from 'express';
 
-const PRIVILEGED_ROLES: readonly string[] = [
-  ROLES.ADMIN,
-  ROLES.CALL_CENTER,
-  ROLES.FINANCE,
-  ROLES.LOGISTICS,
-];
+type CustomerScopedRequest = Request & {
+  user?: AuthUserContext;
+  body?: Record<string, unknown>;
+};
 
 @Injectable()
 export class OwnershipGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const user = request.user;
+    const request = context.switchToHttp().getRequest<CustomerScopedRequest>();
+    const authenticatedCustomerId = request.user?.customerId;
+    const requestedCustomerId = this.requestedCustomerId(request);
 
-    if (!user) {
-      throw new ForbiddenException('Usuario no autenticado');
+    if (!authenticatedCustomerId) {
+      throw new ForbiddenException('La cuenta no está asociada a un cliente.');
     }
-
-    // Privileged roles can access any customer's resources
-    const isPrivileged = user.roles.some((role) => PRIVILEGED_ROLES.includes(role));
-
-    if (isPrivileged) {
-      return true;
+    if (
+      requestedCustomerId &&
+      requestedCustomerId !== authenticatedCustomerId
+    ) {
+      throw new ForbiddenException(
+        'No puedes acceder a información de otro cliente.',
+      );
     }
-
-    // Check customerId in params, query, or body
-    const params = request.params as Record<string, string | undefined>;
-    const query = request.query as Record<string, string | undefined>;
-    const body = (request.body ?? {}) as Record<string, string | undefined>;
-
-    const targetCustomerId = params.customerId ?? query.customerId ?? body.customerId;
-    const targetUserId = params.userId ?? query.userId ?? body.userId;
-
-    if (targetCustomerId && user.customerId && targetCustomerId !== user.customerId) {
-      throw new ForbiddenException('Aislamiento violado: no puede acceder a recursos de otro cliente');
-    }
-
-    if (targetUserId && user.id && targetUserId !== user.id) {
-      throw new ForbiddenException('Aislamiento violado: no puede acceder a recursos de otro usuario');
-    }
-
     return true;
+  }
+
+  private requestedCustomerId(
+    request: CustomerScopedRequest,
+  ): string | undefined {
+    const candidate =
+      request.params?.customerId ??
+      request.query?.customerId ??
+      request.body?.customerId;
+    return typeof candidate === 'string' && candidate.trim()
+      ? candidate.trim()
+      : undefined;
   }
 }

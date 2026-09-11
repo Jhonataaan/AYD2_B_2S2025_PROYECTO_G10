@@ -5,38 +5,31 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { RoleName } from '@sgo/contracts';
-import { ROLES_KEY } from '../decorators/roles.decorator.js';
-import type { AuthenticatedRequest } from './jwt-auth.guard.js';
+import type { AuthUserContext, RoleName } from '@sgo/contracts';
+import type { Request } from 'express';
+import { REQUIRED_ROLES } from '../decorators/roles.decorator.js';
+
+type AuthenticatedRequest = Request & { user?: AuthUserContext };
 
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = this.reflector.getAllAndOverride<RoleName[]>(ROLES_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const requiredRoles =
+      this.reflector.getAllAndOverride<RoleName[]>(REQUIRED_ROLES, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? [];
 
-    if (!requiredRoles || requiredRoles.length === 0) {
+    if (requiredRoles.length === 0) {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const user = request.user;
-
-    if (!user || !user.roles) {
-      throw new ForbiddenException('Acceso no autorizado: usuario sin roles asignados');
+    const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
+    if (!user || !requiredRoles.some((role) => user.roles.includes(role))) {
+      throw new ForbiddenException('Tu cuenta no posee el rol requerido.');
     }
-
-    const hasRole = user.roles.some((role) => requiredRoles.includes(role));
-    if (!hasRole) {
-      throw new ForbiddenException(
-        `Acceso denegado: se requiere uno de los roles [${requiredRoles.join(', ')}]`,
-      );
-    }
-
     return true;
   }
 }

@@ -54,7 +54,9 @@ export class CatalogService {
 
     // Filter by category slug or ID
     if (query.category && query.category.trim() !== '') {
-      whereClauses.push(`(c."slug" = $${paramIndex} OR c."id"::text = $${paramIndex})`);
+      whereClauses.push(
+        `(c."slug" = $${paramIndex} OR c."id"::text = $${paramIndex})`,
+      );
       params.push(query.category.trim().toLowerCase());
       paramIndex++;
     }
@@ -63,13 +65,14 @@ export class CatalogService {
     if (query.q && query.q.trim() !== '') {
       const searchTerm = `%${query.q.trim().toLowerCase()}%`;
       whereClauses.push(
-        `(LOWER(p."name") LIKE $${paramIndex} OR LOWER(p."description") LIKE $${paramIndex} OR LOWER(COALESCE(p."brand", '')) LIKE $${paramIndex} OR EXISTS (SELECT 1 FROM "catalog"."skus" sk WHERE sk."product_id" = p."id" AND LOWER(sk."code") LIKE $${paramIndex}))`
+        `(LOWER(p."name") LIKE $${paramIndex} OR LOWER(p."description") LIKE $${paramIndex} OR LOWER(COALESCE(p."brand", '')) LIKE $${paramIndex} OR EXISTS (SELECT 1 FROM "catalog"."skus" sk WHERE sk."product_id" = p."id" AND LOWER(sk."code") LIKE $${paramIndex}))`,
       );
       params.push(searchTerm);
       paramIndex++;
     }
 
-    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+    const whereSql =
+      whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
     // Order clause
     let orderSql = 'ORDER BY p."created_at" DESC';
@@ -137,7 +140,11 @@ export class CatalogService {
       LEFT JOIN "catalog"."product_prices" pp ON pp."sku_id" = s."id" AND pp."is_current" = true;
     `;
 
-    const rows: ProductRow[] = await this.dataSource.query(dataQuery, [...params, limit, offset]);
+    const rows: ProductRow[] = await this.dataSource.query(dataQuery, [
+      ...params,
+      limit,
+      offset,
+    ]);
 
     const data: ProductSummaryDto[] = rows.map((r) => {
       const amount = parseFloat(r.price_amount || '0');
@@ -180,7 +187,10 @@ export class CatalogService {
   }
 
   async findById(idOrSlug: string): Promise<ProductDetailDto> {
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrSlug);
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        idOrSlug,
+      );
 
     const productQuery = `
       SELECT 
@@ -204,7 +214,9 @@ export class CatalogService {
     const productRows = await this.dataSource.query(productQuery, [idOrSlug]);
 
     if (!productRows || productRows.length === 0) {
-      throw new NotFoundException(`Producto no encontrado con el identificador: ${idOrSlug}`);
+      throw new NotFoundException(
+        `Producto no encontrado con el identificador: ${idOrSlug}`,
+      );
     }
 
     const prod = productRows[0];
@@ -226,7 +238,9 @@ export class CatalogService {
       ORDER BY s."created_at" ASC;
     `;
 
-    const skuRows: SkuRow[] = await this.dataSource.query(skusQuery, [prod.product_id]);
+    const skuRows: SkuRow[] = await this.dataSource.query(skusQuery, [
+      prod.product_id,
+    ]);
 
     const skus: SkuDto[] = skuRows.map((s) => {
       const amount = parseFloat(s.price_amount || '0');

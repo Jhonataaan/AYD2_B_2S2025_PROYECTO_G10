@@ -10,6 +10,9 @@ x-backend-environment: &backend-environment
   DB_SSL: ${DB_SSL:-false}
   DB_LOGGING: ${DB_LOGGING:-false}
   LOG_LEVEL: ${LOG_LEVEL:-info}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in Fase2/.env}
+  JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+  AUTH_REFRESH_TTL_DAYS: ${AUTH_REFRESH_TTL_DAYS:-7}
   PAYKLIK_BASE_URL: ${PAYKLIK_BASE_URL:-http://payklik:3000}
   LOGIEXPRESS_BASE_URL: ${LOGIEXPRESS_BASE_URL:-http://logiexpress:3000}
   SAT_BASE_URL: ${SAT_BASE_URL:-http://sat:3000}
@@ -68,6 +71,40 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: "no"
+
+  identity-seed:
+    <<: *backend-service
+    profiles: ["tools"]
+    command: ["node", "dist/apps/identity-seed/main.js"]
+    environment:
+      <<: *backend-environment
+      AUTH_SEED_PASSWORD: ${AUTH_SEED_PASSWORD:?AUTH_SEED_PASSWORD must be set in Fase2/.env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  backend-tests:
+    image: sgo-logic-backend-test:local
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: test
+    environment:
+      <<: *backend-environment
+      NODE_ENV: test
+      RUN_DATABASE_E2E: "true"
+      TEST_DB_HOST: postgres
+      TEST_DB_PORT: 5432
+      TEST_DB_USER: ${DB_USER:-sgo}
+      TEST_DB_PASSWORD: ${DB_PASSWORD:-sgo_dev_password}
+    command: ["pnpm", "run", "test:e2e"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
     restart: "no"
 
   api:
