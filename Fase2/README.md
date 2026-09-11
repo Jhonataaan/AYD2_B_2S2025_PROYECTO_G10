@@ -8,6 +8,8 @@ Ejecutar desde `Fase2`:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+$jwtSecret = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))
+(Get-Content .env).Replace('replace-this-with-a-random-secret-of-at-least-64-characters-before-running', $jwtSecret) | Set-Content .env
 docker compose up --build -d
 docker compose ps -a
 ```
@@ -92,6 +94,35 @@ Después se debe:
 3. Agregarla a `MODULE_MIGRATIONS`.
 
 No modificar una migración que ya haya sido compartida o ejecutada; se crea una nueva.
+
+## Autenticación local
+
+Crear o verificar las seis cuentas de demostración sin guardar la contraseña en el repositorio:
+
+```powershell
+$env:AUTH_SEED_PASSWORD = Read-Host "Contraseña común de demostración" -MaskInput
+docker compose --profile tools run --rm -e AUTH_SEED_PASSWORD identity-seed
+Remove-Item Env:AUTH_SEED_PASSWORD
+```
+
+El comando es idempotente: completa roles o el perfil del cliente que falten, pero no cambia la contraseña de una cuenta existente.
+
+| Correo | Rol |
+|---|---|
+| `cliente@megastore.com` | Cliente |
+| `atencion@megastore.com` | Atención telefónica |
+| `inventario@megastore.com` | Inventario |
+| `logistica@megastore.com` | Logística |
+| `finanzas@megastore.com` | Finanzas |
+| `admin@megastore.com` | Administración |
+
+El access token se entrega en la respuesta de inicio o renovación. El refresh token solamente viaja en una cookie `HttpOnly`, se rota en cada uso y nunca debe guardarse en el frontend.
+
+Ejecutar las pruebas de autenticación contra un PostgreSQL temporal:
+
+```powershell
+docker compose --profile tools run --rm --build backend-tests
+```
 
 ## Reglas de implementación
 

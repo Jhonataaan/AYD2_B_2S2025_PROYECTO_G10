@@ -5,7 +5,10 @@ import { CartService } from './cart.service.js';
 
 describe('CartService', () => {
   let service: CartService;
-  let mockDataSource: { query: ReturnType<typeof vi.fn>; createQueryRunner: ReturnType<typeof vi.fn> };
+  let mockDataSource: {
+    query: ReturnType<typeof vi.fn>;
+    createQueryRunner: ReturnType<typeof vi.fn>;
+  };
   let mockQueryRunner: {
     connect: ReturnType<typeof vi.fn>;
     startTransaction: ReturnType<typeof vi.fn>;
@@ -58,7 +61,9 @@ describe('CartService', () => {
       release: vi.fn().mockResolvedValue(undefined),
       query: vi.fn().mockImplementation((sql: string) => {
         if (sql.includes('UPDATE "cart"."carts"')) {
-          return Promise.resolve([{ ...mockCartRow, version: mockCartRow.version + 1 }]);
+          return Promise.resolve([
+            { ...mockCartRow, version: mockCartRow.version + 1 },
+          ]);
         }
         if (sql.includes('SELECT "id", "quantity" FROM "cart"."cart_items"')) {
           return Promise.resolve([]);
@@ -151,9 +156,14 @@ describe('CartService', () => {
 
   describe('updateItemQuantity', () => {
     it('should update item quantity', async () => {
-      const result = await service.updateItemQuantity('cust-456', 'WEB', 'sku-001', {
-        quantity: 5,
-      });
+      const result = await service.updateItemQuantity(
+        'cust-456',
+        'WEB',
+        'sku-001',
+        {
+          quantity: 5,
+        },
+      );
 
       expect(result).toBeDefined();
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();

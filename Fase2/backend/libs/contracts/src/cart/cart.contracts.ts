@@ -37,7 +37,9 @@ export class AddItemToCartDto {
   @IsString()
   skuId?: string;
 
-  @ApiPropertyOptional({ description: 'Código del SKU a agregar (ej. NV-PRO-4821-BLK)' })
+  @ApiPropertyOptional({
+    description: 'Código del SKU a agregar (ej. NV-PRO-4821-BLK)',
+  })
   @IsOptional()
   @IsString()
   skuCode?: string;
@@ -49,7 +51,10 @@ export class AddItemToCartDto {
   @Min(1)
   quantity: number = 1;
 
-  @ApiPropertyOptional({ description: 'Versión esperada del carrito para control optimista de concurrencia' })
+  @ApiPropertyOptional({
+    description:
+      'Versión esperada del carrito para control optimista de concurrencia',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -57,13 +62,18 @@ export class AddItemToCartDto {
 }
 
 export class UpdateCartItemDto {
-  @ApiProperty({ description: 'Nueva cantidad total del ítem (0 para eliminar)' })
+  @ApiProperty({
+    description: 'Nueva cantidad total del ítem (0 para eliminar)',
+  })
   @Type(() => Number)
   @IsInt()
   @Min(0)
   quantity: number;
 
-  @ApiPropertyOptional({ description: 'Versión esperada del carrito para control optimista de concurrencia' })
+  @ApiPropertyOptional({
+    description:
+      'Versión esperada del carrito para control optimista de concurrencia',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

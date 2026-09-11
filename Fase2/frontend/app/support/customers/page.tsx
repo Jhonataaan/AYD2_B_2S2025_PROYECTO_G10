@@ -2,8 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '../../lib/auth-context';
-import { RoleGuard } from '../../ui/role-guard';
+import { RoleGuard, useSession } from '../../features/auth';
 import { CustomerSearchBar } from '../components/customer-search-bar';
 import { CustomerListRow } from '../components/customer-list-row';
 
@@ -36,7 +35,7 @@ interface SearchResponse {
 }
 
 export default function SupportCustomersPage() {
-  const { accessToken } = useAuth();
+  const { accessToken } = useSession();
   const router = useRouter();
 
   const [searchTerm, setSearchTerm] = useState('');

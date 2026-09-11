@@ -40,6 +40,12 @@
       ],
       "@sgo/platform/*": [
         "./libs/platform/src/*"
+      ],
+      "@sgo/security": [
+        "./libs/security/src/index.ts"
+      ],
+      "@sgo/security/*": [
+        "./libs/security/src/*"
       ]
     }
   },

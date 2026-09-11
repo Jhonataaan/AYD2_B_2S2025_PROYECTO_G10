@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ModulePlaceholder } from '../ui/module-placeholder';
-import { RoleGuard } from '../ui/role-guard';
+import { RoleGuard } from '../features/auth';
 
 export default function OperationsPage() {
   return (

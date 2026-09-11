@@ -8,7 +8,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { useAuth } from './auth-context';
+import { useSession } from '../features/auth';
 
 export interface CartItem {
   id: string;
@@ -69,7 +69,7 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, accessToken, user } = useAuth();
+  const { isAuthenticated, accessToken, user } = useSession();
   const [cart, setCart] = useState<Cart | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isUpdating, setIsUpdating] = useState<boolean>(false);

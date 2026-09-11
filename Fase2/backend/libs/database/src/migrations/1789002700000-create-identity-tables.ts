@@ -1,46 +1,55 @@
-import { randomBytes, scryptSync } from 'node:crypto';
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const derivedKey = scryptSync(password, salt, 64);
-  return `${salt}:${derivedKey.toString('hex')}`;
-}
-
 export class CreateIdentityTables1789002700000 implements MigrationInterface {
-  name = 'CreateIdentityTables1789002700000';
-
   public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`CREATE SCHEMA IF NOT EXISTS "identity";`);
+
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "identity"."roles" (
+      CREATE TABLE "identity"."roles" (
         "id" VARCHAR(50) PRIMARY KEY,
         "name" VARCHAR(100) NOT NULL,
-        "description" VARCHAR(255),
+        "description" TEXT NOT NULL,
         "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
     `);
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "identity"."users" (
+      CREATE TABLE "identity"."users" (
         "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        "email" VARCHAR(255) NOT NULL UNIQUE,
-        "identifier" VARCHAR(100) UNIQUE,
-        "password_hash" VARCHAR(255) NOT NULL,
-        "full_name" VARCHAR(255) NOT NULL,
-        "is_active" BOOLEAN NOT NULL DEFAULT true,
-        "channel" VARCHAR(50) NOT NULL DEFAULT 'WEB',
+        "email" VARCHAR(254) NOT NULL,
+        "identifier" VARCHAR(50),
+        "password_hash" TEXT NOT NULL,
+        "full_name" VARCHAR(200) NOT NULL,
+        "channel" VARCHAR(20) NOT NULL DEFAULT 'WEB',
+        "is_active" BOOLEAN NOT NULL DEFAULT TRUE,
         "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT "chk_users_email_normalized"
+          CHECK ("email" = LOWER(BTRIM("email"))),
+        CONSTRAINT "chk_users_channel"
+          CHECK ("channel" IN ('WEB', 'CALL_CENTER', 'INTERNAL')),
+        CONSTRAINT "chk_users_password_hash_not_blank"
+          CHECK (LENGTH(BTRIM("password_hash")) > 0)
       );
     `);
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "identity"."customers" (
+      CREATE UNIQUE INDEX "uq_users_email_normalized"
+      ON "identity"."users" (LOWER("email"));
+
+      CREATE UNIQUE INDEX "uq_users_identifier"
+      ON "identity"."users" ("identifier")
+      WHERE "identifier" IS NOT NULL;
+    `);
+
+    await queryRunner.query(`
+      CREATE TABLE "identity"."customers" (
         "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        "user_id" UUID NOT NULL UNIQUE REFERENCES "identity"."users"("id") ON DELETE CASCADE,
-        "nit" VARCHAR(50) DEFAULT 'CF',
-        "cui" VARCHAR(50),
-        "phone" VARCHAR(50),
+        "user_id" UUID NOT NULL UNIQUE
+          REFERENCES "identity"."users"("id") ON DELETE CASCADE,
+        "nit" VARCHAR(20) NOT NULL DEFAULT 'CF',
+        "cui" VARCHAR(20),
+        "phone" VARCHAR(30),
         "address" TEXT,
         "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -48,132 +57,80 @@ export class CreateIdentityTables1789002700000 implements MigrationInterface {
     `);
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "identity"."user_roles" (
-        "user_id" UUID NOT NULL REFERENCES "identity"."users"("id") ON DELETE CASCADE,
-        "role_id" VARCHAR(50) NOT NULL REFERENCES "identity"."roles"("id") ON DELETE CASCADE,
+      CREATE UNIQUE INDEX "uq_customers_cui"
+      ON "identity"."customers" ("cui")
+      WHERE "cui" IS NOT NULL;
+    `);
+
+    await queryRunner.query(`
+      CREATE TABLE "identity"."user_roles" (
+        "user_id" UUID NOT NULL
+          REFERENCES "identity"."users"("id") ON DELETE CASCADE,
+        "role_id" VARCHAR(50) NOT NULL
+          REFERENCES "identity"."roles"("id") ON DELETE RESTRICT,
         "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY ("user_id", "role_id")
       );
     `);
 
     await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "identity"."sessions" (
+      CREATE INDEX "idx_user_roles_role_id"
+      ON "identity"."user_roles" ("role_id");
+    `);
+
+    await queryRunner.query(`
+      CREATE TABLE "identity"."sessions" (
         "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        "user_id" UUID NOT NULL REFERENCES "identity"."users"("id") ON DELETE CASCADE,
-        "refresh_token_hash" VARCHAR(255) NOT NULL,
-        "user_agent" VARCHAR(255),
-        "ip_address" VARCHAR(100),
+        "user_id" UUID NOT NULL
+          REFERENCES "identity"."users"("id") ON DELETE CASCADE,
+        "token_family_id" UUID NOT NULL DEFAULT gen_random_uuid(),
+        "refresh_token_hash" VARCHAR(128) NOT NULL UNIQUE,
+        "parent_session_id" UUID
+          REFERENCES "identity"."sessions"("id") ON DELETE SET NULL,
+        "replaced_by_session_id" UUID
+          REFERENCES "identity"."sessions"("id") ON DELETE SET NULL,
+        "user_agent" TEXT,
+        "ip_address" VARCHAR(64),
         "expires_at" TIMESTAMPTZ NOT NULL,
+        "last_used_at" TIMESTAMPTZ,
         "revoked_at" TIMESTAMPTZ,
-        "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        "revocation_reason" VARCHAR(100),
+        "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT "chk_sessions_expiration"
+          CHECK ("expires_at" > "created_at")
       );
     `);
 
     await queryRunner.query(`
-      CREATE INDEX IF NOT EXISTS "idx_sessions_user_id" ON "identity"."sessions"("user_id");
-      CREATE INDEX IF NOT EXISTS "idx_sessions_refresh_hash" ON "identity"."sessions"("refresh_token_hash");
+      CREATE INDEX "idx_sessions_active_user"
+      ON "identity"."sessions" ("user_id", "expires_at")
+      WHERE "revoked_at" IS NULL;
+
+      CREATE INDEX "idx_sessions_token_family"
+      ON "identity"."sessions" ("token_family_id");
     `);
 
-    // Insert Roles
-    const roles = [
-      { id: 'CLIENT', name: 'Cliente Omnicanal', description: 'Acceso a catálogo, carrito y compras' },
-      { id: 'CALL_CENTER', name: 'Atención Telefónica', description: 'Gestión de clientes y pedidos por canal telefónico' },
-      { id: 'LOGISTICS', name: 'Inventario y Logística', description: 'Operación de stock y despachos' },
-      { id: 'FINANCE', name: 'Finanzas y Auditoría', description: 'Consulta de auditoría y conciliación fiscal' },
-      { id: 'ADMIN', name: 'Administrador Técnico', description: 'Control de simuladores e infraestructura' },
-    ];
-
-    for (const r of roles) {
-      await queryRunner.query(
-        `INSERT INTO "identity"."roles" ("id", "name", "description") VALUES ($1, $2, $3) ON CONFLICT ("id") DO NOTHING;`,
-        [r.id, r.name, r.description],
-      );
-    }
-
-    // Insert Seed Users
-    const defaultPassword = 'MegaStore2026!';
-    const passwordHash = hashPassword(defaultPassword);
-
-    const seedUsers = [
-      {
-        email: 'cliente@megastore.com',
-        identifier: '202010001',
-        fullName: 'Ana Morales',
-        channel: 'WEB',
-        role: 'CLIENT',
-        customer: { nit: '1234567-8', cui: '2987654320101', phone: '+502 5555-1234', address: 'Zona 10, Ciudad de Guatemala' },
-      },
-      {
-        email: 'cliente2@megastore.com',
-        identifier: '202010002',
-        fullName: 'Carlos Rodríguez',
-        channel: 'WEB',
-        role: 'CLIENT',
-        customer: { nit: '8765432-1', cui: '1987654320101', phone: '+502 5555-5678', address: 'Zona 14, Ciudad de Guatemala' },
-      },
-      {
-        email: 'atencion@megastore.com',
-        identifier: '202010003',
-        fullName: 'Soporte Call Center',
-        channel: 'CALL_CENTER',
-        role: 'CALL_CENTER',
-      },
-      {
-        email: 'logistica@megastore.com',
-        identifier: '202010004',
-        fullName: 'Operador Logística e Inventario',
-        channel: 'INTERNAL',
-        role: 'LOGISTICS',
-      },
-      {
-        email: 'finanzas@megastore.com',
-        identifier: '202010005',
-        fullName: 'Auditor Financiero',
-        channel: 'INTERNAL',
-        role: 'FINANCE',
-      },
-      {
-        email: 'admin@megastore.com',
-        identifier: '202010006',
-        fullName: 'Administrador Técnico',
-        channel: 'INTERNAL',
-        role: 'ADMIN',
-      },
-    ];
-
-    for (const u of seedUsers) {
-      const userResult = await queryRunner.query(
-        `INSERT INTO "identity"."users" ("email", "identifier", "password_hash", "full_name", "channel")
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT ("email") DO UPDATE SET "password_hash" = EXCLUDED."password_hash", "full_name" = EXCLUDED."full_name", "identifier" = EXCLUDED."identifier"
-         RETURNING "id";`,
-        [u.email, u.identifier, passwordHash, u.fullName, u.channel],
-      );
-
-      const userId = userResult[0].id;
-
-      await queryRunner.query(
-        `INSERT INTO "identity"."user_roles" ("user_id", "role_id")
-         VALUES ($1, $2)
-         ON CONFLICT ("user_id", "role_id") DO NOTHING;`,
-        [userId, u.role],
-      );
-
-      if (u.customer) {
-        await queryRunner.query(
-          `INSERT INTO "identity"."customers" ("user_id", "nit", "cui", "phone", "address")
-           VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT ("user_id") DO UPDATE SET "nit" = EXCLUDED."nit", "cui" = EXCLUDED."cui", "phone" = EXCLUDED."phone", "address" = EXCLUDED."address";`,
-          [userId, u.customer.nit, u.customer.cui, u.customer.phone, u.customer.address],
-        );
-      }
-    }
+    await queryRunner.query(`
+      INSERT INTO "identity"."roles" ("id", "name", "description") VALUES
+        ('CLIENT', 'Cliente omnicanal', 'Compra y consulta por los canales de venta'),
+        ('CALL_CENTER', 'Agente de atención telefónica', 'Atiende clientes mediante el canal telefónico'),
+        ('INVENTORY', 'Operador de inventario', 'Consulta disponibilidad y registra movimientos de inventario'),
+        ('LOGISTICS', 'Operador logístico', 'Prepara, despacha y entrega pedidos'),
+        ('FINANCE', 'Finanzas y auditoría', 'Consulta conciliación, facturación y evidencia financiera'),
+        ('ADMIN', 'Administrador técnico', 'Administra configuración técnica y simuladores');
+    `);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "identity"."sessions" CASCADE;`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "identity"."user_roles" CASCADE;`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "identity"."customers" CASCADE;`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "identity"."sessions" CASCADE;`,
+    );
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "identity"."user_roles" CASCADE;`,
+    );
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "identity"."customers" CASCADE;`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "identity"."users" CASCADE;`);
     await queryRunner.query(`DROP TABLE IF EXISTS "identity"."roles" CASCADE;`);
   }

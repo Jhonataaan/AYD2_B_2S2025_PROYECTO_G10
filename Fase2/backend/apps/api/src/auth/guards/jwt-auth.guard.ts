@@ -4,42 +4,34 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { AuthUserContext } from '@sgo/contracts';
 import type { Request } from 'express';
-import type { AuthTokenPayload, AuthUserContext } from '@sgo/contracts';
-import { JwtService } from '../security/jwt.service.js';
+import { AccessTokenService } from '../infrastructure/security/access-token.service.js';
 
-export interface AuthenticatedRequest extends Request {
-  user?: AuthUserContext;
-}
+type AuthenticatedRequest = Request & { user?: AuthUserContext };
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(private readonly accessTokens: AccessTokenService) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const authHeader = request.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      throw new UnauthorizedException('Token de autorización no proporcionado o formato inválido');
+    const token = this.extractBearerToken(request);
+    if (!token) {
+      throw new UnauthorizedException('Se requiere un access token.');
     }
 
-    const token = authHeader.slice(7).trim();
-    const payload = this.jwtService.verify<AuthTokenPayload>(token);
-
-    if (!payload) {
-      throw new UnauthorizedException('Token de autorización inválido o expirado');
+    try {
+      request.user = await this.accessTokens.verify(token);
+      return true;
+    } catch {
+      throw new UnauthorizedException('El access token es inválido o expiró.');
     }
+  }
 
-    request.user = {
-      id: payload.sub,
-      email: payload.email,
-      fullName: payload.fullName,
-      roles: payload.roles,
-      channel: payload.channel,
-      customerId: payload.customerId,
-    };
-
-    return true;
+  private extractBearerToken(request: Request): string | undefined {
+    const [scheme, token] =
+      request.headers.authorization?.trim().split(/\s+/) ?? [];
+    return scheme?.toLowerCase() === 'bearer' && token ? token : undefined;
   }
 }

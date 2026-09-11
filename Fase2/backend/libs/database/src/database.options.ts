@@ -1,7 +1,10 @@
 import type { DataSourceOptions } from 'typeorm';
 import { MODULE_MIGRATIONS } from './migrations/index.js';
 
-type PostgresDataSourceOptions = Extract<DataSourceOptions, { type: 'postgres' }>;
+type PostgresDataSourceOptions = Extract<
+  DataSourceOptions,
+  { type: 'postgres' }
+>;
 type DatabaseEnvironment = Readonly<Record<string, string | undefined>>;
 
 export function createDatabaseOptions(
@@ -17,7 +20,10 @@ export function createDatabaseOptions(
     logging: environment.DB_LOGGING === 'true',
     ssl:
       environment.DB_SSL === 'true'
-        ? { rejectUnauthorized: environment.DB_SSL_REJECT_UNAUTHORIZED !== 'false' }
+        ? {
+            rejectUnauthorized:
+              environment.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
+          }
         : false,
   };
 

@@ -59,7 +59,11 @@ export class CreateSupportTables1789003000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS "support"."audit_logs" CASCADE;`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "support"."support_sessions" CASCADE;`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "support"."audit_logs" CASCADE;`,
+    );
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "support"."support_sessions" CASCADE;`,
+    );
   }
 }

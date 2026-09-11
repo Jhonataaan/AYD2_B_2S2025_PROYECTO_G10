@@ -1,213 +1,227 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DataSource } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import type { IdentityAccount } from './domain/identity-account.js';
+import { IdentityAlreadyExistsError } from './domain/identity.errors.js';
+import {
+  InvalidSessionError,
+  ReusedRefreshTokenError,
+} from './domain/session.errors.js';
 import { AuthService } from './auth.service.js';
-import type { JwtService } from './security/jwt.service.js';
-import { hashPassword } from './security/password-hasher.js';
+import { IdentityRepository } from './infrastructure/persistence/identity.repository.js';
+import { SessionRepository } from './infrastructure/persistence/session.repository.js';
+import { AccessTokenService } from './infrastructure/security/access-token.service.js';
+import { PasswordHasher } from './infrastructure/security/password-hasher.js';
+import { RefreshTokenService } from './infrastructure/security/refresh-token.service.js';
 
 describe('AuthService', () => {
-  let service: AuthService;
-  let mockDataSource: { query: ReturnType<typeof vi.fn>; createQueryRunner: ReturnType<typeof vi.fn> };
-  let mockJwtService: { sign: ReturnType<typeof vi.fn>; verify: ReturnType<typeof vi.fn> };
-  let mockQueryRunner: {
-    connect: ReturnType<typeof vi.fn>;
-    startTransaction: ReturnType<typeof vi.fn>;
-    commitTransaction: ReturnType<typeof vi.fn>;
-    rollbackTransaction: ReturnType<typeof vi.fn>;
-    release: ReturnType<typeof vi.fn>;
-    query: ReturnType<typeof vi.fn>;
+  const account: IdentityAccount = {
+    id: '10a4f690-e876-4eeb-9970-54a4bc320b3c',
+    email: 'client@example.com',
+    fullName: 'Client Example',
+    roles: ['CLIENT'],
+    channel: 'WEB',
+    customerId: 'bb710ef8-f14e-4383-8e33-15d732e0715b',
+    passwordHash: 'argon-hash',
+    isActive: true,
   };
 
-  const testPassword = 'MegaStore2026!';
-  const testHash = hashPassword(testPassword);
+  const identities = {
+    createClient: vi.fn(),
+    findAccountByIdentifier: vi.fn(),
+    findAccountById: vi.fn(),
+    toSummary: vi.fn((value: IdentityAccount) => {
+      const {
+        passwordHash: _passwordHash,
+        isActive: _isActive,
+        ...summary
+      } = value;
+      return summary;
+    }),
+  };
+  const sessions = {
+    create: vi.fn(),
+    rotate: vi.fn(),
+    revokeByTokenHash: vi.fn(),
+  };
+  const passwordHasher = { hash: vi.fn(), verify: vi.fn() };
+  const refreshTokens = {
+    generate: vi.fn(),
+    hash: vi.fn((value: string) => `hash:${value}`),
+  };
+  const accessTokens = {
+    issue: vi.fn(),
+  };
+  const config = {
+    getOrThrow: vi.fn((key: string) => {
+      if (key === 'AUTH_REFRESH_TTL_DAYS') return 7;
+      throw new Error(`Unexpected config key: ${key}`);
+    }),
+  };
+
+  const service = new AuthService(
+    identities as unknown as IdentityRepository,
+    sessions as unknown as SessionRepository,
+    passwordHasher as unknown as PasswordHasher,
+    refreshTokens as unknown as RefreshTokenService,
+    accessTokens as unknown as AccessTokenService,
+    config as unknown as ConfigService,
+  );
 
   beforeEach(() => {
-    mockQueryRunner = {
-      connect: vi.fn().mockResolvedValue(undefined),
-      startTransaction: vi.fn().mockResolvedValue(undefined),
-      commitTransaction: vi.fn().mockResolvedValue(undefined),
-      rollbackTransaction: vi.fn().mockResolvedValue(undefined),
-      release: vi.fn().mockResolvedValue(undefined),
-      query: vi.fn().mockImplementation((sql: string) => {
-        if (sql.includes('INSERT INTO "identity"."users"')) {
-          return Promise.resolve([{ id: 'new-user-123' }]);
-        }
-        if (sql.includes('INSERT INTO "identity"."customers"')) {
-          return Promise.resolve([{ id: 'new-cust-123' }]);
-        }
-        return Promise.resolve([]);
-      }),
-    };
+    vi.clearAllMocks();
+    identities.toSummary.mockImplementation((value: IdentityAccount) => {
+      const {
+        passwordHash: _passwordHash,
+        isActive: _isActive,
+        ...summary
+      } = value;
+      return summary;
+    });
+    accessTokens.issue.mockResolvedValue({
+      token: 'access-token',
+      expiresIn: 900,
+    });
+  });
 
-    mockDataSource = {
-      query: vi.fn(),
-      createQueryRunner: vi.fn().mockReturnValue(mockQueryRunner),
-    };
+  it('creates a persisted refresh session and returns only the access token to the client', async () => {
+    identities.findAccountByIdentifier.mockResolvedValue(account);
+    passwordHasher.verify.mockResolvedValue(true);
+    refreshTokens.generate.mockReturnValue('refresh-token');
 
-    mockJwtService = {
-      sign: vi.fn().mockReturnValue('mock-jwt-token'),
-      verify: vi.fn(),
-    };
-
-    service = new AuthService(
-      mockDataSource as unknown as DataSource,
-      mockJwtService as unknown as JwtService,
+    const result = await service.login(
+      { identifier: 'CLIENT@example.com', password: 'valid-password' },
+      { userAgent: 'vitest', ipAddress: '127.0.0.1' },
     );
+
+    expect(sessions.create).toHaveBeenCalledWith(
+      account.id,
+      'hash:refresh-token',
+      expect.any(Date),
+      { userAgent: 'vitest', ipAddress: '127.0.0.1' },
+    );
+    expect(result.refreshToken).toBe('refresh-token');
+    expect(result.response).toMatchObject({
+      accessToken: 'access-token',
+      expiresIn: 900,
+      user: { id: account.id, roles: ['CLIENT'] },
+    });
+    expect(result.response).not.toHaveProperty('refreshToken');
   });
 
-  it('should successfully login a user with correct credentials', async () => {
-    mockDataSource.query.mockImplementation((sql: string) => {
-      if (sql.includes('SELECT')) {
-        return Promise.resolve([
-          {
-            id: 'u-1',
-            email: 'cliente@megastore.com',
-            identifier: '202010001',
-            password_hash: testHash,
-            full_name: 'Ana Morales',
-            is_active: true,
-            channel: 'WEB',
-            customer_id: 'c-1',
-            roles: ['CLIENT'],
-          },
-        ]);
-      }
-      return Promise.resolve([]);
+  it('returns the same generic error for an unknown account and a wrong password', async () => {
+    identities.findAccountByIdentifier.mockResolvedValue(null);
+    await expect(
+      service.login(
+        { identifier: 'missing', password: 'invalid-password' },
+        {},
+      ),
+    ).rejects.toMatchObject({
+      status: 401,
+      message: 'Credenciales incorrectas.',
     });
 
-    const result = await service.login({
-      usernameOrEmail: 'cliente@megastore.com',
-      password: testPassword,
+    identities.findAccountByIdentifier.mockResolvedValue(account);
+    passwordHasher.verify.mockResolvedValue(false);
+    await expect(
+      service.login(
+        { identifier: account.email, password: 'invalid-password' },
+        {},
+      ),
+    ).rejects.toMatchObject({
+      status: 401,
+      message: 'Credenciales incorrectas.',
     });
-
-    expect(result.accessToken).toBe('mock-jwt-token');
-    expect(result.refreshToken).toBeDefined();
-    expect(result.user.email).toBe('cliente@megastore.com');
-    expect(result.user.roles).toEqual(['CLIENT']);
-    expect(result.user.channel).toBe('WEB');
-    expect(result.user.customerId).toBe('c-1');
   });
 
-  it('should throw UnauthorizedException on wrong password', async () => {
-    mockDataSource.query.mockResolvedValue([
+  it('registers a client and starts its session', async () => {
+    passwordHasher.hash.mockResolvedValue('new-argon-hash');
+    identities.createClient.mockResolvedValue(account);
+    refreshTokens.generate.mockReturnValue('new-refresh-token');
+
+    const result = await service.registerClient(
       {
-        id: 'u-1',
-        email: 'cliente@megastore.com',
-        identifier: '202010001',
-        password_hash: testHash,
-        full_name: 'Ana Morales',
-        is_active: true,
-        channel: 'WEB',
-        customer_id: 'c-1',
-        roles: ['CLIENT'],
+        fullName: 'Client Example',
+        email: 'CLIENT@example.com',
+        password: 'a-valid-password',
+        nit: 'CF',
       },
-    ]);
+      { userAgent: 'vitest', ipAddress: '127.0.0.1' },
+    );
+
+    expect(passwordHasher.hash).toHaveBeenCalledWith('a-valid-password');
+    expect(identities.createClient).toHaveBeenCalledWith({
+      fullName: 'Client Example',
+      email: 'CLIENT@example.com',
+      passwordHash: 'new-argon-hash',
+      nit: 'CF',
+      cui: undefined,
+      phone: undefined,
+      address: undefined,
+    });
+    expect(result.response.user.roles).toEqual(['CLIENT']);
+    expect(result.refreshToken).toBe('new-refresh-token');
+  });
+
+  it('reports duplicate client identity data as a conflict', async () => {
+    passwordHasher.hash.mockResolvedValue('new-argon-hash');
+    identities.createClient.mockRejectedValue(
+      new IdentityAlreadyExistsError(),
+    );
 
     await expect(
-      service.login({
-        usernameOrEmail: 'cliente@megastore.com',
-        password: 'IncorrectPassword',
-      }),
-    ).rejects.toThrow(UnauthorizedException);
+      service.registerClient(
+        {
+          fullName: 'Existing Client',
+          email: 'client@example.com',
+          password: 'a-valid-password',
+        },
+        {},
+      ),
+    ).rejects.toMatchObject({ status: 409 });
   });
 
-  it('should throw UnauthorizedException if user not found', async () => {
-    mockDataSource.query.mockResolvedValue([]);
+  it('rotates the refresh token before issuing another access token', async () => {
+    refreshTokens.generate.mockReturnValue('next-refresh-token');
+    sessions.rotate.mockResolvedValue({ userId: account.id });
+    identities.findAccountById.mockResolvedValue(account);
 
-    await expect(
-      service.login({
-        usernameOrEmail: 'nonexistent@megastore.com',
-        password: testPassword,
-      }),
-    ).rejects.toThrow(UnauthorizedException);
+    const result = await service.refresh('current-refresh-token', {});
+
+    expect(sessions.rotate).toHaveBeenCalledWith(
+      'hash:current-refresh-token',
+      'hash:next-refresh-token',
+      expect.any(Date),
+      {},
+    );
+    expect(result.refreshToken).toBe('next-refresh-token');
   });
 
-  it('should successfully register a new customer', async () => {
-    mockDataSource.query.mockImplementation((sql: string) => {
-      if (sql.includes('SELECT "id" FROM "identity"."users"')) {
-        return Promise.resolve([]); // email not taken
-      }
-      return Promise.resolve([]);
+  it('reports refresh-token reuse as an unauthorized session', async () => {
+    refreshTokens.generate.mockReturnValue('next-refresh-token');
+    sessions.rotate.mockRejectedValue(new ReusedRefreshTokenError());
+
+    await expect(service.refresh('replayed-token', {})).rejects.toMatchObject({
+      status: 401,
+      message: 'La sesión fue revocada porque se reutilizó un token anterior.',
     });
+  });
 
-    const result = await service.register({
-      fullName: 'María González',
-      email: 'maria@megastore.com',
-      password: 'MegaStore2026!',
-      nit: '1234567-8',
-      phone: '+502 5555-1234',
+  it('reports unknown or expired refresh sessions as unauthorized', async () => {
+    refreshTokens.generate.mockReturnValue('next-refresh-token');
+    sessions.rotate.mockRejectedValue(new InvalidSessionError());
+
+    await expect(service.refresh('invalid-token', {})).rejects.toMatchObject({
+      status: 401,
+      message: 'La sesión es inválida o expiró.',
     });
-
-    expect(result.accessToken).toBe('mock-jwt-token');
-    expect(result.user.email).toBe('maria@megastore.com');
-    expect(result.user.roles).toEqual(['CLIENT']);
-    expect(result.user.channel).toBe('WEB');
-    expect(result.user.customerId).toBe('new-cust-123');
-    expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
   });
 
-  it('should throw ConflictException if email is already registered', async () => {
-    mockDataSource.query.mockResolvedValue([{ id: 'existing-id' }]);
+  it('makes logout idempotent and revokes a supplied refresh token', async () => {
+    await service.logout();
+    expect(sessions.revokeByTokenHash).not.toHaveBeenCalled();
 
-    await expect(
-      service.register({
-        fullName: 'Duplicated User',
-        email: 'cliente@megastore.com',
-        password: 'MegaStore2026!',
-      }),
-    ).rejects.toThrow(ConflictException);
-  });
-
-  it('should refresh access token with valid refresh token', async () => {
-    const futureDate = new Date();
-    futureDate.setDate(futureDate.getDate() + 5);
-
-    mockDataSource.query.mockImplementation((sql: string) => {
-      if (sql.includes('FROM "identity"."sessions"')) {
-        return Promise.resolve([
-          {
-            session_id: 's-1',
-            user_id: 'u-1',
-            expires_at: futureDate,
-            revoked_at: null,
-          },
-        ]);
-      }
-      if (sql.includes('FROM "identity"."users"')) {
-        return Promise.resolve([
-          {
-            id: 'u-1',
-            email: 'cliente@megastore.com',
-            identifier: '202010001',
-            password_hash: testHash,
-            full_name: 'Ana Morales',
-            is_active: true,
-            channel: 'WEB',
-            customer_id: 'c-1',
-            roles: ['CLIENT'],
-          },
-        ]);
-      }
-      return Promise.resolve([]);
-    });
-
-    const result = await service.refresh('raw-valid-token');
-    expect(result.accessToken).toBe('mock-jwt-token');
-    expect(result.user.email).toBe('cliente@megastore.com');
-  });
-
-  it('should reject revoked refresh token', async () => {
-    mockDataSource.query.mockResolvedValue([
-      {
-        session_id: 's-1',
-        user_id: 'u-1',
-        expires_at: new Date(),
-        revoked_at: new Date(),
-      },
-    ]);
-
-    await expect(service.refresh('revoked-token')).rejects.toThrow(
-      UnauthorizedException,
+    await service.logout('refresh-token');
+    expect(sessions.revokeByTokenHash).toHaveBeenCalledWith(
+      'hash:refresh-token',
     );
   });
 });
