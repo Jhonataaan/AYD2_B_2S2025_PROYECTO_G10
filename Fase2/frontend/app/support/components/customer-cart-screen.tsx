@@ -9,6 +9,7 @@ import { AssistedCartSummary } from './assisted-cart-summary';
 import { QuickAddProductModal } from './quick-add-product-modal';
 import { CloseSessionModal } from './close-session-modal';
 import { ConfirmClearCartModal } from './confirm-clear-cart-modal';
+import { supportRequest } from '../api/support-http';
 
 interface CartItem {
   id: string;
@@ -116,13 +117,13 @@ export function CustomerCartScreen() {
     setIsLoading(true);
     try {
       const [custRes, sessRes, cartRes] = await Promise.all([
-        fetch(`/api/support/customers/${customerId}`, {
+        supportRequest<{ customer: CustomerInfo }>(`/api/support/customers/${customerId}`, {
           headers: { Authorization: `Bearer ${accessToken}` },
         }),
-        fetch('/api/support/sessions/active', {
+        supportRequest<ActiveSession | null>('/api/support/sessions/active', {
           headers: { Authorization: `Bearer ${accessToken}` },
         }),
-        fetch('/api/support/sessions/active/cart', {
+        supportRequest<Cart>('/api/support/sessions/active/cart', {
           headers: { Authorization: `Bearer ${accessToken}` },
         }),
       ]);
@@ -158,7 +159,7 @@ export function CustomerCartScreen() {
     async function loadCatalog() {
       if (!isAddModalOpen || !accessToken) return;
       try {
-        const res = await fetch('/api/products?limit=50');
+        const res = await supportRequest<{ data?: ProductOption[]; items?: ProductOption[] }>('/api/products?limit=50');
         if (res.ok) {
           const json = await res.json();
           const itemsList = json.data || json.items || [];
@@ -198,7 +199,7 @@ export function CustomerCartScreen() {
     if (!accessToken || !cart) return;
     setIsUpdating(true);
     try {
-      const res = await fetch(
+      const res = await supportRequest<Cart>(
         `/api/support/sessions/active/cart/items/${encodeURIComponent(skuCode)}`,
         {
           method: 'PATCH',
@@ -236,7 +237,7 @@ export function CustomerCartScreen() {
     if (!accessToken || !cart) return;
     setIsUpdating(true);
     try {
-      const res = await fetch(
+      const res = await supportRequest<Cart>(
         `/api/support/sessions/active/cart/items/${encodeURIComponent(skuCode)}?expectedVersion=${cart.version}`,
         {
           method: 'DELETE',
@@ -268,7 +269,7 @@ export function CustomerCartScreen() {
 
     setIsUpdating(true);
     try {
-      const res = await fetch(
+      const res = await supportRequest<Cart>(
         `/api/support/sessions/active/cart?expectedVersion=${cart.version}`,
         {
           method: 'DELETE',
@@ -295,7 +296,7 @@ export function CustomerCartScreen() {
 
     setIsAddingProduct(true);
     try {
-      const res = await fetch('/api/support/sessions/active/cart/items', {
+      const res = await supportRequest<Cart>('/api/support/sessions/active/cart/items', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -333,7 +334,7 @@ export function CustomerCartScreen() {
 
     if (session) {
       try {
-        await fetch(`/api/support/sessions/${session.id}/close`, {
+        await supportRequest(`/api/support/sessions/${session.id}/close`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',

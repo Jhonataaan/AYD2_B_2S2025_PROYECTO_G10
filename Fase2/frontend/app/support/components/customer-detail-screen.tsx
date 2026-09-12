@@ -7,6 +7,7 @@ import { RoleGuard, useSession } from '../../features/auth';
 import { CustomerProfileCard } from './customer-profile-card';
 import { CustomerCartPreviewCard } from './customer-cart-preview-card';
 import { CustomerHistoryTabs } from './customer-history-tabs';
+import { supportRequest } from '../api/support-http';
 
 interface CustomerDetail {
   customer: {
@@ -72,7 +73,7 @@ export function CustomerDetailScreen() {
       setIsError(false);
 
       try {
-        const res = await fetch(`/api/support/customers/${customerId}`, {
+        const res = await supportRequest<CustomerDetail>(`/api/support/customers/${customerId}`, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
           },
@@ -102,7 +103,7 @@ export function CustomerDetailScreen() {
     setIsStartingSession(true);
     setSessionError(null);
     try {
-      const res = await fetch('/api/support/sessions', {
+      const res = await supportRequest('/api/support/sessions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

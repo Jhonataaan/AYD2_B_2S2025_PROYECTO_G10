@@ -12,6 +12,7 @@ import type {
   SupportAuditLogDto,
   SupportSessionDto,
 } from '@sgo/contracts';
+import type { SupportUseCases } from './application/ports/support-use-cases.port.js';
 
 interface CustomerRow {
   customer_id: string;
@@ -66,7 +67,7 @@ interface AuditRow {
 }
 
 @Injectable()
-export class SupportService {
+export class SupportService implements SupportUseCases {
   constructor(private readonly dataSource: DataSource) {}
 
   async searchCustomers(

@@ -37,7 +37,10 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
-import { SupportService } from './support.service.js';
+import {
+  SUPPORT_USE_CASES,
+  type SupportUseCases,
+} from './application/ports/support-use-cases.port.js';
 import {
   CART_USE_CASES,
   type CartUseCases,
@@ -50,7 +53,8 @@ import {
 @ApiBearerAuth()
 export class SupportController {
   constructor(
-    private readonly supportService: SupportService,
+    @Inject(SUPPORT_USE_CASES)
+    private readonly supportService: SupportUseCases,
     @Inject(CART_USE_CASES) private readonly cartUseCases: CartUseCases,
   ) {}
 

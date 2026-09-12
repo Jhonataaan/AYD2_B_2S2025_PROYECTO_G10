@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from '../../features/auth';
 import { CustomerSearchBar } from '../components/customer-search-bar';
 import { CustomerListRow } from '../components/customer-list-row';
+import { supportRequest } from '../api/support-http';
 
 interface CustomerItem {
   id: string;
@@ -49,7 +50,7 @@ export function CustomerSearchScreen() {
     setIsLoading(true);
     try {
       const q = encodeURIComponent(queryStr.trim());
-      const res = await fetch(`/api/support/customers?query=${q}&page=${pageNum}&limit=10`, {
+      const res = await supportRequest<SearchResponse>(`/api/support/customers?query=${q}&page=${pageNum}&limit=10`, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
@@ -85,7 +86,7 @@ export function CustomerSearchScreen() {
     if (!accessToken) return;
     setStartingCustomerId(customerId);
     try {
-      const res = await fetch('/api/support/sessions', {
+      const res = await supportRequest('/api/support/sessions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
