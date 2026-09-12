@@ -42,7 +42,7 @@ export class ProductsController {
   @ApiOperation({ summary: 'Obtener listado de categorías del catálogo' })
   @ApiResponse({ status: 200, description: 'Listado de categorías activas' })
   async getCategories(): Promise<CategoryDto[]> {
-    return this.catalogService.findCategories();
+    return this.catalogService.findAllCategories();
   }
 
   @Get(':id')
@@ -77,6 +77,6 @@ export class CatalogController {
   })
   @ApiResponse({ status: 200, description: 'Listado de categorías' })
   async getCategories(): Promise<CategoryDto[]> {
-    return this.catalogService.findCategories();
+    return this.catalogService.findAllCategories();
   }
 }

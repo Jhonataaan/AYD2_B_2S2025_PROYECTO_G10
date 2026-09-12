@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource } from 'typeorm';
-import { CartService } from './cart.service.js';
+import { CartService } from './application/cart.service.js';
 
 describe('CartService', () => {
   let service: CartService;

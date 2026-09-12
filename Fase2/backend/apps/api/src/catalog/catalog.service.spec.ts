@@ -1,11 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DataSource } from 'typeorm';
+import type { CatalogRepositoryPort } from './application/ports/catalog-repository.port.js';
 import { CatalogService } from './catalog.service.js';
 
 describe('CatalogService', () => {
   let service: CatalogService;
-  let mockDataSource: { query: ReturnType<typeof vi.fn> };
+  let mockRepo: CatalogRepositoryPort;
 
   const mockCategories = [
     {
@@ -14,7 +14,8 @@ describe('CatalogService', () => {
       slug: 'tecnologia',
       description: 'Dispositivos tecnológicos',
       icon: 'laptop',
-      product_count: '5',
+      createdAt: new Date(),
+      updatedAt: new Date(),
     },
     {
       id: 'c0000000-0000-0000-0000-000000000002',
@@ -22,86 +23,84 @@ describe('CatalogService', () => {
       slug: 'audio',
       description: 'Equipos de audio',
       icon: 'headphones',
-      product_count: '3',
+      createdAt: new Date(),
+      updatedAt: new Date(),
     },
   ];
 
-  const mockProductRows = [
-    {
-      product_id: 'p0000000-0000-0000-0000-000000000001',
-      product_name: 'Audífonos Nova Pro',
-      product_slug: 'audifonos-nova-pro',
-      product_description: 'Audio envolvente con cancelación activa',
-      product_brand: 'NOVA',
-      product_image_url: 'headphones',
-      product_active: true,
-      category_id: 'c0000000-0000-0000-0000-000000000002',
-      category_name: 'Audio',
-      category_slug: 'audio',
-      category_icon: 'headphones',
-      sku_id: 's0000000-0000-0000-0000-000000000001',
-      sku_code: 'NV-PRO-4821-BLK',
-      sku_name: 'Audífonos Nova Pro - Negro',
-      price_amount: '899.00',
-      price_currency: 'GTQ',
-    },
-  ];
-
-  const mockSkuRows = [
-    {
-      sku_id: 's0000000-0000-0000-0000-000000000001',
-      sku_code: 'NV-PRO-4821-BLK',
-      sku_name: 'Audífonos Nova Pro - Negro',
+  const mockProduct = {
+    id: 'p0000000-0000-0000-0000-000000000001',
+    categoryId: 'c0000000-0000-0000-0000-000000000002',
+    name: 'Audífonos Nova Pro',
+    slug: 'audifonos-nova-pro',
+    description: 'Audio envolvente con cancelación activa',
+    brand: 'NOVA',
+    imageUrl: 'headphones',
+    active: true,
+    category: mockCategories[1],
+    primarySku: {
+      id: 's0000000-0000-0000-0000-000000000001',
+      productId: 'p0000000-0000-0000-0000-000000000001',
+      code: 'NV-PRO-4821-BLK',
+      name: 'Audífonos Nova Pro - Negro',
       attributes: { color: 'Negro' },
-      sku_image_url: 'headphones-blk',
-      sku_active: true,
-      price_amount: '899.00',
-      price_currency: 'GTQ',
+      active: true,
+      priceAmountMinor: 89900,
+      priceCurrency: 'GTQ',
+      createdAt: new Date(),
+      updatedAt: new Date(),
     },
-    {
-      sku_id: 's0000000-0000-0000-0000-000000000002',
-      sku_code: 'NV-PRO-4821-BLU',
-      sku_name: 'Audífonos Nova Pro - Azul',
-      attributes: { color: 'Azul' },
-      sku_image_url: 'headphones-blu',
-      sku_active: true,
-      price_amount: '899.00',
-      price_currency: 'GTQ',
-    },
-  ];
+    skus: [
+      {
+        id: 's0000000-0000-0000-0000-000000000001',
+        productId: 'p0000000-0000-0000-0000-000000000001',
+        code: 'NV-PRO-4821-BLK',
+        name: 'Audífonos Nova Pro - Negro',
+        attributes: { color: 'Negro' },
+        active: true,
+        priceAmountMinor: 89900,
+        priceCurrency: 'GTQ',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      {
+        id: 's0000000-0000-0000-0000-000000000002',
+        productId: 'p0000000-0000-0000-0000-000000000001',
+        code: 'NV-PRO-4821-BLU',
+        name: 'Audífonos Nova Pro - Azul',
+        attributes: { color: 'Azul' },
+        active: true,
+        priceAmountMinor: 89900,
+        priceCurrency: 'GTQ',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ],
+    minPriceMinor: 89900,
+    priceCurrency: 'GTQ',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
 
   beforeEach(() => {
-    mockDataSource = {
-      query: vi.fn().mockImplementation((sql: string, params?: any[]) => {
-        if (sql.includes('COUNT(DISTINCT p."id")')) {
-          return Promise.resolve([{ total: '1' }]);
-        }
-        if (sql.includes('WITH product_base AS')) {
-          return Promise.resolve(mockProductRows);
-        }
-        if (
-          sql.includes('SELECT') &&
-          sql.includes('FROM "catalog"."categories"')
-        ) {
-          return Promise.resolve(mockCategories);
-        }
-        if (
-          sql.includes('FROM "catalog"."products" p') &&
-          sql.includes('WHERE')
-        ) {
-          if (params && params[0] === 'non-existent') {
-            return Promise.resolve([]);
-          }
-          return Promise.resolve([mockProductRows[0]]);
-        }
-        if (sql.includes('FROM "catalog"."skus" s')) {
-          return Promise.resolve(mockSkuRows);
-        }
-        return Promise.resolve([]);
+    mockRepo = {
+      findProducts: vi.fn().mockResolvedValue({
+        items: [mockProduct],
+        total: 1,
+        page: 1,
+        limit: 12,
+        totalPages: 1,
       }),
+      findProductByIdOrSlug: vi.fn().mockImplementation((idOrSlug: string) => {
+        if (idOrSlug === 'non-existent') {
+          return Promise.resolve(null);
+        }
+        return Promise.resolve(mockProduct);
+      }),
+      findAllCategories: vi.fn().mockResolvedValue(mockCategories),
     };
 
-    service = new CatalogService(mockDataSource as unknown as DataSource);
+    service = new CatalogService(mockRepo);
   });
 
   it('should be defined', () => {
@@ -115,7 +114,7 @@ describe('CatalogService', () => {
       expect(result).toBeDefined();
       expect(result.data).toHaveLength(1);
       expect(result.data[0].name).toBe('Audífonos Nova Pro');
-      expect(result.data[0].price.amount).toBe(899);
+      expect(result.data[0].price.amountMinor).toBe(89900);
       expect(result.data[0].price.currency).toBe('GTQ');
       expect(result.data[0].price.formatted).toContain('899');
       expect(result.data[0].primarySku.code).toBe('NV-PRO-4821-BLK');
@@ -123,22 +122,15 @@ describe('CatalogService', () => {
       expect(result.meta.page).toBe(1);
     });
 
-    it('should handle search filtering', async () => {
-      const result = await service.findAll({ q: 'Nova', page: 1, limit: 10 });
-
-      expect(mockDataSource.query).toHaveBeenCalled();
-      expect(result.data).toBeDefined();
-    });
-
-    it('should handle category filtering', async () => {
-      const result = await service.findAll({
+    it('should handle search and category filtering', async () => {
+      await service.findAll({ q: 'Nova', category: 'audio', page: 1, limit: 10 });
+      expect(mockRepo.findProducts).toHaveBeenCalledWith({
+        q: 'Nova',
         category: 'audio',
+        sort: undefined,
         page: 1,
         limit: 10,
       });
-
-      expect(mockDataSource.query).toHaveBeenCalled();
-      expect(result.data).toBeDefined();
     });
   });
 
@@ -150,7 +142,7 @@ describe('CatalogService', () => {
       expect(result.name).toBe('Audífonos Nova Pro');
       expect(result.skus).toHaveLength(2);
       expect(result.skus[0].code).toBe('NV-PRO-4821-BLK');
-      expect(result.skus[0].price.amount).toBe(899);
+      expect(result.skus[0].price.amountMinor).toBe(89900);
       expect(result.skus[1].code).toBe('NV-PRO-4821-BLU');
     });
 
@@ -161,13 +153,13 @@ describe('CatalogService', () => {
     });
   });
 
-  describe('findCategories', () => {
-    it('should return categories list with product count', async () => {
-      const result = await service.findCategories();
+  describe('findAllCategories', () => {
+    it('should return categories list', async () => {
+      const result = await service.findAllCategories();
 
       expect(result).toHaveLength(2);
       expect(result[0].name).toBe('Tecnología');
-      expect(result[0].productCount).toBe(5);
+      expect(result[1].name).toBe('Audio');
     });
   });
 });

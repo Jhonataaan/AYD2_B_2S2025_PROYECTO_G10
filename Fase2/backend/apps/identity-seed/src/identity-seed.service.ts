@@ -97,27 +97,45 @@ export class IdentitySeedService {
     account: SeedAccount,
     password: string,
   ): Promise<void> {
-    const existing = await this.dataSource.query(
+    let existing = await this.dataSource.query(
       `SELECT "id" FROM "identity"."users" WHERE "email" = $1 LIMIT 1;`,
       [account.email],
     );
 
+    const passwordHash = await this.passwordHasher.hash(password);
+
     if (existing.length > 0) {
-      const passwordHash = await this.passwordHasher.hash(password);
+      const userId = existing[0].id as string;
+      // If another user has this identifier, release it
+      await this.dataSource.query(
+        `UPDATE "identity"."users" SET "identifier" = NULL WHERE "identifier" = $1 AND "id" != $2;`,
+        [account.identifier, userId],
+      );
+
       await this.dataSource.query(
         `UPDATE "identity"."users"
-         SET "password_hash" = $1, "updated_at" = NOW()
-         WHERE "id" = $2;`,
-        [passwordHash, existing[0].id],
+         SET "identifier" = $1, "password_hash" = $2, "full_name" = $3, "channel" = $4, "updated_at" = NOW()
+         WHERE "id" = $5;`,
+        [
+          account.identifier,
+          passwordHash,
+          account.fullName,
+          account.channel,
+          userId,
+        ],
       );
-      await this.ensureRoleAndCustomer(existing[0].id as string, account);
+      await this.ensureRoleAndCustomer(userId, account);
       this.logger.log(
         `Verified seed account: ${account.email} (${account.role})`,
       );
       return;
     }
 
-    const passwordHash = await this.passwordHasher.hash(password);
+    // Release identifier if used by another record
+    await this.dataSource.query(
+      `UPDATE "identity"."users" SET "identifier" = NULL WHERE "identifier" = $1;`,
+      [account.identifier],
+    );
     await this.dataSource.transaction(async (manager) => {
       const result = await manager.query(
         `INSERT INTO "identity"."users"
@@ -136,7 +154,8 @@ export class IdentitySeedService {
 
       await manager.query(
         `INSERT INTO "identity"."user_roles" ("user_id", "role_id")
-         VALUES ($1, $2);`,
+         VALUES ($1, $2)
+         ON CONFLICT ("user_id", "role_id") DO NOTHING;`,
         [userId, account.role],
       );
 
