@@ -13,6 +13,7 @@ import type {
   ProductRef,
   UpdateCartItemDto,
 } from '@sgo/contracts';
+import type { CartUseCases } from './ports/cart-use-cases.port.js';
 
 interface CartDbRow {
   id: string;
@@ -40,8 +41,21 @@ interface CartItemDbRow {
   current_price_currency: string;
 }
 
+function decimalToMinor(value: string | number | null | undefined): number {
+  const normalized = String(value ?? '0').trim();
+  const [whole = '0', fraction = ''] = normalized.split('.');
+  const sign = whole.startsWith('-') ? -1 : 1;
+  const absoluteWhole = whole.replace('-', '') || '0';
+  const cents = `${fraction}00`.slice(0, 2);
+  return sign * (Number(absoluteWhole) * 100 + Number(cents));
+}
+
+function minorToAmount(amountMinor: number): number {
+  return amountMinor / 100;
+}
+
 @Injectable()
-export class CartService {
+export class CartService implements CartUseCases {
   constructor(private readonly dataSource: DataSource) {}
 
   async getOrCreateCart(
@@ -330,15 +344,17 @@ export class CartService {
       [cart.id],
     );
 
-    let totalAmount = 0;
+    let totalMinor = 0;
     let totalItems = 0;
     const currency = itemRows[0]?.current_price_currency || 'GTQ';
 
     const items: CartItemDto[] = itemRows.map((row) => {
-      const unitAmount = parseFloat(row.current_price_amount || '0');
-      const itemSubtotal = unitAmount * row.quantity;
-      totalAmount += itemSubtotal;
+      const unitMinor = decimalToMinor(row.current_price_amount);
+      const itemSubtotalMinor = unitMinor * row.quantity;
+      totalMinor += itemSubtotalMinor;
       totalItems += row.quantity;
+      const unitAmount = minorToAmount(unitMinor);
+      const itemSubtotal = minorToAmount(itemSubtotalMinor);
 
       return {
         id: row.item_id,
@@ -377,7 +393,7 @@ export class CartService {
         sku: item.skuCode,
         name: item.productName,
         unitPrice: {
-          amountMinor: Math.round(item.unitPrice.amount * 100),
+          amountMinor: decimalToMinor(item.unitPrice.amount),
           currency: item.unitPrice.currency,
         },
         attributes: item.attributes,
@@ -387,7 +403,7 @@ export class CartService {
         product: productRef,
         quantity: item.quantity,
         subtotal: {
-          amountMinor: Math.round(item.subtotal.amount * 100),
+          amountMinor: decimalToMinor(item.subtotal.amount),
           currency: item.subtotal.currency,
         },
       };
@@ -400,7 +416,7 @@ export class CartService {
       version: cart.version,
       items: snapshotItems,
       total: {
-        amountMinor: Math.round(totalAmount * 100),
+        amountMinor: totalMinor,
         currency,
       },
       capturedAt: new Date().toISOString(),
@@ -413,14 +429,14 @@ export class CartService {
       version: cart.version,
       items,
       subtotal: {
-        amount: totalAmount,
+        amount: minorToAmount(totalMinor),
         currency,
-        formatted: this.formatCurrency(totalAmount, currency),
+        formatted: this.formatCurrency(minorToAmount(totalMinor), currency),
       },
       total: {
-        amount: totalAmount,
+        amount: minorToAmount(totalMinor),
         currency,
-        formatted: this.formatCurrency(totalAmount, currency),
+        formatted: this.formatCurrency(minorToAmount(totalMinor), currency),
       },
       totalItems,
       snapshot,

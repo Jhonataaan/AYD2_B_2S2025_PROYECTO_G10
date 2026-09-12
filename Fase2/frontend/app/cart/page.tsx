@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { useSession } from '../features/auth';
 import { useCart } from '../lib/cart-context';
 import { CartConflictModal } from './components/cart-conflict-modal';
 import { CartEmptyState } from './components/cart-empty-state';
@@ -10,7 +9,6 @@ import { CartSkeleton } from './components/cart-skeleton';
 import { CartSummary } from './components/cart-summary';
 
 export default function CartPage() {
-  const { isAuthenticated } = useSession();
   const {
     cart,
     isLoading,
@@ -21,10 +19,26 @@ export default function CartPage() {
     clearCart,
     refreshCart,
     dismissConflict,
+    error,
   } = useCart();
 
   if (isLoading && !cart) {
     return <CartSkeleton />;
+  }
+
+  if (error && !cart) {
+    return (
+      <div className="space-y-4 py-12 text-center">
+        <p className="text-sm text-rose-700">{error}</p>
+        <button
+          type="button"
+          onClick={() => void refreshCart()}
+          className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white"
+        >
+          Reintentar
+        </button>
+      </div>
+    );
   }
 
   if (!cart || cart.items.length === 0) {

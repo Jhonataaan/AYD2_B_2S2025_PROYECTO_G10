@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Inject,
   Param,
   Patch,
   Post,
@@ -24,14 +25,19 @@ import type { AuthUserContext } from '@sgo/contracts';
 import { AddItemToCartDto, CartDto, UpdateCartItemDto } from '@sgo/contracts';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { CartService } from './cart.service.js';
+import {
+  CART_USE_CASES,
+  type CartUseCases,
+} from './application/ports/cart-use-cases.port.js';
 
 @ApiTags('Cart')
 @Controller('carts')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class CartController {
-  constructor(private readonly cartService: CartService) {}
+  constructor(
+    @Inject(CART_USE_CASES) private readonly cartService: CartUseCases,
+  ) {}
 
   @Get('current')
   @HttpCode(HttpStatus.OK)
