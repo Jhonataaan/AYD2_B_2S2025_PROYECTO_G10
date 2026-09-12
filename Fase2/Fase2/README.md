@@ -1,0 +1,170 @@
+# SGO-Logic — Fase 2
+
+Implementación del Sistema de Gestión de Órdenes omnicanal de MegaStore.
+
+## Levantar el proyecto
+
+Ejecutar desde `Fase2`:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+$jwtSecret = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))
+(Get-Content .env).Replace('replace-this-with-a-random-secret-of-at-least-64-characters-before-running', $jwtSecret) | Set-Content .env
+docker compose up --build -d
+docker compose ps -a
+```
+
+El arranque correcto muestra `postgres`, `api`, `web`, `nginx` y los seis simuladores como `healthy`; `worker` como `Up`; y `migrate` como `Exited (0)`. Este último estado es correcto: las migraciones terminaron y el proceso se cerró.
+
+## Direcciones
+
+| Recurso | Dirección |
+|---|---|
+| Aplicación | <http://localhost:8080> |
+| Estado del sistema | <http://localhost:8080/system/health> |
+| API liveness | <http://localhost:8080/api/health/live> |
+| API readiness | <http://localhost:8080/api/health/ready> |
+| Swagger | <http://localhost:8080/api/docs> |
+| PostgreSQL local | `127.0.0.1:5432` |
+
+Nginx es la entrada HTTP pública. Los puertos internos `3000` de API y web no se exponen directamente.
+
+## Operación
+
+```powershell
+# Ver estado
+docker compose ps -a
+
+# Ver logs de un servicio
+docker compose logs -f api
+docker compose logs -f worker
+docker compose logs -f web
+
+# Simular la caída y recuperación de PayKlik
+docker compose stop payklik
+docker compose start payklik
+
+# Detener el proyecto sin borrar PostgreSQL
+docker compose down
+```
+
+No ejecutar `docker compose down -v` salvo que se quiera borrar completamente la base de datos local.
+
+## Desarrollo fuera de Docker
+
+Levantar PostgreSQL:
+
+```powershell
+docker compose up -d postgres
+```
+
+Ejecutar NestJS en una terminal:
+
+```powershell
+cd backend
+pnpm install
+$env:PORT = "3001"
+pnpm run start:api:dev
+```
+
+Ejecutar Next.js en otra terminal:
+
+```powershell
+cd frontend
+pnpm install
+pnpm dev
+```
+
+Next queda en <http://localhost:3000> y reenvía `/api/*` hacia NestJS en el puerto `3001`. El proyecto utiliza pnpm; no deben generarse locks de npm o Yarn.
+
+## Migraciones
+
+Las migraciones están en `backend/libs/database/src/migrations/`. `synchronize` debe permanecer deshabilitado.
+
+Crear una migración desde `Fase2/backend`:
+
+```powershell
+pnpm exec typeorm migration:create libs/database/src/migrations/nombre-descriptivo
+```
+
+Después se debe:
+
+1. Implementar `up()` y `down()`.
+2. Exportar la clase en `migrations/index.ts`.
+3. Agregarla a `MODULE_MIGRATIONS`.
+
+No modificar una migración que ya haya sido compartida o ejecutada; se crea una nueva.
+
+## Autenticación local
+
+Crear o verificar las seis cuentas de demostración sin guardar la contraseña en el repositorio:
+
+```powershell
+$env:AUTH_SEED_PASSWORD = Read-Host "Contraseña común de demostración" -MaskInput
+docker compose --profile tools run --rm -e AUTH_SEED_PASSWORD identity-seed
+Remove-Item Env:AUTH_SEED_PASSWORD
+```
+
+El comando es idempotente: completa roles o el perfil del cliente que falten, pero no cambia la contraseña de una cuenta existente.
+
+| Correo | Rol |
+|---|---|
+| `cliente@megastore.com` | Cliente |
+| `atencion@megastore.com` | Atención telefónica |
+| `inventario@megastore.com` | Inventario |
+| `logistica@megastore.com` | Logística |
+| `finanzas@megastore.com` | Finanzas |
+| `admin@megastore.com` | Administración |
+
+El access token se entrega en la respuesta de inicio o renovación. El refresh token solamente viaja en una cookie `HttpOnly`, se rota en cada uso y nunca debe guardarse en el frontend.
+
+Ejecutar las pruebas de autenticación contra un PostgreSQL temporal:
+
+```powershell
+docker compose --profile tools run --rm --build backend-tests
+```
+
+## Reglas de implementación
+
+- Cada ticket funcional debe incluir su backend, persistencia, frontend y pruebas aplicables.
+- El frontend debe seguir los mockups de `../Fase1/diagramas/fuentes/mockups.pen` y sus exportaciones en `../Fase1/diagramas/exportaciones/mockups/`. Se debe conservar el flujo, la información y las acciones definidas; únicamente se permiten ajustes necesarios para hacerlo responsivo o mejorar su usabilidad sin alterar el alcance funcional.
+- La lógica de negocio vive en el módulo propietario, no en controladores ni simuladores.
+- Los actores externos se consumen mediante los puertos de `backend/libs/contracts` y adaptadores concretos.
+- Un módulo no consulta directamente las tablas privadas de otro módulo.
+- Las operaciones repetibles o sensibles deben manejar `Idempotency-Key`.
+- Los errores HTTP usan `application/problem+json`.
+- No se versionan credenciales, tokens, datos de tarjeta ni otros secretos.
+- Antes de entregar deben pasar `pnpm run lint`, `pnpm run test` y `pnpm run build` en el área modificada.
+
+## Evidencia del catálogo de productos (SGO2-4)
+
+El catálogo está integrado de extremo a extremo:
+
+- Persistencia versionada en `backend/libs/database/src/migrations/1789002800000-create-catalog-tables.ts`,
+  con categorías, productos, SKUs y precios `NUMERIC(12,2)` más datos semilla.
+- API real en `/api/products`, `/api/products/categories` y `/api/products/:id`, con
+  búsqueda por nombre/SKU, filtro de categoría, ordenamiento, paginación, SKU y precio.
+- El contrato de compra conserva `ProductRef`; el catálogo expone `amountMinor` para
+  operaciones exactas sin usar `float` y un valor formateado para la interfaz.
+- Interfaz responsive en `/products` y `/products/:productId`, incluyendo skeleton,
+  vacío, error recuperable, producto inexistente y botón de carrito con estado de carga.
+- El detalle conserva `LocationAvailabilitySlot` como extensión estable para SGO2-8,
+  sin inventar cantidades de stock.
+
+Validación realizada en esta entrega:
+
+```powershell
+cd backend
+pnpm run typecheck
+pnpm run lint
+pnpm run test
+
+cd ../frontend
+pnpm run build
+```
+
+## Simuladores
+
+PayKlik, LogiExpress, SAT, ERP-Core, POS y Messaging se ejecutan como aplicaciones NestJS y contenedores independientes. Inicialmente exponen `/health`, `/health/live` y `/health/ready`; cada ticket funcional agregará sus endpoints de negocio en la aplicación correspondiente.
+
+API y worker reciben sus direcciones internas mediante las variables `PAYKLIK_BASE_URL`, `LOGIEXPRESS_BASE_URL`, `SAT_BASE_URL`, `ERP_BASE_URL`, `POS_BASE_URL` y `MESSAGING_BASE_URL`.

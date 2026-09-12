@@ -1,0 +1,59 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "noEmitOnError": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2023",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "types": [
+      "vitest/globals",
+      "node"
+    ],
+    "paths": {
+      "@sgo/contracts": [
+        "./libs/contracts/src/index.ts"
+      ],
+      "@sgo/contracts/*": [
+        "./libs/contracts/src/*"
+      ],
+      "@sgo/database": [
+        "./libs/database/src/index.ts"
+      ],
+      "@sgo/database/*": [
+        "./libs/database/src/*"
+      ],
+      "@sgo/platform": [
+        "./libs/platform/src/index.ts"
+      ],
+      "@sgo/platform/*": [
+        "./libs/platform/src/*"
+      ],
+      "@sgo/security": [
+        "./libs/security/src/index.ts"
+      ],
+      "@sgo/security/*": [
+        "./libs/security/src/*"
+      ]
+    }
+  },
+  "include": [
+    "apps/**/*.ts",
+    "libs/**/*.ts",
+    "vitest.config.ts",
+    "vitest.config.e2e.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

@@ -1,0 +1,221 @@
+name: sgo-logic
+
+x-backend-environment: &backend-environment
+  NODE_ENV: production
+  DB_HOST: ${DB_HOST:-postgres}
+  DB_PORT: ${DB_PORT:-5432}
+  DB_USER: ${DB_USER:-sgo}
+  DB_PASSWORD: ${DB_PASSWORD:-sgo_dev_password}
+  DB_NAME: ${DB_NAME:-sgo}
+  DB_SSL: ${DB_SSL:-false}
+  DB_LOGGING: ${DB_LOGGING:-false}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in Fase2/.env}
+  JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+  AUTH_REFRESH_TTL_DAYS: ${AUTH_REFRESH_TTL_DAYS:-7}
+  PAYKLIK_BASE_URL: ${PAYKLIK_BASE_URL:-http://payklik:3000}
+  LOGIEXPRESS_BASE_URL: ${LOGIEXPRESS_BASE_URL:-http://logiexpress:3000}
+  SAT_BASE_URL: ${SAT_BASE_URL:-http://sat:3000}
+  ERP_BASE_URL: ${ERP_BASE_URL:-http://erp:3000}
+  POS_BASE_URL: ${POS_BASE_URL:-http://pos:3000}
+  MESSAGING_BASE_URL: ${MESSAGING_BASE_URL:-http://messaging:3000}
+
+x-backend-service: &backend-service
+  image: sgo-logic-backend:local
+  build:
+    context: ./backend
+  environment: *backend-environment
+  networks:
+    - internal
+  restart: unless-stopped
+
+x-simulator-service: &simulator-service
+  image: sgo-logic-simulators:local
+  build:
+    context: ./simulators
+  environment:
+    NODE_ENV: production
+    PORT: 3000
+  networks:
+    - internal
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health/ready >/dev/null || exit 1"]
+    interval: 10s
+    timeout: 3s
+    retries: 5
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-sgo}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-sgo_dev_password}
+      POSTGRES_DB: ${DB_NAME:-sgo}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_EXPOSE_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-sgo} -d ${DB_NAME:-sgo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend-service
+    command: ["node", "dist/apps/migrate/main.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  identity-seed:
+    <<: *backend-service
+    profiles: ["tools"]
+    command: ["node", "dist/apps/identity-seed/main.js"]
+    environment:
+      <<: *backend-environment
+      AUTH_SEED_PASSWORD: ${AUTH_SEED_PASSWORD:?AUTH_SEED_PASSWORD must be set in Fase2/.env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  backend-tests:
+    image: sgo-logic-backend-test:local
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: test
+    environment:
+      <<: *backend-environment
+      NODE_ENV: test
+      RUN_DATABASE_E2E: "true"
+      TEST_DB_HOST: postgres
+      TEST_DB_PORT: 5432
+      TEST_DB_USER: ${DB_USER:-sgo}
+      TEST_DB_PASSWORD: ${DB_PASSWORD:-sgo_dev_password}
+    command: ["pnpm", "run", "test:e2e"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+    restart: "no"
+
+  api:
+    <<: *backend-service
+    command: ["node", "dist/apps/api/main.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health/live >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  worker:
+    <<: *backend-service
+    command: ["node", "dist/apps/worker/main.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    image: sgo-logic-web:local
+    build:
+      context: ./frontend
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:3000
+    networks:
+      - edge
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    networks:
+      - edge
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  payklik:
+    <<: *simulator-service
+    command: ["node", "dist/apps/payklik/main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SIMULATOR_NAME: PayKlik
+
+  logiexpress:
+    <<: *simulator-service
+    command: ["node", "dist/apps/logiexpress/main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SIMULATOR_NAME: LogiExpress
+
+  sat:
+    <<: *simulator-service
+    command: ["node", "dist/apps/sat/main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SIMULATOR_NAME: SAT
+
+  erp:
+    <<: *simulator-service
+    command: ["node", "dist/apps/erp/main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SIMULATOR_NAME: ERP-Core
+
+  pos:
+    <<: *simulator-service
+    command: ["node", "dist/apps/pos/main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SIMULATOR_NAME: POS
+
+  messaging:
+    <<: *simulator-service
+    command: ["node", "dist/apps/messaging/main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SIMULATOR_NAME: Messaging
+
+volumes:
+  postgres_data:
+
+networks:
+  edge:
+  internal:
+    internal: true
