@@ -20,22 +20,17 @@ export async function apiFetch<T = unknown>(
 
   // Handle 401 Unauthorized by attempting token refresh
   if (response.status === 401 && typeof window !== 'undefined') {
-    const refreshToken = localStorage.getItem('sgo_refresh_token');
-    if (refreshToken) {
+    const accessToken = localStorage.getItem('sgo_access_token');
+    if (accessToken) {
       const refreshRes = await fetch('/api/auth/refresh', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
       });
 
       if (refreshRes.ok) {
         const refreshData = await refreshRes.json();
         localStorage.setItem('sgo_access_token', refreshData.accessToken);
         localStorage.setItem('sgo_user', JSON.stringify(refreshData.user));
-        if (refreshData.refreshToken) {
-          localStorage.setItem('sgo_refresh_token', refreshData.refreshToken);
-        }
-
         // Retry original request with new token
         headers.set('Authorization', `Bearer ${refreshData.accessToken}`);
         response = await fetch(url, {

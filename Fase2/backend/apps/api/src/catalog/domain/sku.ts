@@ -6,7 +6,7 @@ export interface Sku {
   attributes: Record<string, any>;
   imageUrl?: string | null;
   active: boolean;
-  priceAmount: number;
+  priceAmountMinor: number;
   priceCurrency: string;
   createdAt: Date;
   updatedAt: Date;

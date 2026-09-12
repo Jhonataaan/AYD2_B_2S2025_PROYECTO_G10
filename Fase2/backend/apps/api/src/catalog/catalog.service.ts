@@ -32,7 +32,7 @@ export class CatalogService {
     });
 
     const data: ProductSummaryDto[] = result.items.map((p) => {
-      const amount = p.minPrice ?? 0;
+      const amountMinor = p.minPriceMinor ?? 0;
       const currency = p.priceCurrency || 'GTQ';
 
       return {
@@ -60,9 +60,10 @@ export class CatalogService {
               name: p.name,
             },
         price: {
-          amount,
+          amount: Math.trunc(amountMinor / 100),
+          amountMinor,
           currency,
-          formatted: this.formatCurrency(amount, currency),
+          formatted: this.formatCurrency(amountMinor, currency),
         },
         active: p.active,
       };
@@ -95,9 +96,10 @@ export class CatalogService {
       imageUrl: s.imageUrl ?? undefined,
       active: s.active,
       price: {
-        amount: s.priceAmount,
+        amount: Math.trunc(s.priceAmountMinor / 100),
+        amountMinor: s.priceAmountMinor,
         currency: s.priceCurrency,
-        formatted: this.formatCurrency(s.priceAmount, s.priceCurrency),
+        formatted: this.formatCurrency(s.priceAmountMinor, s.priceCurrency),
       },
     }));
 
@@ -131,11 +133,11 @@ export class CatalogService {
     }));
   }
 
-  private formatCurrency(amount: number, currency = 'GTQ'): string {
-    const formatted = new Intl.NumberFormat('es-GT', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
+  private formatCurrency(amountMinor: number, currency = 'GTQ'): string {
+    const absoluteMinor = Math.abs(amountMinor);
+    const integerPart = Math.floor(absoluteMinor / 100).toLocaleString('es-GT');
+    const fractionPart = String(absoluteMinor % 100).padStart(2, '0');
+    const formatted = `${amountMinor < 0 ? '-' : ''}${integerPart}.${fractionPart}`;
 
     if (currency === 'GTQ') {
       return `Q ${formatted}`;

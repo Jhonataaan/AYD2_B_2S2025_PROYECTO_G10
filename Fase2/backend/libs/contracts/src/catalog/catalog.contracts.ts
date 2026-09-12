@@ -18,7 +18,9 @@ export interface CategoryDto {
 }
 
 export interface PriceDto {
+  /** Legacy whole-unit value retained for cart compatibility. Use amountMinor for exact arithmetic. */
   amount: number;
+  amountMinor?: number;
   currency: string;
   formatted: string;
 }

@@ -14,7 +14,7 @@ export interface SkuVariant {
   attributes: Record<string, any>;
   imageUrl?: string;
   price: {
-    amount: number;
+    amountMinor: number;
     currency: string;
     formatted: string;
   };
@@ -40,7 +40,7 @@ export interface ProductSummary {
     name: string;
   };
   price: {
-    amount: number;
+    amountMinor: number;
     currency: string;
     formatted: string;
   };

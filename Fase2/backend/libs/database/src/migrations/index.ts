@@ -3,6 +3,8 @@ import { CreateIdentityTables1789002700000 } from './1789002700000-create-identi
 import { CreateCatalogTables1789002800000 } from './1789002800000-create-catalog-tables.js';
 import { CreateCartTables1789002900000 } from './1789002900000-create-cart-tables.js';
 import { CreateSupportTables1789003000000 } from './1789003000000-create-support-tables.js';
+import { AddSessionTokenFamily1789003100000 } from './1789003100000-add-session-token-family.js';
+import { CompleteSessionRotationColumns1789003200000 } from './1789003200000-complete-session-rotation-columns.js';
 
 export const MODULE_MIGRATIONS = [
   CreateModuleSchemas1789002602325,
@@ -10,6 +12,8 @@ export const MODULE_MIGRATIONS = [
   CreateCatalogTables1789002800000,
   CreateCartTables1789002900000,
   CreateSupportTables1789003000000,
+  AddSessionTokenFamily1789003100000,
+  CompleteSessionRotationColumns1789003200000,
 ];
 
 export {
@@ -18,4 +22,6 @@ export {
   CreateCatalogTables1789002800000,
   CreateCartTables1789002900000,
   CreateSupportTables1789003000000,
+  AddSessionTokenFamily1789003100000,
+  CompleteSessionRotationColumns1789003200000,
 };

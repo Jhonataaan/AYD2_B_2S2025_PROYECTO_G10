@@ -14,6 +14,18 @@ import { ProductEntity } from './product.entity.js';
 import { SkuEntity } from './sku.entity.js';
 import { ProductPriceEntity } from './product-price.entity.js';
 
+function decimalToMinor(value: string | number | null | undefined): number {
+  const normalized = String(value ?? '0').trim();
+  const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(normalized);
+  if (!match) {
+    throw new Error(`Invalid monetary value returned by database: ${normalized}`);
+  }
+
+  const sign = match[1] === '-' ? -1 : 1;
+  const fraction = (match[3] ?? '').padEnd(2, '0');
+  return sign * (Number(match[2]) * 100 + Number(fraction));
+}
+
 @Injectable()
 export class CatalogRepository implements CatalogRepositoryPort {
   constructor(
@@ -133,7 +145,7 @@ export class CatalogRepository implements CatalogRepositoryPort {
     const rows = await this.dataSource.query(dataQuery, [...params, limit, offset]);
 
     const items: Product[] = rows.map((r: any) => {
-      const minPrice = parseFloat(r.min_price || r.price_amount || '0');
+      const minPriceMinor = decimalToMinor(r.min_price || r.price_amount || '0');
       const primarySku: Sku | undefined = r.sku_id
         ? {
             id: r.sku_id,
@@ -143,7 +155,7 @@ export class CatalogRepository implements CatalogRepositoryPort {
             attributes: r.sku_attributes || {},
             imageUrl: r.sku_image_url || undefined,
             active: r.sku_active ?? true,
-            priceAmount: parseFloat(r.price_amount || '0'),
+            priceAmountMinor: decimalToMinor(r.price_amount || '0'),
             priceCurrency: r.price_currency || 'GTQ',
             createdAt: new Date(r.sku_created_at),
             updatedAt: new Date(r.sku_updated_at),
@@ -170,7 +182,7 @@ export class CatalogRepository implements CatalogRepositoryPort {
         active: r.product_active,
         category,
         primarySku,
-        minPrice,
+        minPriceMinor,
         priceCurrency: r.price_currency || 'GTQ',
         createdAt: new Date(r.product_created_at),
         updatedAt: new Date(r.product_updated_at),
@@ -248,7 +260,7 @@ export class CatalogRepository implements CatalogRepositoryPort {
       attributes: s.attributes || {},
       imageUrl: s.sku_image_url || null,
       active: s.sku_active,
-      priceAmount: parseFloat(s.price_amount || '0'),
+      priceAmountMinor: decimalToMinor(s.price_amount || '0'),
       priceCurrency: s.price_currency || 'GTQ',
       createdAt: new Date(s.sku_created_at),
       updatedAt: new Date(s.sku_updated_at),

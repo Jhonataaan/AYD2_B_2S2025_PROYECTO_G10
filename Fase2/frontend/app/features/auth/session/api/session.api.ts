@@ -15,7 +15,10 @@ export async function renewSession(): Promise<AuthenticationResponse> {
   if (!pendingRenewal) {
     pendingRenewal = sessionClient
       .post<AuthenticationResponse>('/auth/refresh')
-      .then(({ data }) => {
+      .then(({ data, status }) => {
+        if (status === 204) {
+          throw new Error('No hay una sesión activa.');
+        }
         useSessionStore.getState().establish(data);
         return data;
       })

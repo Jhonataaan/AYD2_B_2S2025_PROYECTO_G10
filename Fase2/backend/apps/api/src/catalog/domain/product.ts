@@ -13,7 +13,7 @@ export interface Product {
   category?: Category;
   skus?: Sku[];
   primarySku?: Sku;
-  minPrice?: number;
+  minPriceMinor?: number;
   priceCurrency?: string;
   createdAt: Date;
   updatedAt: Date;

@@ -1,6 +1,0 @@
-# Build and test output
-dist/
-coverage/
-
-# Logs
-*.log

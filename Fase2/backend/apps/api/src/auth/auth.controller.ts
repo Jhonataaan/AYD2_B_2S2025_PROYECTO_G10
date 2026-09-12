@@ -97,6 +97,9 @@ export class AuthController {
   @ApiOkResponse({
     description: 'Access token renovado y refresh token rotado',
   })
+  @ApiNoContentResponse({
+    description: 'No existe una sesión; el visitante continúa como anónimo',
+  })
   @ApiUnauthorizedResponse({
     description: 'Sesión inválida, expirada o reutilizada',
   })
@@ -105,16 +108,28 @@ export class AuthController {
     @Headers('user-agent') userAgent: string | undefined,
     @Ip() ipAddress: string,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<AuthenticationResponseDto> {
+  ): Promise<AuthenticationResponseDto | void> {
     const refreshToken = this.refreshCookies.read(request);
     if (!refreshToken) {
-      throw new UnauthorizedException('No existe una sesión renovable.');
+      response.status(HttpStatus.NO_CONTENT);
+      return;
     }
 
-    const result = await this.authService.refresh(refreshToken, {
-      userAgent,
-      ipAddress,
-    });
+    let result: Awaited<ReturnType<AuthService['refresh']>>;
+    try {
+      result = await this.authService.refresh(refreshToken, {
+        userAgent,
+        ipAddress,
+      });
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) {
+        throw error;
+      }
+
+      this.refreshCookies.clear(response);
+      response.status(HttpStatus.NO_CONTENT);
+      return;
+    }
     this.refreshCookies.write(response, result.refreshToken);
     this.disableCaching(response);
     return result.response;

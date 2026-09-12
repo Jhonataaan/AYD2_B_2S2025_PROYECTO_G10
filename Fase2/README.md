@@ -136,6 +136,33 @@ docker compose --profile tools run --rm --build backend-tests
 - No se versionan credenciales, tokens, datos de tarjeta ni otros secretos.
 - Antes de entregar deben pasar `pnpm run lint`, `pnpm run test` y `pnpm run build` en el área modificada.
 
+## Evidencia del catálogo de productos (SGO2-4)
+
+El catálogo está integrado de extremo a extremo:
+
+- Persistencia versionada en `backend/libs/database/src/migrations/1789002800000-create-catalog-tables.ts`,
+  con categorías, productos, SKUs y precios `NUMERIC(12,2)` más datos semilla.
+- API real en `/api/products`, `/api/products/categories` y `/api/products/:id`, con
+  búsqueda por nombre/SKU, filtro de categoría, ordenamiento, paginación, SKU y precio.
+- El contrato de compra conserva `ProductRef`; el catálogo expone `amountMinor` para
+  operaciones exactas sin usar `float` y un valor formateado para la interfaz.
+- Interfaz responsive en `/products` y `/products/:productId`, incluyendo skeleton,
+  vacío, error recuperable, producto inexistente y botón de carrito con estado de carga.
+- El detalle conserva `LocationAvailabilitySlot` como extensión estable para SGO2-8,
+  sin inventar cantidades de stock.
+
+Validación realizada en esta entrega:
+
+```powershell
+cd backend
+pnpm run typecheck
+pnpm run lint
+pnpm run test
+
+cd ../frontend
+pnpm run build
+```
+
 ## Simuladores
 
 PayKlik, LogiExpress, SAT, ERP-Core, POS y Messaging se ejecutan como aplicaciones NestJS y contenedores independientes. Inicialmente exponen `/health`, `/health/live` y `/health/ready`; cada ticket funcional agregará sus endpoints de negocio en la aplicación correspondiente.

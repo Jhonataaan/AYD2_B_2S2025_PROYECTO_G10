@@ -70,14 +70,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const storedToken = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
         const storedUser = localStorage.getItem(STORAGE_KEYS.USER);
-        const storedRefreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-
         if (storedToken && storedUser) {
           setAccessToken(storedToken);
           setUser(JSON.parse(storedUser));
-        } else if (storedRefreshToken) {
-          // Attempt silent refresh
-          await refreshSessionInternal(storedRefreshToken);
         }
       } catch (err) {
         console.error('Error restoring session:', err);
@@ -98,18 +93,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(STORAGE_KEYS.USER);
   }, []);
 
-  const refreshSessionInternal = async (refreshTokenParam?: string): Promise<boolean> => {
-    const rfToken = refreshTokenParam ?? localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-    if (!rfToken) {
-      clearSession();
-      return false;
-    }
-
+  const refreshSessionInternal = async (): Promise<boolean> => {
     try {
       const response = await fetch('/api/auth/refresh', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: rfToken }),
+        credentials: 'include',
       });
 
       if (!response.ok) {
@@ -122,9 +110,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(data.user);
       localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, data.accessToken);
       localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
-      if (data.refreshToken) {
-        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
-      }
       return true;
     } catch {
       clearSession();
@@ -159,7 +144,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccessToken(data.accessToken);
       setUser(data.user);
       localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, data.accessToken);
-      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
       localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
 
       return data.user;
@@ -190,7 +174,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccessToken(data.accessToken);
       setUser(data.user);
       localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, data.accessToken);
-      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
       localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
 
       return data.user;
@@ -199,15 +182,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    const rfToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
     try {
-      if (rfToken) {
-        await fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken: rfToken }),
-        });
-      }
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
     } catch {
       // ignore network errors on logout
     } finally {

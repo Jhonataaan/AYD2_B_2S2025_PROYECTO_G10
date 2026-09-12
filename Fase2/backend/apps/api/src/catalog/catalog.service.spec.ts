@@ -45,7 +45,7 @@ describe('CatalogService', () => {
       name: 'Audífonos Nova Pro - Negro',
       attributes: { color: 'Negro' },
       active: true,
-      priceAmount: 899,
+      priceAmountMinor: 89900,
       priceCurrency: 'GTQ',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -58,7 +58,7 @@ describe('CatalogService', () => {
         name: 'Audífonos Nova Pro - Negro',
         attributes: { color: 'Negro' },
         active: true,
-        priceAmount: 899,
+        priceAmountMinor: 89900,
         priceCurrency: 'GTQ',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -70,13 +70,13 @@ describe('CatalogService', () => {
         name: 'Audífonos Nova Pro - Azul',
         attributes: { color: 'Azul' },
         active: true,
-        priceAmount: 899,
+        priceAmountMinor: 89900,
         priceCurrency: 'GTQ',
         createdAt: new Date(),
         updatedAt: new Date(),
       },
     ],
-    minPrice: 899,
+    minPriceMinor: 89900,
     priceCurrency: 'GTQ',
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -114,7 +114,7 @@ describe('CatalogService', () => {
       expect(result).toBeDefined();
       expect(result.data).toHaveLength(1);
       expect(result.data[0].name).toBe('Audífonos Nova Pro');
-      expect(result.data[0].price.amount).toBe(899);
+      expect(result.data[0].price.amountMinor).toBe(89900);
       expect(result.data[0].price.currency).toBe('GTQ');
       expect(result.data[0].price.formatted).toContain('899');
       expect(result.data[0].primarySku.code).toBe('NV-PRO-4821-BLK');
@@ -142,7 +142,7 @@ describe('CatalogService', () => {
       expect(result.name).toBe('Audífonos Nova Pro');
       expect(result.skus).toHaveLength(2);
       expect(result.skus[0].code).toBe('NV-PRO-4821-BLK');
-      expect(result.skus[0].price.amount).toBe(899);
+      expect(result.skus[0].price.amountMinor).toBe(89900);
       expect(result.skus[1].code).toBe('NV-PRO-4821-BLU');
     });
 
