@@ -163,6 +163,40 @@ cd ../frontend
 pnpm run build
 ```
 
+## Evidencia de atención telefónica (Paso 4/5)
+
+La atención telefónica usa el mismo carrito persistente del cliente sin
+suplantar su sesión:
+
+- `/support/customers` permite buscar clientes de forma paginada por nombre,
+  correo, teléfono, identificador, NIT o CUI.
+- La acción **Atender cliente** crea un contexto `CALL_CENTER` asociado al
+  agente autenticado, cliente atendido y `correlationId`.
+- `/support/customers/:customerId/cart` solo opera mediante
+  `/api/support/sessions/active/cart/*`; el token siempre pertenece al agente.
+- El backend exige una sesión activa, reutiliza `CartUseCases` y registra cada
+  consulta o modificación en `support.audit_logs` con actor, subject, canal,
+  sesión y correlación.
+- La banda fija muestra `Agente`, `Cliente atendido` y `Canal: CALL_CENTER`;
+  **Cerrar atención** finaliza el contexto y regresa al buscador.
+- Las rutas están protegidas por `JwtAuthGuard` y `RolesGuard`; un cliente
+  normal no puede acceder al módulo de soporte.
+
+Validación realizada:
+
+```powershell
+cd backend
+pnpm run typecheck
+pnpm run lint
+pnpm run test
+
+cd ../frontend
+pnpm run build
+```
+
+Resultado: typecheck, lint y build correctos; **12 archivos de pruebas y 51
+pruebas aprobadas**.
+
 ## Simuladores
 
 PayKlik, LogiExpress, SAT, ERP-Core, POS y Messaging se ejecutan como aplicaciones NestJS y contenedores independientes. Inicialmente exponen `/health`, `/health/live` y `/health/ready`; cada ticket funcional agregará sus endpoints de negocio en la aplicación correspondiente.

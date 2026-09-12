@@ -14,6 +14,6 @@ import { CART_USE_CASES } from './application/ports/cart-use-cases.port.js';
       useExisting: CartService,
     },
   ],
-  exports: [CartService],
+  exports: [CartService, CART_USE_CASES],
 })
 export class CartModule {}

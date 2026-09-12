@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -402,6 +403,33 @@ export class SupportService {
     return rows && rows.length > 0 ? this.mapSessionDto(rows[0]) : null;
   }
 
+  async requireActiveSession(agentUserId: string): Promise<SupportSessionDto> {
+    const session = await this.getActiveSession(agentUserId);
+    if (!session) {
+      throw new ConflictException(
+        'No existe una atención activa para este agente.',
+      );
+    }
+    return session;
+  }
+
+  async auditCartAction(
+    session: SupportSessionDto,
+    agentUserId: string,
+    action: string,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    await this.logAudit({
+      sessionId: session.id,
+      actorUserId: agentUserId,
+      subjectCustomerId: session.customerId,
+      channel: 'CALL_CENTER',
+      action,
+      correlationId: session.correlationId,
+      metadata,
+    });
+  }
+
   async closeSupportSession(
     agentUserId: string,
     sessionId: string,
@@ -485,24 +513,20 @@ export class SupportService {
     correlationId?: string;
     metadata?: Record<string, any>;
   }): Promise<void> {
-    try {
-      await this.dataSource.query(
-        `INSERT INTO "support"."audit_logs" 
-          ("session_id", "actor_user_id", "subject_customer_id", "channel", "action", "correlation_id", "metadata")
-         VALUES ($1, $2, $3, $4, $5, $6, $7);`,
-        [
-          params.sessionId || null,
-          params.actorUserId,
-          params.subjectCustomerId,
-          params.channel || 'CALL_CENTER',
-          params.action,
-          params.correlationId || null,
-          JSON.stringify(params.metadata || {}),
-        ],
-      );
-    } catch (err) {
-      console.error('Error logging support audit:', err);
-    }
+    await this.dataSource.query(
+      `INSERT INTO "support"."audit_logs" 
+        ("session_id", "actor_user_id", "subject_customer_id", "channel", "action", "correlation_id", "metadata")
+       VALUES ($1, $2, $3, $4, $5, $6, $7);`,
+      [
+        params.sessionId || null,
+        params.actorUserId,
+        params.subjectCustomerId,
+        params.channel || 'CALL_CENTER',
+        params.action,
+        params.correlationId || null,
+        JSON.stringify(params.metadata || {}),
+      ],
+    );
   }
 
   private async getSessionById(sessionId: string): Promise<SupportSessionDto> {

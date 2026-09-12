@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -9,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Inject,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -19,13 +21,16 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type {
+  AddItemToCartDto,
   AuthUserContext,
+  CartDto,
   CloseSupportSessionDto,
   CustomerDetailDto,
   PaginatedCustomersResultDto,
   StartSupportSessionDto,
   SupportAuditLogDto,
   SupportSessionDto,
+  UpdateCartItemDto,
 } from '@sgo/contracts';
 import { CustomerSearchQueryDto } from '@sgo/contracts';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
@@ -33,6 +38,10 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { SupportService } from './support.service.js';
+import {
+  CART_USE_CASES,
+  type CartUseCases,
+} from '../cart/application/ports/cart-use-cases.port.js';
 
 @ApiTags('Support')
 @Controller('support')
@@ -40,7 +49,10 @@ import { SupportService } from './support.service.js';
 @Roles('CALL_CENTER', 'ADMIN')
 @ApiBearerAuth()
 export class SupportController {
-  constructor(private readonly supportService: SupportService) {}
+  constructor(
+    private readonly supportService: SupportService,
+    @Inject(CART_USE_CASES) private readonly cartUseCases: CartUseCases,
+  ) {}
 
   @Get('customers')
   @HttpCode(HttpStatus.OK)
@@ -106,6 +118,99 @@ export class SupportController {
     @CurrentUser() user: AuthUserContext,
   ): Promise<SupportSessionDto | null> {
     return this.supportService.getActiveSession(user.id);
+  }
+
+  @Get('sessions/active/cart')
+  async getActiveSupportCart(
+    @CurrentUser() user: AuthUserContext,
+  ): Promise<CartDto> {
+    const session = await this.supportService.requireActiveSession(user.id);
+    const cart = await this.cartUseCases.getOrCreateCart(
+      session.customerId,
+      'CALL_CENTER',
+    );
+    await this.supportService.auditCartAction(session, user.id, 'VIEW_CART', {
+      cartVersion: cart.version,
+    });
+    return cart;
+  }
+
+  @Post('sessions/active/cart/items')
+  async addActiveSupportCartItem(
+    @CurrentUser() user: AuthUserContext,
+    @Body() dto: AddItemToCartDto,
+  ): Promise<CartDto> {
+    const session = await this.supportService.requireActiveSession(user.id);
+    const cart = await this.cartUseCases.addItem(
+      session.customerId,
+      'CALL_CENTER',
+      dto,
+    );
+    await this.supportService.auditCartAction(session, user.id, 'ADD_ITEM', {
+      skuId: dto.skuId,
+      skuCode: dto.skuCode,
+      quantity: dto.quantity,
+      cartVersion: cart.version,
+    });
+    return cart;
+  }
+
+  @Patch('sessions/active/cart/items/:sku')
+  async updateActiveSupportCartItem(
+    @CurrentUser() user: AuthUserContext,
+    @Param('sku') sku: string,
+    @Body() dto: UpdateCartItemDto,
+  ): Promise<CartDto> {
+    const session = await this.supportService.requireActiveSession(user.id);
+    const cart = await this.cartUseCases.updateItemQuantity(
+      session.customerId,
+      'CALL_CENTER',
+      sku,
+      dto,
+    );
+    await this.supportService.auditCartAction(session, user.id, 'UPDATE_ITEM', {
+      sku,
+      quantity: dto.quantity,
+      cartVersion: cart.version,
+    });
+    return cart;
+  }
+
+  @Delete('sessions/active/cart/items/:sku')
+  async removeActiveSupportCartItem(
+    @CurrentUser() user: AuthUserContext,
+    @Param('sku') sku: string,
+    @Query('expectedVersion') expectedVersion?: string,
+  ): Promise<CartDto> {
+    const session = await this.supportService.requireActiveSession(user.id);
+    const cart = await this.cartUseCases.removeItem(
+      session.customerId,
+      'CALL_CENTER',
+      sku,
+      expectedVersion === undefined ? undefined : Number(expectedVersion),
+    );
+    await this.supportService.auditCartAction(session, user.id, 'REMOVE_ITEM', {
+      sku,
+      cartVersion: cart.version,
+    });
+    return cart;
+  }
+
+  @Delete('sessions/active/cart')
+  async clearActiveSupportCart(
+    @CurrentUser() user: AuthUserContext,
+    @Query('expectedVersion') expectedVersion?: string,
+  ): Promise<CartDto> {
+    const session = await this.supportService.requireActiveSession(user.id);
+    const cart = await this.cartUseCases.clearCart(
+      session.customerId,
+      'CALL_CENTER',
+      expectedVersion === undefined ? undefined : Number(expectedVersion),
+    );
+    await this.supportService.auditCartAction(session, user.id, 'CLEAR_CART', {
+      cartVersion: cart.version,
+    });
+    return cart;
   }
 
   @Patch('sessions/:sessionId/close')

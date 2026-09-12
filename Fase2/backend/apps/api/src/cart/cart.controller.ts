@@ -45,20 +45,14 @@ export class CartController {
     summary:
       'Obtener el carrito activo del cliente autenticado con recálculo de totales',
   })
-  @ApiQuery({
-    name: 'customerId',
-    required: false,
-    description: 'ID de cliente (solo para Call Center / Admin)',
-  })
   @ApiResponse({
     status: 200,
     description: 'Carrito activo y snapshot inmutable',
   })
   async getCurrentCart(
     @CurrentUser() user: AuthUserContext,
-    @Query('customerId') targetCustomerId?: string,
   ): Promise<CartDto> {
-    const customerId = this.resolveCustomerId(user, targetCustomerId);
+    const customerId = this.resolveCustomerId(user);
     const channel = user.channel === 'CALL_CENTER' ? 'CALL_CENTER' : 'WEB';
     return this.cartService.getOrCreateCart(customerId, channel);
   }
@@ -68,11 +62,6 @@ export class CartController {
   @ApiOperation({
     summary: 'Agregar un ítem al carrito (acumulativo e idempotente)',
   })
-  @ApiQuery({
-    name: 'customerId',
-    required: false,
-    description: 'ID de cliente (solo para Call Center / Admin)',
-  })
   @ApiResponse({ status: 200, description: 'Carrito actualizado' })
   @ApiResponse({
     status: 409,
@@ -81,9 +70,8 @@ export class CartController {
   async addItem(
     @CurrentUser() user: AuthUserContext,
     @Body() dto: AddItemToCartDto,
-    @Query('customerId') targetCustomerId?: string,
   ): Promise<CartDto> {
-    const customerId = this.resolveCustomerId(user, targetCustomerId);
+    const customerId = this.resolveCustomerId(user);
     const channel = user.channel === 'CALL_CENTER' ? 'CALL_CENTER' : 'WEB';
     return this.cartService.addItem(customerId, channel, dto);
   }
@@ -95,11 +83,6 @@ export class CartController {
       'Modificar la cantidad de un ítem en el carrito con control de versión',
   })
   @ApiParam({ name: 'sku', description: 'UUID o Código del SKU' })
-  @ApiQuery({
-    name: 'customerId',
-    required: false,
-    description: 'ID de cliente (solo para Call Center / Admin)',
-  })
   @ApiResponse({ status: 200, description: 'Carrito actualizado' })
   @ApiResponse({
     status: 409,
@@ -109,9 +92,8 @@ export class CartController {
     @CurrentUser() user: AuthUserContext,
     @Param('sku') sku: string,
     @Body() dto: UpdateCartItemDto,
-    @Query('customerId') targetCustomerId?: string,
   ): Promise<CartDto> {
-    const customerId = this.resolveCustomerId(user, targetCustomerId);
+    const customerId = this.resolveCustomerId(user);
     const channel = user.channel === 'CALL_CENTER' ? 'CALL_CENTER' : 'WEB';
     return this.cartService.updateItemQuantity(customerId, channel, sku, dto);
   }
@@ -120,11 +102,6 @@ export class CartController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Eliminar un ítem específico del carrito' })
   @ApiParam({ name: 'sku', description: 'UUID o Código del SKU' })
-  @ApiQuery({
-    name: 'customerId',
-    required: false,
-    description: 'ID de cliente (solo para Call Center / Admin)',
-  })
   @ApiQuery({
     name: 'expectedVersion',
     required: false,
@@ -137,10 +114,9 @@ export class CartController {
   async removeItem(
     @CurrentUser() user: AuthUserContext,
     @Param('sku') sku: string,
-    @Query('customerId') targetCustomerId?: string,
     @Query('expectedVersion') expectedVersion?: number,
   ): Promise<CartDto> {
-    const customerId = this.resolveCustomerId(user, targetCustomerId);
+    const customerId = this.resolveCustomerId(user);
     const channel = user.channel === 'CALL_CENTER' ? 'CALL_CENTER' : 'WEB';
     const versionNum = expectedVersion
       ? parseInt(expectedVersion.toString(), 10)
@@ -152,11 +128,6 @@ export class CartController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Vaciar todos los ítems del carrito' })
   @ApiQuery({
-    name: 'customerId',
-    required: false,
-    description: 'ID de cliente (solo para Call Center / Admin)',
-  })
-  @ApiQuery({
     name: 'expectedVersion',
     required: false,
     description: 'Versión esperada del carrito',
@@ -164,10 +135,9 @@ export class CartController {
   @ApiResponse({ status: 200, description: 'Carrito vaciado' })
   async clearCart(
     @CurrentUser() user: AuthUserContext,
-    @Query('customerId') targetCustomerId?: string,
     @Query('expectedVersion') expectedVersion?: number,
   ): Promise<CartDto> {
-    const customerId = this.resolveCustomerId(user, targetCustomerId);
+    const customerId = this.resolveCustomerId(user);
     const channel = user.channel === 'CALL_CENTER' ? 'CALL_CENTER' : 'WEB';
     const versionNum = expectedVersion
       ? parseInt(expectedVersion.toString(), 10)
@@ -177,15 +147,7 @@ export class CartController {
 
   private resolveCustomerId(
     user: AuthUserContext,
-    targetCustomerId?: string,
   ): string {
-    const isStaff = user.roles.some((r) =>
-      ['CALL_CENTER', 'ADMIN'].includes(r),
-    );
-    if (isStaff && targetCustomerId && targetCustomerId.trim() !== '') {
-      return targetCustomerId.trim();
-    }
-
     if (!user.customerId) {
       throw new UnauthorizedException(
         'El usuario autenticado no tiene un perfil de cliente asociado.',
