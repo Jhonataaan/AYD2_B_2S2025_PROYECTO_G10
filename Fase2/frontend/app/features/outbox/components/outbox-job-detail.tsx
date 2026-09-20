@@ -138,7 +138,7 @@ export function OutboxJobDetailPanel({ jobId }: { jobId: string }) {
           <h2 className="text-sm font-bold text-rose-800">
             Último error sanitizado
           </h2>
-          <p className="mt-2 break-words font-mono text-xs text-rose-700">
+          <p className="mt-2 wrap-break-word font-mono text-xs text-rose-700">
             {job.lastErrorSanitized}
           </p>
         </section>
@@ -178,7 +178,7 @@ function DetailField({
   return (
     <div className="min-w-0">
       <dt className="font-semibold text-slate-500">{label}</dt>
-      <dd className="mt-1 break-words text-slate-800">{value}</dd>
+      <dd className="mt-1 wrap-break-word text-slate-800">{value}</dd>
     </div>
   );
 }
