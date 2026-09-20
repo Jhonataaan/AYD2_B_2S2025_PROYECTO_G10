@@ -41,6 +41,12 @@
       "@sgo/platform/*": [
         "./libs/platform/src/*"
       ],
+      "@sgo/outbox": [
+        "./libs/outbox/src/index.ts"
+      ],
+      "@sgo/outbox/*": [
+        "./libs/outbox/src/*"
+      ],
       "@sgo/security": [
         "./libs/security/src/index.ts"
       ],

@@ -11,6 +11,7 @@ import { HealthModule } from './health/health.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { SupportModule } from './support/support.module.js';
+import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { SupportModule } from './support/support.module.js';
     SupportModule,
     PosSimulatorAdminModule,
     InventoryModule,
+    OutboxAdminModule,
   ],
 })
 export class AppModule {}

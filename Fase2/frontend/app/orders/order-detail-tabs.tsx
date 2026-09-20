@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { OrderDto, OrderItemDto } from './types';
+import type { OrderDto } from './types';
 import { OrderTimeline } from './order-timeline';
 
 interface OrderDetailTabsProps {
