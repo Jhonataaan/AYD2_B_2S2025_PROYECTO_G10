@@ -5,6 +5,7 @@ import { CreateCartTables1789002900000 } from './1789002900000-create-cart-table
 import { CreateSupportTables1789003000000 } from './1789003000000-create-support-tables.js';
 import { AddSessionTokenFamily1789003100000 } from './1789003100000-add-session-token-family.js';
 import { CompleteSessionRotationColumns1789003200000 } from './1789003200000-complete-session-rotation-columns.js';
+import { CreateInventoryTables1789003300000 } from './1789003300000-create-inventory-tables.js';
 
 export const MODULE_MIGRATIONS = [
   CreateModuleSchemas1789002602325,
@@ -14,6 +15,7 @@ export const MODULE_MIGRATIONS = [
   CreateSupportTables1789003000000,
   AddSessionTokenFamily1789003100000,
   CompleteSessionRotationColumns1789003200000,
+  CreateInventoryTables1789003300000,
 ];
 
 export {
@@ -24,4 +26,5 @@ export {
   CreateSupportTables1789003000000,
   AddSessionTokenFamily1789003100000,
   CompleteSessionRotationColumns1789003200000,
+  CreateInventoryTables1789003300000,
 };

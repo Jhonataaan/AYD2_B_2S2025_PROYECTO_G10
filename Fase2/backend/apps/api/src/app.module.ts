@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CartModule } from './cart/cart.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { HealthModule } from './health/health.module.js';
+import { InventoryModule } from './inventory/inventory.module.js';
 import { SupportModule } from './support/support.module.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { SupportModule } from './support/support.module.js';
     CartModule,
     SupportModule,
     PosSimulatorAdminModule,
+    InventoryModule,
   ],
 })
 export class AppModule {}
