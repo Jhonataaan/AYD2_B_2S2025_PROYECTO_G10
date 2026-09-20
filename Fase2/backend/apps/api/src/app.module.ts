@@ -12,6 +12,7 @@ import { InventoryModule } from './inventory/inventory.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { SupportModule } from './support/support.module.js';
 import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
     PosSimulatorAdminModule,
     InventoryModule,
     OutboxAdminModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

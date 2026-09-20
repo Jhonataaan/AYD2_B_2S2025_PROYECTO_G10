@@ -11,6 +11,7 @@ export * from './payments/payment.port.js';
 export * from './fiscal/fiscal.port.js';
 export * from './logistics/logistics-provider.port.js';
 export * from './notifications/notification.port.js';
+export * from './notifications/notification.contracts.js';
 export * from './erp/erp-export.port.js';
 export * from './pos-simulator/pos-simulator.contracts.js';
 export * from './orders/order.contracts.js';

@@ -246,6 +246,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       SIMULATOR_NAME: Messaging
+      MESSAGING_TIMEOUT_SCENARIO_DELAY_MS: ${MESSAGING_TIMEOUT_SCENARIO_DELAY_MS:-5000}
 
 volumes:
   postgres_data:
