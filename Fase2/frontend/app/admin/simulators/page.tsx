@@ -22,6 +22,12 @@ const SIMULATORS: SimulatorCard[] = [
     desc: 'Eventos hacia terminales de tienda',
     href: '/admin/simulators/pos',
   },
+  {
+    name: 'Outbox transaccional',
+    status: 'Solo lectura',
+    desc: 'Supervisión de entregas asíncronas y reintentos persistidos en PostgreSQL',
+    href: '/admin/outbox',
+  },
   { name: 'Messaging', status: 'Activo', desc: 'Notificaciones SMS, Email y Push desacopladas' },
 ];
 
@@ -47,7 +53,13 @@ export default function AdminSimulatorsPage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold text-slate-900">{sim.name}</h2>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      sim.status === 'Solo lectura'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
                     {sim.status}
                   </span>
                 </div>
