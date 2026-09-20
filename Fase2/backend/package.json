@@ -17,6 +17,7 @@
     "start": "nest start api",
     "start:api:dev": "nest start api --watch",
     "start:worker:dev": "nest start worker --watch",
+    "start:worker:prod": "node dist/apps/worker/main.js",
     "start:migrate": "nest start migrate",
     "seed:identity": "nest start identity-seed",
     "start:debug": "nest start --debug --watch",

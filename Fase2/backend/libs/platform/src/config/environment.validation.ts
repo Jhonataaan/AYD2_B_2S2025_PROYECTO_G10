@@ -28,4 +28,31 @@ export const environmentValidationSchema = Joi.object({
     .required(),
   JWT_ACCESS_TTL_SECONDS: Joi.number().integer().min(60).max(3600).default(900),
   AUTH_REFRESH_TTL_DAYS: Joi.number().integer().min(1).max(30).default(7),
+  OUTBOX_WORKER_POLL_INTERVAL_MS: Joi.number()
+    .integer()
+    .min(100)
+    .max(60_000)
+    .default(1_000),
+  OUTBOX_WORKER_SHUTDOWN_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(300_000)
+    .default(30_000),
+  OUTBOX_WORKER_BATCH_SIZE: Joi.number().integer().min(1).max(100).default(10),
+  OUTBOX_WORKER_LEASE_DURATION_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(60_000),
+  OUTBOX_WORKER_MAX_ATTEMPTS: Joi.number().integer().min(1).max(100).default(5),
+  OUTBOX_WORKER_RETRY_BASE_DELAY_MS: Joi.number()
+    .integer()
+    .min(100)
+    .max(3_600_000)
+    .default(1_000),
+  OUTBOX_WORKER_RETRY_MAX_DELAY_MS: Joi.number()
+    .integer()
+    .min(Joi.ref('OUTBOX_WORKER_RETRY_BASE_DELAY_MS'))
+    .max(3_600_000)
+    .default(60_000),
 }).unknown(true);
