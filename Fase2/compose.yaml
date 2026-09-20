@@ -40,7 +40,11 @@ x-simulator-service: &simulator-service
   networks:
     - internal
   healthcheck:
-    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health/ready >/dev/null || exit 1"]
+    test:
+      [
+        'CMD-SHELL',
+        'wget -qO- http://127.0.0.1:3000/health/ready >/dev/null || exit 1',
+      ]
     interval: 10s
     timeout: 3s
     retries: 5
@@ -56,9 +60,9 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "127.0.0.1:${DB_EXPOSE_PORT:-5432}:5432"
+      - '127.0.0.1:${DB_EXPOSE_PORT:-5432}:5432'
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-sgo} -d ${DB_NAME:-sgo}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-sgo} -d ${DB_NAME:-sgo}']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -66,63 +70,87 @@ services:
       - internal
     restart: unless-stopped
 
+  postgres-outbox-test:
+    image: postgres:17-alpine
+    profiles: ['tools']
+    environment:
+      POSTGRES_USER: sgo_test
+      POSTGRES_PASSWORD: outbox_test_only
+      POSTGRES_DB: sgo_outbox_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sgo_test -d sgo_outbox_test']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      - internal
+    restart: 'no'
+
   migrate:
     <<: *backend-service
-    command: ["node", "dist/apps/migrate/main.js"]
+    command: ['node', 'dist/apps/migrate/main.js']
     depends_on:
       postgres:
         condition: service_healthy
-    restart: "no"
+    restart: 'no'
 
   identity-seed:
     <<: *backend-service
-    profiles: ["tools"]
-    command: ["node", "dist/apps/identity-seed/main.js"]
+    profiles: ['tools']
+    command: ['node', 'dist/apps/identity-seed/main.js']
     environment:
       <<: *backend-environment
       AUTH_SEED_PASSWORD: ${AUTH_SEED_PASSWORD:?AUTH_SEED_PASSWORD must be set in Fase2/.env}
     depends_on:
       migrate:
         condition: service_completed_successfully
-    restart: "no"
+    restart: 'no'
 
   backend-tests:
     image: sgo-logic-backend-test:local
-    profiles: ["tools"]
+    profiles: ['tools']
     build:
       context: ./backend
       target: test
     environment:
       <<: *backend-environment
       NODE_ENV: test
-      RUN_DATABASE_E2E: "true"
-      TEST_DB_HOST: postgres
-      TEST_DB_PORT: 5432
-      TEST_DB_USER: ${DB_USER:-sgo}
-      TEST_DB_PASSWORD: ${DB_PASSWORD:-sgo_dev_password}
-    command: ["pnpm", "run", "test:e2e"]
+      RUN_OUTBOX_POSTGRES_E2E: 'true'
+      DB_HOST: postgres-outbox-test
+      DB_PORT: 5432
+      DB_USER: sgo_test
+      DB_PASSWORD: outbox_test_only
+      DB_NAME: sgo_outbox_test
+      DB_SSL: 'false'
+    command: ['pnpm', 'run', 'test:e2e']
     depends_on:
-      postgres:
+      postgres-outbox-test:
         condition: service_healthy
     networks:
       - internal
-    restart: "no"
+    restart: 'no'
 
   api:
     <<: *backend-service
-    command: ["node", "dist/apps/api/main.js"]
+    command: ['node', 'dist/apps/api/main.js']
     depends_on:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health/live >/dev/null || exit 1"]
+      test:
+        [
+          'CMD-SHELL',
+          'wget -qO- http://127.0.0.1:3000/health/live >/dev/null || exit 1',
+        ]
       interval: 10s
       timeout: 3s
       retries: 5
 
   worker:
     <<: *backend-service
-    command: ["node", "dist/apps/worker/main.js"]
+    command: ['node', 'dist/apps/worker/main.js']
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -138,7 +166,8 @@ services:
       - edge
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1"]
+      test:
+        ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1']
       interval: 10s
       timeout: 3s
       retries: 5
@@ -147,7 +176,7 @@ services:
   nginx:
     image: nginx:1.27-alpine
     ports:
-      - "${HTTP_PORT:-8080}:80"
+      - '${HTTP_PORT:-8080}:80'
     volumes:
       - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
@@ -159,7 +188,11 @@ services:
       - edge
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health >/dev/null || exit 1"]
+      test:
+        [
+          'CMD-SHELL',
+          'wget -qO- http://127.0.0.1/nginx-health >/dev/null || exit 1',
+        ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -167,7 +200,7 @@ services:
 
   payklik:
     <<: *simulator-service
-    command: ["node", "dist/apps/payklik/main.js"]
+    command: ['node', 'dist/apps/payklik/main.js']
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -175,7 +208,7 @@ services:
 
   logiexpress:
     <<: *simulator-service
-    command: ["node", "dist/apps/logiexpress/main.js"]
+    command: ['node', 'dist/apps/logiexpress/main.js']
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -183,7 +216,7 @@ services:
 
   sat:
     <<: *simulator-service
-    command: ["node", "dist/apps/sat/main.js"]
+    command: ['node', 'dist/apps/sat/main.js']
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -191,7 +224,7 @@ services:
 
   erp:
     <<: *simulator-service
-    command: ["node", "dist/apps/erp/main.js"]
+    command: ['node', 'dist/apps/erp/main.js']
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -199,7 +232,7 @@ services:
 
   pos:
     <<: *simulator-service
-    command: ["node", "dist/apps/pos/main.js"]
+    command: ['node', 'dist/apps/pos/main.js']
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -208,7 +241,7 @@ services:
 
   messaging:
     <<: *simulator-service
-    command: ["node", "dist/apps/messaging/main.js"]
+    command: ['node', 'dist/apps/messaging/main.js']
     environment:
       NODE_ENV: production
       PORT: 3000

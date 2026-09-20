@@ -18,14 +18,14 @@ El arranque correcto muestra `postgres`, `api`, `web`, `nginx` y los seis simula
 
 ## Direcciones
 
-| Recurso | Dirección |
-|---|---|
-| Aplicación | <http://localhost:8080> |
-| Estado del sistema | <http://localhost:8080/system/health> |
-| API liveness | <http://localhost:8080/api/health/live> |
-| API readiness | <http://localhost:8080/api/health/ready> |
-| Swagger | <http://localhost:8080/api/docs> |
-| PostgreSQL local | `127.0.0.1:5432` |
+| Recurso            | Dirección                                |
+| ------------------ | ---------------------------------------- |
+| Aplicación         | <http://localhost:8080>                  |
+| Estado del sistema | <http://localhost:8080/system/health>    |
+| API liveness       | <http://localhost:8080/api/health/live>  |
+| API readiness      | <http://localhost:8080/api/health/ready> |
+| Swagger            | <http://localhost:8080/api/docs>         |
+| PostgreSQL local   | `127.0.0.1:5432`                         |
 
 Nginx es la entrada HTTP pública. Los puertos internos `3000` de API y web no se exponen directamente.
 
@@ -107,22 +107,25 @@ Remove-Item Env:AUTH_SEED_PASSWORD
 
 El comando es idempotente: completa roles o el perfil del cliente que falten, pero no cambia la contraseña de una cuenta existente.
 
-| Correo | Rol |
-|---|---|
-| `cliente@megastore.com` | Cliente |
-| `atencion@megastore.com` | Atención telefónica |
-| `inventario@megastore.com` | Inventario |
-| `logistica@megastore.com` | Logística |
-| `finanzas@megastore.com` | Finanzas |
-| `admin@megastore.com` | Administración |
+| Correo                     | Rol                 |
+| -------------------------- | ------------------- |
+| `cliente@megastore.com`    | Cliente             |
+| `atencion@megastore.com`   | Atención telefónica |
+| `inventario@megastore.com` | Inventario          |
+| `logistica@megastore.com`  | Logística           |
+| `finanzas@megastore.com`   | Finanzas            |
+| `admin@megastore.com`      | Administración      |
 
 El access token se entrega en la respuesta de inicio o renovación. El refresh token solamente viaja en una cookie `HttpOnly`, se rota en cada uso y nunca debe guardarse en el frontend.
 
-Ejecutar las pruebas de autenticación contra un PostgreSQL temporal:
+Ejecutar las pruebas e2e del backend contra un PostgreSQL temporal y aislado:
 
 ```powershell
 docker compose --profile tools run --rm --build backend-tests
+docker compose --profile tools rm -f -s postgres-outbox-test
 ```
+
+`backend-tests` usa exclusivamente el servicio `postgres-outbox-test`, con almacenamiento `tmpfs` efímero y la base `sgo_outbox_test`; no apunta al volumen persistente de desarrollo. La suite aplica las migraciones en esa base descartable y verifica reclamos concurrentes, recuperación tras lease vencido/reinicio, deduplicación, rollback de transacción, reproceso idempotente y ocultamiento de payload sensible. El segundo comando detiene y elimina únicamente el contenedor de pruebas para descartar su base temporal.
 
 ## Reglas de implementación
 
