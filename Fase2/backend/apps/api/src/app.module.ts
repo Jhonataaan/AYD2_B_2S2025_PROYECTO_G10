@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from '@sgo/database';
 import { environmentValidationSchema, PlatformModule } from '@sgo/platform';
 import { LoggerModule } from 'nestjs-pino';
+import { PosSimulatorAdminModule } from './admin/pos-simulator/pos-simulator-admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CartModule } from './cart/cart.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
@@ -30,6 +31,7 @@ import { SupportModule } from './support/support.module.js';
     CatalogModule,
     CartModule,
     SupportModule,
+    PosSimulatorAdminModule,
   ],
 })
 export class AppModule {}
