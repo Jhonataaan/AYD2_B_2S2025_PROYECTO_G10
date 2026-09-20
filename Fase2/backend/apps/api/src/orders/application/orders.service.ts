@@ -427,7 +427,7 @@ export class OrdersService implements OrderUseCases {
         ],
       );
     } catch {
-      // No falla la vista si la tabla de registro de auditoría está ausente o falla
+      // No falla la vista si la tabla de registro de auditoría está ausente o falla  
     }
 
     return order;

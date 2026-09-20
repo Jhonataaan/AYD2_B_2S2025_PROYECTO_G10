@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { OrderStatus, PaginatedOrdersResultDto } from './types';
+import type { OrderStatus, OrderSummaryDto, PaginatedOrdersResultDto } from './types';
 import { useSession } from '../features/auth';
 import { apiClient } from '@/app/shared/http/api-client';
 import axios from 'axios';
@@ -19,25 +19,18 @@ const FILTER_OPTIONS: { label: string; value: OrderStatus | 'ALL' }[] = [
   { label: 'Canceladas', value: 'CANCELED' },
 ];
 
-type OrdersRequestState =
-  | { key: string; status: 'success'; data: PaginatedOrdersResultDto }
-  | { key: string; status: 'error'; error: string };
-
 export default function OrdersPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useSession();
 
+  const [orders, setOrders] = useState<OrderSummaryDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'ALL'>('ALL');
   const [page, setPage] = useState(1);
-  const [retryCount, setRetryCount] = useState(0);
-  const [requestState, setRequestState] = useState<OrdersRequestState | null>(null);
-  const requestKey = JSON.stringify([statusFilter, page, retryCount]);
-  const currentRequest = requestState?.key === requestKey ? requestState : null;
-  const loading = currentRequest === null;
-  const error = currentRequest?.status === 'error' ? currentRequest.error : null;
-  const orders = currentRequest?.status === 'success' ? currentRequest.data.items : [];
-  const totalPages = currentRequest?.status === 'success' ? currentRequest.data.totalPages : 1;
-  const totalCount = currentRequest?.status === 'success' ? currentRequest.data.total : 0;
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -49,6 +42,8 @@ export default function OrdersPage() {
     if (!isAuthenticated) return;
 
     let isMounted = true;
+    setLoading(true);
+    setError(null);
 
     const params: Record<string, string | number> = {
       page,
@@ -62,20 +57,25 @@ export default function OrdersPage() {
       .get<PaginatedOrdersResultDto>('/customers/me/orders', { params })
       .then((res) => {
         if (!isMounted) return;
-        setRequestState({ key: requestKey, status: 'success', data: res.data });
+        setOrders(res.data.items);
+        setTotalPages(res.data.totalPages);
+        setTotalCount(res.data.total);
       })
       .catch((err) => {
         if (!isMounted) return;
         const msg = axios.isAxiosError(err)
           ? err.response?.data?.detail || err.response?.data?.message || err.message
           : (err as Error).message || 'Error al cargar las órdenes';
-        setRequestState({ key: requestKey, status: 'error', error: msg });
+        setError(msg);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
       });
 
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated, statusFilter, page, requestKey]);
+  }, [isAuthenticated, statusFilter, page]);
 
   if (authLoading) {
     return (
@@ -135,7 +135,7 @@ export default function OrdersPage() {
         <div className="p-4 mb-6 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between">
           <span>{error}</span>
           <button
-            onClick={() => setRetryCount((count) => count + 1)}
+            onClick={() => setPage((p) => p)}
             className="underline font-medium hover:text-rose-950 text-xs ml-4"
           >
             Reintentar

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { OrderStatus, OrderSummaryDto, PaginatedOrdersResultDto } from '../../orders/types';
 import { RoleGuard } from '../../features/auth';
@@ -22,25 +22,6 @@ const STATUS_OPTIONS: { label: string; value: OrderStatus | '' }[] = [
   { label: 'Reembolsada (REFUNDED)', value: 'REFUNDED' },
 ];
 
-function fetchSupportOrders(
-  searchPage: number,
-  queryInput: string,
-  selectedStatus: OrderStatus | '',
-) {
-  const params: Record<string, string | number> = {
-    page: searchPage,
-    limit: 10,
-  };
-  if (queryInput.trim()) {
-    params.query = queryInput.trim();
-  }
-  if (selectedStatus) {
-    params.status = selectedStatus;
-  }
-
-  return apiClient.get<PaginatedOrdersResultDto>('/support/orders', { params });
-}
-
 export default function SupportOrdersPage() {
   return (
     <RoleGuard allowedRoles={['CALL_CENTER', 'ADMIN']}>
@@ -57,53 +38,46 @@ function SupportOrdersScreen() {
   const [results, setResults] = useState<OrderSummaryDto[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const applyResults = useCallback((data: PaginatedOrdersResultDto) => {
-    setResults(data.items);
-    setTotal(data.total);
-    setTotalPages(data.totalPages);
-    setPage(data.page);
-  }, []);
-
-  const applyError = useCallback((err: unknown) => {
-    const msg = axios.isAxiosError(err)
-      ? err.response?.data?.detail || err.response?.data?.message || err.message
-      : (err as Error).message || 'Error al buscar órdenes en soporte';
-    setError(msg);
-  }, []);
 
   const performSearch = (searchPage = 1) => {
     setLoading(true);
     setError(null);
 
-    fetchSupportOrders(searchPage, queryInput, selectedStatus)
-      .then((res) => applyResults(res.data))
-      .catch(applyError)
+    const params: Record<string, string | number> = {
+      page: searchPage,
+      limit: 10,
+    };
+    if (queryInput.trim()) {
+      params.query = queryInput.trim();
+    }
+    if (selectedStatus) {
+      params.status = selectedStatus;
+    }
+
+    apiClient
+      .get<PaginatedOrdersResultDto>('/support/orders', { params })
+      .then((res) => {
+        setResults(res.data.items);
+        setTotal(res.data.total);
+        setTotalPages(res.data.totalPages);
+        setPage(res.data.page);
+      })
+      .catch((err) => {
+        const msg = axios.isAxiosError(err)
+          ? err.response?.data?.detail || err.response?.data?.message || err.message
+          : (err as Error).message || 'Error al buscar órdenes en soporte';
+        setError(msg);
+      })
       .finally(() => {
         setLoading(false);
       });
   };
 
   useEffect(() => {
-    let isMounted = true;
-
-    fetchSupportOrders(1, '', '')
-      .then((res) => {
-        if (isMounted) applyResults(res.data);
-      })
-      .catch((err) => {
-        if (isMounted) applyError(err);
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [applyError, applyResults]);
+    performSearch(1);
+  }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, use } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { OrderDto } from '../../../orders/types';
 import { RoleGuard } from '../../../features/auth';
 import { apiClient } from '@/app/shared/http/api-client';
@@ -19,18 +20,21 @@ export default function SupportOrderDetailPage({ params }: PageProps) {
 
   return (
     <RoleGuard allowedRoles={['CALL_CENTER', 'ADMIN']}>
-      <SupportOrderDetailScreen key={orderId} orderId={orderId} />
+      <SupportOrderDetailScreen orderId={orderId} />
     </RoleGuard>
   );
 }
 
 function SupportOrderDetailScreen({ orderId }: { orderId: string }) {
+  const router = useRouter();
   const [order, setOrder] = useState<OrderDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
+    setLoading(true);
+    setError(null);
 
     apiClient
       .get<OrderDto>(`/support/orders/${encodeURIComponent(orderId)}`)

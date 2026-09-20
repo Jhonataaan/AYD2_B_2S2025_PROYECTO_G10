@@ -14,10 +14,6 @@ interface PageProps {
   params: Promise<{ orderId: string }>;
 }
 
-type OrderRequestState =
-  | { key: string; status: 'success'; data: OrderDto }
-  | { key: string; status: 'error'; error: string };
-
 export default function OrderDetailPage({ params }: PageProps) {
   const resolvedParams = use(params);
   const orderId = resolvedParams.orderId;
@@ -25,13 +21,9 @@ export default function OrderDetailPage({ params }: PageProps) {
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useSession();
 
-  const [retryCount, setRetryCount] = useState(0);
-  const [requestState, setRequestState] = useState<OrderRequestState | null>(null);
-  const requestKey = JSON.stringify([orderId, retryCount]);
-  const currentRequest = requestState?.key === requestKey ? requestState : null;
-  const loading = currentRequest === null;
-  const order = currentRequest?.status === 'success' ? currentRequest.data : null;
-  const error = currentRequest?.status === 'error' ? currentRequest.error : null;
+  const [order, setOrder] = useState<OrderDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -43,25 +35,30 @@ export default function OrderDetailPage({ params }: PageProps) {
     if (!isAuthenticated || !orderId) return;
 
     let isMounted = true;
+    setLoading(true);
+    setError(null);
 
     apiClient
       .get<OrderDto>(`/orders/${encodeURIComponent(orderId)}`)
       .then((res) => {
         if (!isMounted) return;
-        setRequestState({ key: requestKey, status: 'success', data: res.data });
+        setOrder(res.data);
       })
       .catch((err) => {
         if (!isMounted) return;
         const msg = axios.isAxiosError(err)
           ? err.response?.data?.detail || err.response?.data?.message || err.message
           : (err as Error).message || 'Error al cargar el detalle de la orden';
-        setRequestState({ key: requestKey, status: 'error', error: msg });
+        setError(msg);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
       });
 
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated, orderId, requestKey]);
+  }, [isAuthenticated, orderId]);
 
   if (authLoading || loading) {
     return (
@@ -88,7 +85,7 @@ export default function OrderDetailPage({ params }: PageProps) {
           </p>
           <div className="flex justify-center gap-3">
             <button
-              onClick={() => setRetryCount((count) => count + 1)}
+              onClick={() => router.refresh()}
               className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
             >
               Reintentar
