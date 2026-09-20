@@ -9,6 +9,7 @@ import { CartModule } from './cart/cart.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { SupportModule } from './support/support.module.js';
 
 @Module({
@@ -31,6 +32,7 @@ import { SupportModule } from './support/support.module.js';
     AuthModule,
     CatalogModule,
     CartModule,
+    OrdersModule,
     SupportModule,
     PosSimulatorAdminModule,
     InventoryModule,
