@@ -6,6 +6,7 @@ export * from './cart/cart-snapshot.js';
 export * from './cart/cart.contracts.js';
 export * from './support/support.contracts.js';
 export * from './inventory/inventory-reservation.port.js';
+export * from './inventory/inventory.contracts.js';
 export * from './payments/payment.port.js';
 export * from './fiscal/fiscal.port.js';
 export * from './logistics/logistics-provider.port.js';

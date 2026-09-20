@@ -16,7 +16,7 @@ const ALL_NAVIGATION: NavItem[] = [
   { href: '/products', label: 'Tienda', roles: ['CLIENT', 'CALL_CENTER', 'LOGISTICS', 'ADMIN'] },
   { href: '/orders', label: 'Mis pedidos', roles: ['CLIENT', 'CALL_CENTER', 'LOGISTICS', 'FINANCE', 'ADMIN'] },
   { href: '/support/customers', label: 'Atención de clientes', roles: ['CALL_CENTER', 'ADMIN'] },
-  { href: '/operations/inventory', label: 'Inventario / Logística', roles: ['LOGISTICS', 'ADMIN'] },
+  { href: '/operations/inventory', label: 'Inventario / Logística', roles: ['INVENTORY', 'LOGISTICS', 'ADMIN'] },
   { href: '/finance/audit', label: 'Finanzas / Auditoría', roles: ['FINANCE', 'ADMIN'] },
   { href: '/admin/simulators', label: 'Administración', roles: ['ADMIN'] },
 ];
@@ -24,6 +24,7 @@ const ALL_NAVIGATION: NavItem[] = [
 const ROLE_BADGES: Record<string, { label: string; color: string }> = {
   CLIENT: { label: 'Cliente', color: 'bg-slate-100 text-slate-800' },
   CALL_CENTER: { label: 'Atención', color: 'bg-purple-100 text-purple-800' },
+  INVENTORY: { label: 'Inventario', color: 'bg-cyan-100 text-cyan-800' },
   LOGISTICS: { label: 'Logística', color: 'bg-amber-100 text-amber-800' },
   FINANCE: { label: 'Finanzas', color: 'bg-emerald-100 text-emerald-800' },
   ADMIN: { label: 'Admin', color: 'bg-rose-100 text-rose-800' },
