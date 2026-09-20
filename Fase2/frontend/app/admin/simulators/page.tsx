@@ -1,7 +1,29 @@
 'use client';
 
+import Link from 'next/link';
 import React from 'react';
 import { RoleGuard } from '../../features/auth';
+
+interface SimulatorCard {
+  name: string;
+  status: string;
+  desc: string;
+  href?: string;
+}
+
+const SIMULATORS: SimulatorCard[] = [
+  { name: 'PayKlik', status: 'Activo', desc: 'Pasarela de pagos REST (800ms - 5s latencia)' },
+  { name: 'LogiExpress', status: 'Activo', desc: 'Emisión de guías (1/50 timeout rate)' },
+  { name: 'SAT', status: 'Activo', desc: 'Facturación FEL asíncrona (CUI + Serie)' },
+  { name: 'ERP AS/400', status: 'Activo', desc: 'Sincronización batch cada 30 min (CSV/XML)' },
+  {
+    name: 'POS (32 Tiendas)',
+    status: 'Activo',
+    desc: 'Eventos hacia terminales de tienda',
+    href: '/admin/simulators/pos',
+  },
+  { name: 'Messaging', status: 'Activo', desc: 'Notificaciones SMS, Email y Push desacopladas' },
+];
 
 export default function AdminSimulatorsPage() {
   return (
@@ -20,24 +42,32 @@ export default function AdminSimulatorsPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[
-            { name: 'PayKlik', status: 'Activo', desc: 'Pasarela de pagos REST (800ms - 5s latencia)' },
-            { name: 'LogiExpress', status: 'Activo', desc: 'Emisión de guías (1/50 timeout rate)' },
-            { name: 'SAT', status: 'Activo', desc: 'Facturación FEL asíncrona (CUI + Serie)' },
-            { name: 'ERP AS/400', status: 'Activo', desc: 'Sincronización batch cada 30 min (CSV/XML)' },
-            { name: 'POS (32 Tiendas)', status: 'Activo', desc: 'Eventos hacia terminales de tienda' },
-            { name: 'Messaging', status: 'Activo', desc: 'Notificaciones SMS, Email y Push desacopladas' },
-          ].map((sim) => (
-            <div key={sim.name} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900">{sim.name}</h2>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                  {sim.status}
-                </span>
+          {SIMULATORS.map((sim) => {
+            const card = (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-slate-900">{sim.name}</h2>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    {sim.status}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">{sim.desc}</p>
+                {sim.href && (
+                  <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-rose-700">
+                    Abrir control técnico →
+                  </p>
+                )}
               </div>
-              <p className="mt-2 text-xs text-slate-500">{sim.desc}</p>
-            </div>
-          ))}
+            );
+
+            return sim.href ? (
+              <Link key={sim.name} href={sim.href}>
+                {card}
+              </Link>
+            ) : (
+              <div key={sim.name}>{card}</div>
+            );
+          })}
         </div>
       </div>
     </RoleGuard>
