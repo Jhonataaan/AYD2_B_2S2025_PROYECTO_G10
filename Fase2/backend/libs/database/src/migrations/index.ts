@@ -6,6 +6,7 @@ import { CreateSupportTables1789003000000 } from './1789003000000-create-support
 import { AddSessionTokenFamily1789003100000 } from './1789003100000-add-session-token-family.js';
 import { CompleteSessionRotationColumns1789003200000 } from './1789003200000-complete-session-rotation-columns.js';
 import { CreateInventoryTables1789003300000 } from './1789003300000-create-inventory-tables.js';
+import { CreateOrderTables1789003400000 } from './1789003400000-create-order-tables.js';
 import { CreateOutboxEvents1789003400000 } from './1789003400000-create-outbox-events.js';
 import { UpgradeOutboxEventsToJobs1789003500000 } from './1789003500000-upgrade-outbox-events-to-jobs.js';
 import { AddOutboxReprocessSupport1789003600000 } from './1789003600000-add-outbox-reprocess-support.js';
@@ -19,6 +20,7 @@ export const MODULE_MIGRATIONS = [
   AddSessionTokenFamily1789003100000,
   CompleteSessionRotationColumns1789003200000,
   CreateInventoryTables1789003300000,
+  CreateOrderTables1789003400000,
   CreateOutboxEvents1789003400000,
   UpgradeOutboxEventsToJobs1789003500000,
   AddOutboxReprocessSupport1789003600000,
@@ -33,6 +35,7 @@ export {
   AddSessionTokenFamily1789003100000,
   CompleteSessionRotationColumns1789003200000,
   CreateInventoryTables1789003300000,
+  CreateOrderTables1789003400000,
   CreateOutboxEvents1789003400000,
   UpgradeOutboxEventsToJobs1789003500000,
   AddOutboxReprocessSupport1789003600000,

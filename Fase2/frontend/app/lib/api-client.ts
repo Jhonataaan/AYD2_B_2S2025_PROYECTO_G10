@@ -1,8 +1,11 @@
+import { useSessionStore } from '../features/auth/session/model/session.store';
+
 export async function apiFetch<T = unknown>(
   url: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('sgo_access_token') : null;
+  const storeToken = useSessionStore.getState().accessToken;
+  const token = storeToken || (typeof window !== 'undefined' ? localStorage.getItem('sgo_access_token') : null);
   const headers = new Headers(options.headers || {});
 
   if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
