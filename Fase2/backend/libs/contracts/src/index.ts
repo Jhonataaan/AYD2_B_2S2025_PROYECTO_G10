@@ -10,6 +10,7 @@ export * from './inventory/inventory.contracts.js';
 export * from './payments/payment.port.js';
 export * from './payments/payment-provider.port.js';
 export * from './payments/payment-provider.errors.js';
+export * from './payments/payment.contracts.js';
 export * from './fiscal/fiscal.port.js';
 export * from './logistics/logistics-provider.port.js';
 export * from './notifications/notification.port.js';

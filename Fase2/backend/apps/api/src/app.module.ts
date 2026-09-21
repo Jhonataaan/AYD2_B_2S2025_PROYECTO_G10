@@ -16,6 +16,7 @@ import { CheckoutModule } from './checkout/checkout.module.js';
 import { SupportModule } from './support/support.module.js';
 import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
     InventoryModule,
     OutboxAdminModule,
     NotificationsModule,
+    PaymentsModule,
   ],
 })
 export class AppModule {}
