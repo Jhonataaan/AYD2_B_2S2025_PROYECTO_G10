@@ -11,6 +11,7 @@ import { CreateOutboxEvents1789003400000 } from './1789003400000-create-outbox-e
 import { UpgradeOutboxEventsToJobs1789003500000 } from './1789003500000-upgrade-outbox-events-to-jobs.js';
 import { AddOutboxReprocessSupport1789003600000 } from './1789003600000-add-outbox-reprocess-support.js';
 import { CreateNotificationTables1789003700000 } from './1789003700000-create-notification-tables.js';
+import { CreateCheckoutAndOutboxTables1789003500000 } from './1789003500000-create-checkout-and-outbox-tables.js';
 
 export const MODULE_MIGRATIONS = [
   CreateModuleSchemas1789002602325,
@@ -24,6 +25,7 @@ export const MODULE_MIGRATIONS = [
   CreateOrderTables1789003400000,
   CreateOutboxEvents1789003400000,
   UpgradeOutboxEventsToJobs1789003500000,
+  CreateCheckoutAndOutboxTables1789003500000,
   AddOutboxReprocessSupport1789003600000,
   CreateNotificationTables1789003700000,
 ];
@@ -42,4 +44,5 @@ export {
   UpgradeOutboxEventsToJobs1789003500000,
   AddOutboxReprocessSupport1789003600000,
   CreateNotificationTables1789003700000,
+  CreateCheckoutAndOutboxTables1789003500000,
 };

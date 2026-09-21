@@ -318,7 +318,7 @@ export class OrdersService implements OrderUseCases {
     }[] = await this.dataSource.query(
       `SELECT "id", "order_number", "customer_id", "status", "updated_at"
          FROM "orders"."orders"
-         WHERE "id" = $1 OR "order_number" = $1
+         WHERE "id"::text = $1 OR "order_number" = $1
          LIMIT 1`,
       [orderId],
     );
@@ -575,7 +575,7 @@ export class OrdersService implements OrderUseCases {
     idOrNumber: string,
   ): Promise<OrderDto | null> {
     const orderRows: OrderRow[] = await this.dataSource.query(
-      `SELECT * FROM "orders"."orders" WHERE "id" = $1 OR "order_number" = $1 LIMIT 1`,
+      `SELECT * FROM "orders"."orders" WHERE "id"::text = $1 OR "order_number" = $1 LIMIT 1`,
       [idOrNumber],
     );
     if (!orderRows || orderRows.length === 0) {

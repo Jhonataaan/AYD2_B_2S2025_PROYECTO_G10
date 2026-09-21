@@ -15,3 +15,4 @@ export * from './notifications/notification.contracts.js';
 export * from './erp/erp-export.port.js';
 export * from './pos-simulator/pos-simulator.contracts.js';
 export * from './orders/order.contracts.js';
+export * from './orders/checkout.contracts.js';
