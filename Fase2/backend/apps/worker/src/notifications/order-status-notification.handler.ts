@@ -42,6 +42,9 @@ const ORDER_STATUSES = new Set([
 
 @Injectable()
 export class OrderStatusNotificationHandler implements OutboxJobHandler {
+  // TODO: Agregar el contrato/handler de incidencia cuando el módulo
+  // propietario exponga su evento de negocio; este handler solo procesa cambios
+  // de estado de orden.
   readonly jobType = ORDER_STATUS_NOTIFICATION_JOB_TYPE;
 
   constructor(
@@ -71,6 +74,7 @@ export class OrderStatusNotificationHandler implements OutboxJobHandler {
       SMS: preferences.smsEnabled,
       PUSH: preferences.pushEnabled,
     };
+    const failedChannels: OutboxJobError[] = [];
 
     for (const channel of NOTIFICATION_CHANNELS) {
       if (context.signal.aborted) {
@@ -135,10 +139,15 @@ export class OrderStatusNotificationHandler implements OutboxJobHandler {
           finalFailure ? 'FAILED' : 'PENDING',
           safeError.code,
         );
-        throw safeError;
+        failedChannels.push(safeError);
+        continue;
       }
 
       await this.deliveryStore.markSent(idempotencyKey);
+    }
+
+    if (failedChannels.length > 0) {
+      throw failedChannels[0];
     }
   }
 

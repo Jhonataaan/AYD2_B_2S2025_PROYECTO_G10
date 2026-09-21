@@ -38,7 +38,7 @@ La lectura del panel usa `OutboxJobEntity` y `Repository.findAndCount` mediante 
 
 `GET /admin/outbox/jobs/:jobId` devuelve un detalle allowlisted (incluido `payloadVersion`, vencimiento del lease, timestamps y último error) sin `leaseToken` ni `deduplicationKey`. El cuerpo `payload` se deja fuera deliberadamente: la columna acepta JSON arbitrario y la librería aún no tiene esquemas seguros por `jobType` y versión; una redacción genérica basada en nombres de campo no garantiza anonimizar datos anidados o con nombres desconocidos.
 
-> TODO (SGO2-20 / primer consumidor): cuando PayKlik u otro consumidor registre el contrato real de su evento Outbox, añadir un proyector allowlisted y validado por `(jobType, payloadVersion)`, con pruebas de campos sensibles, campos desconocidos y versiones no soportadas. Hasta entonces el detalle debe seguir omitiendo el cuerpo; nunca sustituir este TODO por exposición del JSON crudo.
+> TODO: cuando PayKlik u otro consumidor registre el contrato real de su evento Outbox, añadir un proyector allowlisted y validado por `(jobType, payloadVersion)`, con pruebas de campos sensibles, campos desconocidos y versiones no soportadas. Hasta entonces el detalle debe seguir omitiendo el cuerpo; nunca sustituir este TODO por exposición del JSON crudo.
 
 `GET /admin/outbox/metrics` entrega en una consulta agregada TypeORM contadores de `PENDING`, `RETRY_SCHEDULED` y `DEAD_LETTER`, `oldestActiveJobCreatedAt` y `asOf`. El job activo más antiguo se determina entre `PENDING`, `PROCESSING` y `RETRY_SCHEDULED`; los estados terminales no inflan la edad del backlog. La UI calcula la edad usando ambos timestamps devueltos.
 

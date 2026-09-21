@@ -471,6 +471,9 @@ export class OrdersService implements OrderUseCases {
     return order;
   }
 
+  // TODO: Invocar esta operación desde los flujos productivos
+  // propietarios de cada transición. Para pagos, conectarla al resultado final
+  // APPROVED de pagos; no emitir al crear la orden ni ante REJECTED/UNKNOWN.
   async transitionOrderStatus(
     orderId: string,
     newStatus: OrderStatus,

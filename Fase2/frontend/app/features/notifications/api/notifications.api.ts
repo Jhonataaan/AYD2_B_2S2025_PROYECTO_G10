@@ -1,6 +1,7 @@
 import { apiClient } from '../../../shared/http/api-client';
 import type {
   NotificationHistoryPage,
+  NotificationHistoryFilters,
   NotificationPreferences,
   NotificationPreferencesInput,
 } from '../model/notifications.types';
@@ -8,7 +9,7 @@ import type {
 export async function fetchNotificationHistory(
   page: number,
   limit: number,
-  orderId?: string,
+  filters: NotificationHistoryFilters = {},
 ): Promise<NotificationHistoryPage> {
   const { data } = await apiClient.get<NotificationHistoryPage>(
     '/account/notifications',
@@ -16,7 +17,7 @@ export async function fetchNotificationHistory(
       params: {
         page,
         limit,
-        ...(orderId ? { orderId } : {}),
+        ...filters,
       },
     },
   );

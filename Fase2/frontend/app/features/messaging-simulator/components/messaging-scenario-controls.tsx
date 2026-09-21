@@ -189,7 +189,7 @@ export function MessagingScenarioControls({
             type="button"
             onClick={() => void handleApply()}
             disabled={!canApply || isApplying || isResetting}
-            className="rounded-lg bg-rose-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isApplying ? 'Aplicando…' : 'Aplicar escenario'}
           </button>

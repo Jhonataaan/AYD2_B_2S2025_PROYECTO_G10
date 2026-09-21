@@ -40,6 +40,12 @@ export class NotificationsService {
     if (query.orderId) {
       where.orderId = query.orderId;
     }
+    if (query.channel) {
+      where.channel = query.channel;
+    }
+    if (query.status) {
+      where.status = query.status;
+    }
 
     const [records, total] = await this.historyRepository.findAndCount({
       where,

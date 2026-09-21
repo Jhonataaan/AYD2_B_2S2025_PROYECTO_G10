@@ -68,22 +68,28 @@ export function MessagingSimulatorPanel() {
             Los cambios se aplican solo al canal seleccionado.
           </p>
         </div>
-        <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Canal de mensajería">
-          {MESSAGING_CHANNELS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setChannel(value)}
-              aria-pressed={value === channel}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                value === channel
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {value}
-            </button>
-          ))}
+        <div className="mb-5 flex justify-end">
+          <div
+            className="flex w-full flex-wrap justify-center gap-2 sm:w-1/2"
+            role="group"
+            aria-label="Canal de mensajería"
+          >
+            {MESSAGING_CHANNELS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setChannel(value)}
+                aria-pressed={value === channel}
+                className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                  value === channel
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {value}
+              </button>
+            ))}
+          </div>
         </div>
         <MessagingScenarioControls
           key={channel}

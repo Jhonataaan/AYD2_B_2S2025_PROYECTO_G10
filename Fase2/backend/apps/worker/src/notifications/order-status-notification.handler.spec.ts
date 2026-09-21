@@ -125,21 +125,41 @@ describe('OrderStatusNotificationHandler', () => {
     expect(store.markSent).toHaveBeenCalledTimes(3);
   });
 
-  it('records an intermediate failure as pending and lets the Outbox retry', async () => {
+  it('continues other channels and retries only the failed channel', async () => {
     const send = vi
       .fn()
-      .mockRejectedValue(new OutboxJobError('PROVIDER_TIMEOUT'));
-    const { handler, store } = makeHandler({ send });
+      .mockRejectedValueOnce(new OutboxJobError('PROVIDER_TIMEOUT'))
+      .mockResolvedValue(undefined);
+    const beginAttempt = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true);
+    const { handler, store } = makeHandler({ send, beginAttempt });
 
     await expect(
       handler.handle(job, { signal: new AbortController().signal }),
     ).rejects.toMatchObject({ code: 'PROVIDER_TIMEOUT' });
 
+    expect(send).toHaveBeenCalledTimes(3);
     expect(store.markFailed).toHaveBeenCalledWith(
       `notification:${job.id}:EMAIL`,
       'PENDING',
       'PROVIDER_TIMEOUT',
     );
+
+    await handler.handle(job, { signal: new AbortController().signal });
+
+    expect(send).toHaveBeenCalledTimes(4);
+    expect(send).toHaveBeenNthCalledWith(
+      4,
+      expect.objectContaining({ channel: 'EMAIL' }),
+      expect.objectContaining({ idempotencyKey: `notification:${job.id}:EMAIL` }),
+    );
+    expect(store.markSent).toHaveBeenCalledTimes(3);
   });
 
   it('marks the channel failed on the last retry in the current cycle', async () => {

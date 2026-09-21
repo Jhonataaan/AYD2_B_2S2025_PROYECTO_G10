@@ -7,6 +7,7 @@ import { useNotificationHistory } from '../hooks/use-notification-history';
 import type {
   NotificationChannel,
   NotificationDeliveryStatus,
+  NotificationHistoryFilters,
   NotificationHistoryItem,
 } from '../model/notifications.types';
 
@@ -42,9 +43,27 @@ export function NotificationHistoryCard({
   orderId,
 }: NotificationHistoryCardProps = {}) {
   const [page, setPage] = useState(1);
-  const { history, isLoading, isFetching, error, refetch } =
-    useNotificationHistory(page, orderId);
+  const [channelFilter, setChannelFilter] = useState<
+    NotificationChannel | 'ALL'
+  >('ALL');
+  const [statusFilter, setStatusFilter] = useState<
+    NotificationDeliveryStatus | 'ALL'
+  >('ALL');
   const isOrderHistory = Boolean(orderId);
+  const filters: NotificationHistoryFilters = {
+    ...(orderId ? { orderId } : {}),
+    ...(channelFilter !== 'ALL' ? { channel: channelFilter } : {}),
+    ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
+  };
+  const { history, isLoading, isFetching, error, refetch } =
+    useNotificationHistory(page, filters);
+  const hasActiveFilters = channelFilter !== 'ALL' || statusFilter !== 'ALL';
+
+  function clearFilters() {
+    setChannelFilter('ALL');
+    setStatusFilter('ALL');
+    setPage(1);
+  }
 
   function changePage(nextPage: number) {
     setPage(Math.max(1, Math.min(nextPage, history?.totalPages ?? 1)));
@@ -74,6 +93,58 @@ export function NotificationHistoryCard({
           {isFetching ? 'Actualizando…' : 'Actualizar'}
         </button>
       </div>
+
+      {!isOrderHistory && (
+        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          <label className="text-xs font-semibold text-slate-600">
+            Canal
+            <select
+              value={channelFilter}
+              onChange={(event) => {
+                setChannelFilter(event.target.value as NotificationChannel | 'ALL');
+                setPage(1);
+              }}
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+            >
+              <option value="ALL">Todos los canales</option>
+              {Object.entries(CHANNEL_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-slate-600">
+            Estado
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(
+                  event.target.value as NotificationDeliveryStatus | 'ALL',
+                );
+                setPage(1);
+              }}
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+            >
+              <option value="ALL">Todos los estados</option>
+              {Object.entries(STATUS_PRESENTATION).map(([value, presentation]) => (
+                <option key={value} value={value}>
+                  {presentation.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div
@@ -139,6 +210,19 @@ export function NotificationHistoryCard({
             </div>
           </div>
         </>
+      ) : hasActiveFilters ? (
+        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
+          <p className="text-sm font-semibold text-slate-800">
+            No hay notificaciones con esos filtros
+          </p>
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="mt-2 text-xs font-semibold text-blue-700 underline underline-offset-2"
+          >
+            Limpiar filtros
+          </button>
+        </div>
       ) : (
         <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
           <p className="text-sm font-semibold text-slate-800">

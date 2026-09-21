@@ -76,6 +76,23 @@ describe('NotificationsService', () => {
     expect(result.items[0]).not.toHaveProperty('payload');
   });
 
+  it('filters history by channel and status without removing user scope', async () => {
+    const query = {
+      channel: 'SMS',
+      status: 'FAILED',
+      page: 1,
+      limit: 10,
+    } as NotificationHistoryQueryDto;
+
+    await service.getHistory('user-1', query);
+
+    expect(historyRepository.findAndCount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'user-1', channel: 'SMS', status: 'FAILED' },
+      }),
+    );
+  });
+
   it('returns privacy-conscious channel defaults when no preferences exist', async () => {
     await expect(service.getPreferences('user-1')).resolves.toEqual({
       email: true,

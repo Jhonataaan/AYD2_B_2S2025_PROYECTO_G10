@@ -48,6 +48,12 @@ El ciclo funciona así:
 
 Las sentencias que necesitan bloqueo, cambios atómicos o fencing viven en `libs/outbox/src/infrastructure/postgres/outbox-worker.queries.ts`. Las lecturas administrativas simples usan entidades y repositorios TypeORM. El helper `extractReturnedRows` adapta el formato de TypeORM 1.1.1 para `UPDATE`/`DELETE` (`[rows, rowCount]`) y el formato directo de `SELECT`/`INSERT`; las pruebas cubren ambos.
 
+## Entrega de notificaciones por canal
+
+El handler de cambios de estado consulta las preferencias y procesa cada canal habilitado con una clave de idempotencia propia (`notification:<jobId>:<channel>`). Si falla un envío, registra el estado y el código sanitizado de ese canal, pero continúa intentando los demás canales habilitados. Al terminar, propaga el fallo a Outbox para que programe el reintento. En la siguiente ejecución, los canales ya marcados `SENT` se omiten y se vuelve a intentar únicamente los que siguen pendientes; así un fallo temporal en un canal no retrasa el primer intento de los otros ni duplica los ya aceptados.
+
+Si el destinatario no tiene un dato requerido para un canal (por ejemplo, teléfono para SMS), el historial registra `RECIPIENT_UNAVAILABLE` para ese canal y el handler continúa con los demás. Una cancelación por `AbortSignal` interrumpe el procesamiento para respetar el apagado ordenado del worker.
+
 ## Panel técnico y API administrativa
 
 Los endpoints están bajo `/admin/outbox` y requieren JWT y rol `ADMIN`:
@@ -64,7 +70,7 @@ Un reproceso reinicia `attempts_in_cycle`, mantiene `attempt_count`, los intento
 
 El detalle muestra `payloadVersion` y metadatos, pero omite el cuerpo JSON. Actualmente la columna acepta JSON arbitrario y no existen esquemas seguros para todos los tipos/versiones. Una redacción genérica basada en nombres de campos no garantiza eliminar datos sensibles anidados o desconocidos.
 
-**TODO (SGO2-20 / primer consumidor):** cuando PayKlik u otro consumidor defina el contrato real del payload, incorporar un proyector allowlisted por `(jobType, payloadVersion)` y probar campos sensibles, desconocidos y versiones no soportadas. Hasta entonces, no devolver el JSON original.
+**TODO:** cuando PayKlik u otro consumidor defina el contrato real del payload, incorporar un proyector allowlisted por `(jobType, payloadVersion)` y probar campos sensibles, desconocidos y versiones no soportadas. Hasta entonces, no devolver el JSON original.
 
 ## Pruebas
 

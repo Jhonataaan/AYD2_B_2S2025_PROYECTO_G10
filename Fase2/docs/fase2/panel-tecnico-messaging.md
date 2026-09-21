@@ -29,13 +29,28 @@ en la configuración de Fase 2, y requiere autenticación con el rol `ADMIN`.
   lectura del mensaje.
 - El reinicio borra el escenario y el historial en memoria del canal elegido;
   no altera órdenes ni trabajos de Outbox.
-- Los filtros por canal y estado quedan para el bloque final acordado.
+- El historial técnico del simulador se consulta paginado y sin filtros; el
+  ticket no exige filtros administrativos en esta pantalla.
 
 ## Trazabilidad de diseño
 
 Al no existir un mockup específico para Messaging, se toma como referencia el
 panel administrativo POS en `/admin/simulators/pos`: encabezado técnico en
-tonos rosa/rojo, tarjetas blancas, bordes slate y controles compactos. El nuevo
-panel conserva ese lenguaje visual y se adapta a móvil con secciones apiladas y
-tabla con desplazamiento horizontal. Los badges diferencian disponibilidad,
-escenarios y aceptación/fallo sin afirmar entrega al destinatario.
+tonos rosa/rojo, tarjetas blancas, bordes slate y controles compactos. Los
+botones de selección y la acción principal usan el tono slate oscuro del panel
+POS; los canales quedan centrados para mantener una composición equilibrada.
+El nuevo panel conserva ese lenguaje visual y se adapta a móvil con secciones
+apiladas y tabla con desplazamiento horizontal. Los badges diferencian
+disponibilidad, escenarios y aceptación/fallo sin afirmar entrega al destinatario.
+
+## TODOs de integración pendientes
+
+- `TODO`: conectar el resultado final `APPROVED` del flujo
+  de pagos con `OrdersService.transitionOrderStatus()`; no generar avisos al
+  crear la orden ni ante pagos rechazados o con resultado indeterminado.
+- `TODO`: incorporar los eventos de incidencia cuando el módulo de
+  negocio que los produce publique su contrato y evento Outbox.
+- `TODO`: agregar una prueba integral API/PostgreSQL/worker/Messaging
+  cuando exista un disparador productivo para el cambio de estado.
+- `TODO`: precisar si se requieren métricas específicas por canal; el
+  panel Outbox actual ya expone contadores genéricos de trabajos y backlog.

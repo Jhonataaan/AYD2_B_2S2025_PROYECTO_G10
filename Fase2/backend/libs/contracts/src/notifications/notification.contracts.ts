@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsUUID,
@@ -38,6 +39,16 @@ export class NotificationHistoryQueryDto {
   @IsOptional()
   @IsUUID()
   orderId?: string;
+
+  @ApiPropertyOptional({ enum: NOTIFICATION_CHANNELS })
+  @IsOptional()
+  @IsIn(NOTIFICATION_CHANNELS)
+  channel?: NotificationChannelName;
+
+  @ApiPropertyOptional({ enum: NOTIFICATION_DELIVERY_STATUSES })
+  @IsOptional()
+  @IsIn(NOTIFICATION_DELIVERY_STATUSES)
+  status?: NotificationDeliveryStatus;
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()
