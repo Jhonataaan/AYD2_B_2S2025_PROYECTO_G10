@@ -5,6 +5,7 @@ import type { OrderDto, OrderItemDto } from './types';
 import { OrderTimeline } from './order-timeline';
 import { useSession } from '../features/auth';
 import { NotificationHistoryCard } from '../features/notifications';
+import { PaymentSummaryCard } from '../features/payments';
 
 interface OrderDetailTabsProps {
   order: OrderDto;
@@ -24,10 +25,11 @@ export function OrderDetailTabs({ order, isSupportView = false }: OrderDetailTab
   const { user } = useSession();
   const canViewNotificationHistory =
     !isSupportView && Boolean(user?.roles.includes('CLIENT'));
+  const canPayOrder = !isSupportView && Boolean(user?.roles.includes('CLIENT'));
 
   const tabs: { id: TabType; label: string; badge?: string }[] = [
     { id: 'resumen', label: 'Resumen e Historial' },
-    { id: 'pago', label: 'Pago (PayKlik)', badge: 'Ticket Pagos' },
+    { id: 'pago', label: 'Pago (PayKlik)' },
     { id: 'factura', label: 'Facturación SAT', badge: 'Ticket SAT' },
     { id: 'envio', label: 'Despacho (LogiExpress)', badge: 'Ticket Envíos' },
     { id: 'incidencias', label: 'Incidencias / Devoluciones', badge: 'Ticket Devoluciones' },
@@ -163,34 +165,11 @@ export function OrderDetailTabs({ order, isSupportView = false }: OrderDetailTab
         )}
 
         {activeTab === 'pago' && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-lg bg-blue-50/60 border border-blue-100 flex items-start gap-3">
-              <div>
-                <h4 className="text-sm font-semibold text-blue-950">
-                  Módulo de Pagos Resiliente — PayKlik (Contenedor reservado)
-                </h4>
-                <p className="text-xs text-blue-800 mt-1">
-                  Este contenedor aloja la información de la transacción con PayKlik, la tokenización segura y la auditoría append-only implementada por el ticket correspondiente.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-5 border border-slate-200 rounded-lg bg-slate-50/50 space-y-3">
-              <div className="flex justify-between items-center pb-2 border-b border-slate-200 text-sm">
-                <span className="text-slate-500">Estado del pago en la orden:</span>
-                <span className="font-semibold text-slate-800">{order.status}</span>
-              </div>
-              <div className="flex justify-between items-center pb-2 border-b border-slate-200 text-sm">
-                <span className="text-slate-500">Monto total a cobrar:</span>
-                <span className="font-mono font-bold text-slate-900">
-                  {order.totalFormatted || `GTQ ${(order.total.amountMinor / 100).toFixed(2)}`}
-                </span>
-              </div>
-              <div className="text-xs text-slate-400 italic">
-                * Conforme a la política de cumplimiento RES-10, nunca se almacenan números completos de tarjeta ni códigos CVV.
-              </div>
-            </div>
-          </div>
+          <PaymentSummaryCard
+            key={order.id}
+            order={order}
+            canPay={canPayOrder}
+          />
         )}
 
         {activeTab === 'factura' && (
