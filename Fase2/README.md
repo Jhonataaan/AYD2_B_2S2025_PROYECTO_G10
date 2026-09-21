@@ -205,3 +205,24 @@ pruebas aprobadas**.
 PayKlik, LogiExpress, SAT, ERP-Core, POS y Messaging se ejecutan como aplicaciones NestJS y contenedores independientes. Inicialmente exponen `/health`, `/health/live` y `/health/ready`; cada ticket funcional agregará sus endpoints de negocio en la aplicación correspondiente.
 
 API y worker reciben sus direcciones internas mediante las variables `PAYKLIK_BASE_URL`, `LOGIEXPRESS_BASE_URL`, `SAT_BASE_URL`, `ERP_BASE_URL`, `POS_BASE_URL` y `MESSAGING_BASE_URL`.
+
+## Evidencia del simulador PayKlik y su adaptador (SGO2-18)
+
+PayKlik ya expone su API de negocio como proceso y contenedor independientes de la API principal (`simulators/apps/payklik`, con su propio README):
+
+- `POST /payments`, `GET /payments/:id`, `GET /payments/by-idempotency-key/:key` y `POST /payments/:id/refunds`, protegidos con una credencial de demostración (`PAYKLIK_API_KEY`).
+- Repetir una `Idempotency-Key` devuelve el mismo pago sin cobrar dos veces; con otro contenido responde `409`. Nunca se acepta ni se guarda PAN, CVV ni el token de pago.
+- `GET/PUT /__admin/scenario` y `POST /__admin/reset` controlan los escenarios `SUCCESS`, `REJECTED`, `HTTP_500`, `TIMEOUT_BEFORE_PROCESSING`, `TIMEOUT_AFTER_PROCESSING`, `INTERMITTENT_FAILURE` y `FAIL_FIRST_N`. Con `TIMEOUT_AFTER_PROCESSING` el cliente vence, pero el pago queda consultable por llave.
+- Puerto `PaymentProviderPort` (`libs/contracts`) y adaptador `PayklikHttpAdapter` (`libs/payments`) con URL, credencial, timeout de 5 s e idempotencia configurables. Los fallos se traducen a `PaymentProviderError`: `PROVIDER_TIMEOUT` indica resultado desconocido y obliga a consultar por llave antes de reintentar.
+- Proxy protegido `ADMIN` en `/api/admin/payklik-simulator/*` y panel en `/admin/simulators/payklik`: salud, escenario, contador de solicitudes, `FAIL_FIRST_N` con N, reinicio con confirmación y listado paginado con detalle sin datos de tarjeta. El navegador nunca llama al simulador.
+
+Variables nuevas (ver `.env.example`): `PAYKLIK_API_KEY`, `PAYKLIK_REQUEST_TIMEOUT_MS`, `PAYKLIK_TIMEOUT_SCENARIO_DELAY_MS` y `PAYKLIK_BASE_LATENCY_MS`.
+
+La prueba de contrato del adaptador corre contra el simulador real y se ejecuta con el resto de las pruebas e2e:
+
+```powershell
+docker compose --profile tools run --rm --build backend-tests
+docker compose --profile tools rm -f -s postgres-outbox-test
+```
+
+Validación realizada: en `simulators`, typecheck, lint y **49 pruebas unitarias más 7 e2e de PayKlik**; en `backend`, typecheck, lint y **220 pruebas**; en `frontend`, lint y build; y **14 pruebas e2e en Docker** (7 de contrato del adaptador contra el simulador real y 6 del Outbox).

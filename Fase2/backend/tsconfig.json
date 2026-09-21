@@ -47,6 +47,12 @@
       "@sgo/notifications/*": [
         "./libs/notifications/src/*"
       ],
+      "@sgo/payments": [
+        "./libs/payments/src/index.ts"
+      ],
+      "@sgo/payments/*": [
+        "./libs/payments/src/*"
+      ],
       "@sgo/platform": [
         "./libs/platform/src/index.ts"
       ],
