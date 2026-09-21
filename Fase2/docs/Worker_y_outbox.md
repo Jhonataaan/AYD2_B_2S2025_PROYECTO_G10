@@ -20,6 +20,21 @@ Los módulos de negocio llaman `OutboxService.enqueue(transactionManager, job)` 
 
 El enqueue valida los datos básicos del contrato y aplica unicidad por `(job_type, deduplication_key)`. Si se repite la misma clave con el mismo agregado, versión y payload, devuelve el ID existente; si la clave se reutiliza con contenido diferente, falla explícitamente. El payload no debe contener PAN, CVV ni otros secretos.
 
+## Reglas para integrar nuevos flujos de negocio
+
+Estas reglas deben revisarse antes de conectar cualquier API o módulo de negocio con el Outbox:
+
+1. **Usar una sola tabla canónica.** Los nuevos trabajos se guardan en `integration.outbox_jobs`. No crear ni escribir en tablas paralelas o legadas como `integration.outbox_messages`; la tabla y sus cambios de esquema pertenecen a las migraciones del Outbox, no a una migración de cada flujo de negocio.
+2. **Encolar dentro de la transacción del negocio.** Llamar `OutboxService.enqueue` con el `EntityManager` del `QueryRunner` que mantiene activa la transacción, antes del `commit`. No insertar directamente en SQL, no usar el `DataSource.manager` global y no encolar después del `commit`. Si falla el enqueue, se debe revertir también la operación de negocio.
+3. **Definir el contrato antes de publicar.** Acordar un `jobType` estable y versionado, `payloadVersion`, agregado, forma del payload y clave de deduplicación estable. La clave identifica la misma operación lógica entre reintentos; no debe generarse aleatoriamente en cada intento. Mantener fuera del payload secretos y datos personales que el consumidor pueda recuperar con controles apropiados desde el agregado.
+4. **Vincular productor y consumidor reales.** Registrar en `apps/worker` un handler para ese `jobType` y validar su contrato antes de afirmar que el flujo está completo de extremo a extremo. El worker solo reclama tipos registrados: un trabajo sin handler permanece en `PENDING`, no llega a intentarse ni se reintenta automáticamente. Si el consumidor depende de otra implementación, dejar un `TODO` explícito y documentar que ese trabajo queda pendiente; no afirmar que el Outbox/worker lo procesará.
+5. **Respetar la semántica del evento.** No reutilizar un handler cuyo contrato o propósito sea distinto. Por ejemplo, crear una orden no equivale por sí solo a un cambio de estado ni a una notificación; cada efecto debe originarse en el evento de negocio correcto.
+6. **Diseñar la idempotencia de lado a lado.** La entrega es al menos una vez. Cada handler debe proteger sus escrituras locales y enviar `deduplicationKey` como clave de idempotencia al proveedor externo cuando este lo permita; nunca asumir `exactly-once`.
+7. **Probar los límites del flujo.** Cubrir que negocio y enqueue confirman/revierten juntos, que la deduplicación devuelve el trabajo existente, que el handler registrado procesa y reintenta de forma idempotente, y que el payload no expone información sensible. Distinguir pruebas del productor de pruebas de extremo a extremo: llamar completo al flujo solo cuando el consumidor real también esté registrado.
+8. **Escribir los comentarios nuevos en español.** Esto incluye comentarios de implementación y anotaciones `TODO`.
+
+**Situación actual de Checkout:** publica `orders.order-placed.v1` en `outbox_jobs` de forma transaccional, pero aún no hay handler registrado para ese tipo; por eso el trabajo permanece pendiente hasta implementar y registrar su consumidor. Ese evento no debe marcarse como procesado ni desviarse al handler de notificaciones de cambio de estado.
+
 ## Estados y límites de reintento
 
 Los estados de trabajo son:
