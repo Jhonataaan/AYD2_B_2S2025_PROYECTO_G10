@@ -73,6 +73,15 @@
         "tsConfigPath": "libs/notifications/tsconfig.lib.json"
       }
     },
+    "payments": {
+      "type": "library",
+      "root": "libs/payments",
+      "entryFile": "index",
+      "sourceRoot": "libs/payments/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/payments/tsconfig.lib.json"
+      }
+    },
     "platform": {
       "type": "library",
       "root": "libs/platform",
