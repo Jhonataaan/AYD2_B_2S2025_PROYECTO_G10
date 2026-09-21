@@ -34,10 +34,17 @@ const STATUS_PRESENTATION: Record<
   },
 };
 
-export function NotificationHistoryCard() {
+interface NotificationHistoryCardProps {
+  orderId?: string;
+}
+
+export function NotificationHistoryCard({
+  orderId,
+}: NotificationHistoryCardProps = {}) {
   const [page, setPage] = useState(1);
   const { history, isLoading, isFetching, error, refetch } =
-    useNotificationHistory(page);
+    useNotificationHistory(page, orderId);
+  const isOrderHistory = Boolean(orderId);
 
   function changePage(nextPage: number) {
     setPage(Math.max(1, Math.min(nextPage, history?.totalPages ?? 1)));
@@ -48,11 +55,14 @@ export function NotificationHistoryCard() {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
-            Historial de notificaciones
+            {isOrderHistory
+              ? 'Notificaciones de esta orden'
+              : 'Historial de notificaciones'}
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Consulta el estado y los metadatos del envío. El contenido del
-            mensaje no se muestra aquí.
+            {isOrderHistory
+              ? 'Consulta el estado y los metadatos de los avisos asociados a esta orden.'
+              : 'Consulta el estado y los metadatos del envío. El contenido del mensaje no se muestra aquí.'}
           </p>
         </div>
         <button
@@ -97,7 +107,11 @@ export function NotificationHistoryCard() {
         <>
           <ul className="divide-y divide-slate-100">
             {history.items.map((item) => (
-              <NotificationHistoryRow key={item.id} item={item} />
+              <NotificationHistoryRow
+                key={item.id}
+                item={item}
+                showOrderLink={!isOrderHistory}
+              />
             ))}
           </ul>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
@@ -128,11 +142,14 @@ export function NotificationHistoryCard() {
       ) : (
         <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
           <p className="text-sm font-semibold text-slate-800">
-            Aún no tienes notificaciones
+            {isOrderHistory
+              ? 'Aún no hay notificaciones para esta orden'
+              : 'Aún no tienes notificaciones'}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Cuando ocurra un cambio de estado en una orden, aparecerá aquí el
-            resultado del procesamiento.
+            {isOrderHistory
+              ? 'Los resultados del procesamiento de sus avisos aparecerán aquí.'
+              : 'Cuando ocurra un cambio de estado en una orden, aparecerá aquí el resultado del procesamiento.'}
           </p>
         </div>
       )}
@@ -142,8 +159,10 @@ export function NotificationHistoryCard() {
 
 function NotificationHistoryRow({
   item,
+  showOrderLink,
 }: {
   item: NotificationHistoryItem;
+  showOrderLink: boolean;
 }) {
   const status = STATUS_PRESENTATION[item.status];
 
@@ -177,7 +196,7 @@ function NotificationHistoryRow({
           </p>
         )}
       </div>
-      {item.orderId && (
+      {showOrderLink && item.orderId && (
         <Link
           href={`/orders/${encodeURIComponent(item.orderId)}`}
           className="shrink-0 text-xs font-semibold text-blue-700 underline-offset-2 hover:underline"

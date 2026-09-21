@@ -28,7 +28,12 @@ const SIMULATORS: SimulatorCard[] = [
     desc: 'Supervisión de entregas asíncronas y reintentos persistidos en PostgreSQL',
     href: '/admin/outbox',
   },
-  { name: 'Messaging', status: 'Activo', desc: 'Notificaciones SMS, Email y Push desacopladas' },
+  {
+    name: 'Messaging',
+    status: 'Activo',
+    desc: 'Notificaciones SMS, Email y Push desacopladas',
+    href: '/admin/simulators/messaging',
+  },
 ];
 
 export default function AdminSimulatorsPage() {

@@ -8,10 +8,17 @@ import type {
 export async function fetchNotificationHistory(
   page: number,
   limit: number,
+  orderId?: string,
 ): Promise<NotificationHistoryPage> {
   const { data } = await apiClient.get<NotificationHistoryPage>(
     '/account/notifications',
-    { params: { page, limit } },
+    {
+      params: {
+        page,
+        limit,
+        ...(orderId ? { orderId } : {}),
+      },
+    },
   );
 
   return data;

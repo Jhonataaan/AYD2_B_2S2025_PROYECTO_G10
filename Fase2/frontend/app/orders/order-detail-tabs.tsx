@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import type { OrderDto, OrderItemDto } from './types';
 import { OrderTimeline } from './order-timeline';
+import { useSession } from '../features/auth';
+import { NotificationHistoryCard } from '../features/notifications';
 
 interface OrderDetailTabsProps {
   order: OrderDto;
@@ -19,6 +21,9 @@ type TabType =
 
 export function OrderDetailTabs({ order, isSupportView = false }: OrderDetailTabsProps) {
   const [activeTab, setActiveTab] = useState<TabType>('resumen');
+  const { user } = useSession();
+  const canViewNotificationHistory =
+    !isSupportView && Boolean(user?.roles.includes('CLIENT'));
 
   const tabs: { id: TabType; label: string; badge?: string }[] = [
     { id: 'resumen', label: 'Resumen e Historial' },
@@ -266,7 +271,11 @@ export function OrderDetailTabs({ order, isSupportView = false }: OrderDetailTab
           </div>
         )}
 
-        {activeTab === 'notificaciones' && (
+        {activeTab === 'notificaciones' && canViewNotificationHistory && (
+          <NotificationHistoryCard key={order.id} orderId={order.id} />
+        )}
+
+        {activeTab === 'notificaciones' && !canViewNotificationHistory && (
           <div className="space-y-4">
             <div className="p-4 rounded-lg bg-amber-50/60 border border-amber-100 flex items-start gap-3">
               <div>
