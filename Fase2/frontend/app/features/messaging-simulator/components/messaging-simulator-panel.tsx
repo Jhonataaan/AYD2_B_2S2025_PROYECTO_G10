@@ -68,7 +68,7 @@ export function MessagingSimulatorPanel() {
             Los cambios se aplican solo al canal seleccionado.
           </p>
         </div>
-        <div className="mb-5 flex justify-start">
+        <div className="mb-1 flex justify-start">
           <div
             className="flex w-full flex-wrap justify-center gap-2 sm:w-1/2"
             role="group"
