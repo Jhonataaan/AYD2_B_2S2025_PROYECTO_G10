@@ -214,11 +214,11 @@ Los pagos ya se cobran a través del adaptador real de PayKlik (`PaymentProvider
 - **API:** `POST /api/orders/:id/payments`, `GET /api/orders/:id/payments`, `GET /api/payments/:id` y `POST /api/payments/:id/refunds` (solo FINANCE y ADMIN). El pago exige `Idempotency-Key`, es exclusivo del cliente dueño de la orden y el monto siempre sale de la orden: una solicitud con `amount`, `cardNumber` o `cvv` se rechaza con `400`.
 - **Estados:** `PENDING`, `APPROVED`, `REJECTED`, `UNKNOWN`, `REFUND_PENDING` y `REFUNDED`. Un rechazo del emisor deja la orden pendiente y permite otro intento con otra llave. Un timeout o una falla del proveedor deja el cobro en `UNKNOWN` (nunca `REJECTED`) y bloquea nuevos intentos hasta conocer el resultado; la conciliación pertenece a SGO2-20.
 - **Idempotencia:** repetir la llave, recargar la pantalla o enviar dos veces a la vez devuelve el mismo pago y PayKlik registra un solo cobro. Al aprobarse el cobro, la orden pasa a `PAID`; si esa transición falla, la siguiente consulta la corrige.
-- **Medios de pago:** la tarjeta tokenizada pasa por PayKlik; transferencia y billetera digital quedan `PENDING` (pendientes de conciliación) sin llamar a la pasarela.
+- **Medios de pago:** el MVP procesa solo tarjeta tokenizada a través de PayKlik, como pide el enunciado. La pantalla muestra transferencia y billetera digital como "No disponible en esta versión" y la API las rechaza con `400` sin llamar a la pasarela.
 - **Frontend:** `/orders/:orderId/payment` con selector de medio ficticio, alias de tarjeta de prueba (nunca PAN ni CVV), botón con bloqueo ante doble clic, llave de idempotencia estable en `sessionStorage` y mensajes distintos para aprobado, rechazado, en verificación y pendiente. El detalle de la orden muestra el pago en la pestaña "Pago".
 - **Datos sensibles:** el cliente nunca recibe alias, llaves ni identificadores del proveedor; los intentos técnicos solo se devuelven a FINANCE y ADMIN. No se guarda PAN ni CVV en base de datos, y una prueba escanea las tablas de pagos.
 
-Validación realizada: en `backend`, typecheck, lint y **266 pruebas unitarias**; en `frontend`, lint del código nuevo y build; y **22 pruebas e2e en Docker** (8 de pagos contra PostgreSQL y PayKlik reales, 7 de contrato del adaptador, 6 del Outbox y 1 de salud):
+Validación realizada: en `backend`, typecheck, lint y **263 pruebas unitarias**; en `frontend`, lint del código nuevo y build; y **22 pruebas e2e en Docker** (8 de pagos contra PostgreSQL y PayKlik reales, 7 de contrato del adaptador, 6 del Outbox y 1 de salud):
 
 ```powershell
 docker compose --profile tools run --rm --build backend-tests

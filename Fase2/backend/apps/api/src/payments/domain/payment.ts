@@ -65,8 +65,7 @@ export function fingerprintPaymentRequest(input: {
   orderId: string;
   method: PaymentMethod;
   amount: Money;
-  paymentToken: string | null;
-  reference: string | null;
+  paymentToken: string;
 }): string {
   return createHash('sha256')
     .update(
@@ -76,7 +75,6 @@ export function fingerprintPaymentRequest(input: {
         input.amount.amountMinor,
         input.amount.currency,
         input.paymentToken,
-        input.reference,
       ]),
     )
     .digest('hex');

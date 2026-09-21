@@ -35,7 +35,7 @@ export function useOrderPayments(orderId: string, enabled = true) {
     // Un cobro con tarjeta en curso se resuelve en segundos: se consulta hasta que termine.
     refetchInterval: (current) => {
       const latest: PaymentDto | undefined = current.state.data?.[0];
-      return latest?.status === 'PENDING' && latest.method === 'CARD' ? 2_000 : false;
+      return latest?.status === 'PENDING' ? 2_000 : false;
     },
   });
 

@@ -55,19 +55,6 @@ export class CreatePaymentRequestDto {
       'paymentToken debe ser un alias de 4 a 100 caracteres y no puede ser un número de tarjeta.',
   })
   paymentToken?: string;
-
-  @ApiPropertyOptional({
-    description: 'Referencia del comprobante (transferencia o billetera).',
-    example: 'BAC-123456',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(60)
-  @Matches(/^[A-Za-z0-9 ._-]{3,60}$/, {
-    message:
-      'reference solo admite letras, números, espacios, punto, guion y guion bajo.',
-  })
-  reference?: string;
 }
 
 export class RefundPaymentRequestDto {

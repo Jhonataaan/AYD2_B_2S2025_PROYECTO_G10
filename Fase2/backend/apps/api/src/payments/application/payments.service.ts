@@ -80,28 +80,21 @@ export class PaymentsService implements PaymentUseCases {
     context: OperationContext,
   ): Promise<PaymentDto> {
     const idempotencyKey = this.requireIdempotencyKey(context);
-    const isCard = request.method === 'CARD';
-    if (!isCard && request.paymentToken !== undefined) {
+    // El MVP procesa solo tarjetas a través de PayKlik; los demás medios no están habilitados.
+    if (request.method !== 'CARD') {
       throw new BadRequestException(
-        'paymentToken solo aplica a pagos con tarjeta.',
-      );
-    }
-    if (isCard && request.reference !== undefined) {
-      throw new BadRequestException(
-        'reference solo aplica a transferencias o billeteras digitales.',
+        'Este medio de pago aún no está disponible. Paga con tarjeta.',
       );
     }
 
     // Valida existencia y propiedad de la orden; el monto se toma de ella.
     const order = await this.orders.getOrderById(orderId, user);
-    const paymentToken = isCard ? (request.paymentToken ?? null) : null;
-    const reference = isCard ? null : (request.reference?.trim() ?? null);
+    const paymentToken = request.paymentToken as string;
     const fingerprint = fingerprintPaymentRequest({
       orderId: order.id,
       method: request.method,
       amount: order.total,
       paymentToken,
-      reference,
     });
 
     const existing = await this.repository.findByIdempotencyKey(idempotencyKey);
@@ -151,9 +144,6 @@ export class PaymentsService implements PaymentUseCases {
       }
       throw error;
     }
-
-    // Transferencias y billeteras no pasan por PayKlik: quedan pendientes de conciliación.
-    if (!isCard) return toPaymentDto(created.payment);
 
     return this.chargeWithProvider(
       created.payment,

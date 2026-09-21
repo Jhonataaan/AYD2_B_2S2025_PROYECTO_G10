@@ -614,39 +614,20 @@ describe('PaymentsService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it('el alias solo aplica a tarjeta y la referencia solo a transferencias', async () => {
-      await expect(
-        service.createPayment(
-          ORDER_ID,
-          { method: 'BANK_TRANSFER', paymentToken: 'tok_demo_visa' },
-          customer,
-          ctx('key-0001'),
-        ),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      await expect(
-        service.createPayment(
-          ORDER_ID,
-          { ...card, reference: 'BAC-123456' },
-          customer,
-          ctx('key-0001'),
-        ),
-      ).rejects.toBeInstanceOf(BadRequestException);
-    });
+    it('solo admite tarjeta: transferencia y billetera se rechazan sin llamar a PayKlik', async () => {
+      for (const method of ['BANK_TRANSFER', 'DIGITAL_WALLET'] as const) {
+        await expect(
+          service.createPayment(
+            ORDER_ID,
+            { method },
+            customer,
+            ctx('key-0001'),
+          ),
+        ).rejects.toThrow(/no está disponible/);
+      }
 
-    it('la transferencia queda pendiente de conciliación sin llamar a PayKlik', async () => {
-      const payment = await service.createPayment(
-        ORDER_ID,
-        { method: 'BANK_TRANSFER', reference: 'BAC-123456' },
-        customer,
-        ctx('key-0001'),
-      );
-
-      expect(payment).toMatchObject({
-        method: 'BANK_TRANSFER',
-        status: 'PENDING',
-      });
       expect(provider.createPayment).not.toHaveBeenCalled();
-      expect(orders.transitionOrderStatus).not.toHaveBeenCalled();
+      expect(repository.payments.size).toBe(0);
     });
   });
 
@@ -873,16 +854,19 @@ describe('PaymentsService', () => {
       expect(provider.refundPayment).not.toHaveBeenCalled();
     });
 
-    it('un pago pendiente de conciliación no pasó por la pasarela y no se reembolsa', async () => {
-      const transfer = await service.createPayment(
+    it('un pago en verificación aún no tiene identificador en la pasarela y no se reembolsa', async () => {
+      provider.createPayment.mockRejectedValueOnce(
+        new PaymentProviderError('PROVIDER_TIMEOUT'),
+      );
+      const unknown = await service.createPayment(
         ORDER_ID,
-        { method: 'DIGITAL_WALLET', reference: 'wallet-001' },
+        card,
         customer,
         ctx('key-0001'),
       );
 
       await expect(
-        service.refundPayment(transfer.id, {}, finance, ctx('refund-0001')),
+        service.refundPayment(unknown.id, {}, finance, ctx('refund-0001')),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(provider.refundPayment).not.toHaveBeenCalled();
     });

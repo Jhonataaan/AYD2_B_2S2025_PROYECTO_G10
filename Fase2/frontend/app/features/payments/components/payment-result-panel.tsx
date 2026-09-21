@@ -68,29 +68,6 @@ export function PaymentResultPanel({
     );
   }
 
-  if (view.kind === 'RECONCILING') {
-    return (
-      <Panel
-        tone="amber"
-        title="Pago pendiente de conciliación"
-        description="Registramos tu pago. Finanzas lo conciliará y, cuando se confirme, tu orden continuará su proceso."
-        detail={view.payment.reference ? `Referencia: ${view.payment.reference}` : undefined}
-      >
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={isRefreshing}
-          className={SECONDARY_BUTTON_CLASS}
-        >
-          {isRefreshing ? 'Actualizando…' : 'Actualizar estado'}
-        </button>
-        <Link href={`/orders/${orderId}`} className={ORDER_LINK_CLASS}>
-          Ver seguimiento de la orden
-        </Link>
-      </Panel>
-    );
-  }
-
   return (
     <Panel tone="slate" title="Esta orden no admite pagos" description={view.reason}>
       <Link href="/orders" className={ORDER_LINK_CLASS}>
@@ -104,7 +81,6 @@ const TONES = {
   emerald: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
   blue: 'border-blue-200 bg-blue-50/60 text-blue-900',
   orange: 'border-orange-200 bg-orange-50/70 text-orange-900',
-  amber: 'border-amber-200 bg-amber-50/70 text-amber-900',
   slate: 'border-slate-200 bg-slate-50 text-slate-800',
 } as const;
 

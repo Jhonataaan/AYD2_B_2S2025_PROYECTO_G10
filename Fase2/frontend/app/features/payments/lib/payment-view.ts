@@ -9,7 +9,6 @@ export type PaymentView =
   | { kind: 'PAYABLE'; lastRejected: PaymentDto | null }
   | { kind: 'PROCESSING'; payment: PaymentDto }
   | { kind: 'VERIFYING'; payment: PaymentDto }
-  | { kind: 'RECONCILING'; payment: PaymentDto }
   | { kind: 'APPROVED'; payment: PaymentDto | null }
   | { kind: 'NOT_PAYABLE'; reason: string };
 
@@ -24,11 +23,7 @@ export function derivePaymentView(
     return { kind: 'APPROVED', payment: latest };
   }
   if (latest?.status === 'UNKNOWN') return { kind: 'VERIFYING', payment: latest };
-  if (latest?.status === 'PENDING') {
-    return latest.method === 'CARD'
-      ? { kind: 'PROCESSING', payment: latest }
-      : { kind: 'RECONCILING', payment: latest };
-  }
+  if (latest?.status === 'PENDING') return { kind: 'PROCESSING', payment: latest };
 
   if (order.status === 'PENDING_PAYMENT') {
     return {

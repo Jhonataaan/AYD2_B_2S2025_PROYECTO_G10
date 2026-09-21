@@ -25,18 +25,6 @@ describe('CreatePaymentRequestDto', () => {
     ).resolves.toMatchObject({ method: 'CARD', paymentToken: 'tok_demo_visa' });
   });
 
-  it('acepta transferencias y billeteras con o sin referencia', async () => {
-    await expect(
-      parse(CreatePaymentRequestDto, { method: 'BANK_TRANSFER' }),
-    ).resolves.toBeDefined();
-    await expect(
-      parse(CreatePaymentRequestDto, {
-        method: 'DIGITAL_WALLET',
-        reference: 'wallet-001',
-      }),
-    ).resolves.toBeDefined();
-  });
-
   it.each([
     [
       'un monto enviado desde la web',
@@ -58,10 +46,6 @@ describe('CreatePaymentRequestDto', () => {
     ['un alias demasiado corto', { method: 'CARD', paymentToken: 'abc' }],
     ['una tarjeta sin alias', { method: 'CARD' }],
     ['un método inexistente', { method: 'CASH' }],
-    [
-      'una referencia con caracteres no permitidos',
-      { method: 'BANK_TRANSFER', reference: '<script>' },
-    ],
   ])('rechaza %s', async (_name, body) => {
     await expect(parse(CreatePaymentRequestDto, body)).rejects.toMatchObject({
       status: 400,

@@ -28,8 +28,6 @@ export interface PaymentDto {
 
 export interface CreatePaymentInput {
   method: PaymentMethod;
-  /** Alias tokenizado de prueba (solo con CARD). Nunca el número ni el CVV. */
-  paymentToken?: string;
-  /** Referencia del comprobante (transferencia o billetera). */
-  reference?: string;
+  /** Alias tokenizado de prueba. Nunca el número ni el CVV. */
+  paymentToken: string;
 }
