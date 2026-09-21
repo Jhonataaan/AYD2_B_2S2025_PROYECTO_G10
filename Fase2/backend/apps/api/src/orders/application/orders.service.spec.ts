@@ -176,7 +176,7 @@ describe('OrdersService and OrderStateMachine', () => {
         if (sql.includes('SELECT * FROM "orders"."orders" WHERE "idempotency_key"')) {
           return [];
         }
-        if (sql.includes('SELECT * FROM "orders"."orders" WHERE "id" =')) {
+        if (sql.includes('SELECT * FROM "orders"."orders"')) {
           return [mockOrderRow];
         }
         if (sql.includes('SELECT * FROM "orders"."order_items"')) {
@@ -211,7 +211,7 @@ describe('OrdersService and OrderStateMachine', () => {
         if (sql.includes('SELECT * FROM "orders"."orders" WHERE "idempotency_key"')) {
           return [mockOrderRow];
         }
-        if (sql.includes('SELECT * FROM "orders"."orders" WHERE "id" =')) {
+        if (sql.includes('SELECT * FROM "orders"."orders"') && !sql.includes('idempotency_key')) {
           return [mockOrderRow];
         }
         if (sql.includes('SELECT * FROM "orders"."order_items"')) {
