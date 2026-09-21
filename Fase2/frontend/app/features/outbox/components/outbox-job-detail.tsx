@@ -10,6 +10,9 @@ import { OutboxReprocessAction } from './outbox-reprocess-action';
 export function OutboxJobDetailPanel({ jobId }: { jobId: string }) {
   const { job, isLoading, isFetching, error, refetch } =
     useOutboxJobDetail(jobId);
+  const safePayloadJson = job?.payload
+    ? JSON.stringify(job.payload, null, 2)
+    : null;
 
   if (isLoading) {
     return (
@@ -123,14 +126,34 @@ export function OutboxJobDetailPanel({ jobId }: { jobId: string }) {
               Payload · versión {job.payloadVersion}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              El cuerpo no se expone hasta contar con una allowlist segura por
-              tipo de trabajo y versión.
+              {safePayloadJson
+                ? 'Vista limitada a los campos permitidos para este tipo y versión.'
+                : 'No existe una proyección segura para este tipo de trabajo y versión.'}
             </p>
           </div>
-          <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800">
-            Contenido oculto
+          <span
+            className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${
+              safePayloadJson
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-amber-200 bg-amber-50 text-amber-800'
+            }`}
+          >
+            {safePayloadJson ? 'Contenido sanitizado' : 'Contenido oculto'}
           </span>
         </div>
+        {safePayloadJson ? (
+          <pre
+            aria-label="Payload sanitizado"
+            className="mt-4 max-h-96 overflow-auto rounded-xl bg-slate-950 p-4 text-xs leading-relaxed text-slate-100"
+          >
+            {safePayloadJson}
+          </pre>
+        ) : (
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+            El contenido permanece oculto porque no hay una proyección segura
+            válida para esta combinación de tipo, versión y datos.
+          </p>
+        )}
       </section>
 
       {job.lastErrorSanitized && (
