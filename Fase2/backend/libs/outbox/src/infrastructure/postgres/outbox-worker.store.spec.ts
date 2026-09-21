@@ -13,22 +13,21 @@ describe('OutboxWorkerStore', () => {
     deduplication_key: 'test-job-aggregate-123',
     correlation_id: 'correlation-456',
     attempt_count: 1,
+    attempts_in_cycle: 1,
     lease_token: 'lease-456',
     lease_expires_at: new Date('2026-09-20T12:00:00Z'),
     previous_status: 'PENDING',
   };
 
   function makeStore(responses: unknown[]) {
-    const query = vi
-      .fn()
-      .mockImplementation(async (sql: string) => {
-        const rows = responses.shift() ?? [];
+    const query = vi.fn().mockImplementation(async (sql: string) => {
+      const rows = responses.shift() ?? [];
 
-        // Simula el formato de respuesta UPDATE de PostgresQueryRunner en TypeORM 1.1.1.
-        return /\bUPDATE\b/i.test(sql)
-          ? [rows, Array.isArray(rows) ? rows.length : 0]
-          : rows;
-      });
+      // Simula el formato de respuesta UPDATE de PostgresQueryRunner en TypeORM 1.1.1.
+      return /\bUPDATE\b/i.test(sql)
+        ? [rows, Array.isArray(rows) ? rows.length : 0]
+        : rows;
+    });
     const manager = { query } as unknown as EntityManager;
     const transaction = vi.fn(
       async (callback: (manager: EntityManager) => Promise<unknown>) =>
@@ -64,6 +63,7 @@ describe('OutboxWorkerStore', () => {
         deduplicationKey: claimedRow.deduplication_key,
         correlationId: claimedRow.correlation_id,
         attemptCount: 8,
+        attemptsInCycle: claimedRow.attempts_in_cycle,
         leaseToken: claimedRow.lease_token,
         leaseExpiresAt: claimedRow.lease_expires_at,
       },
@@ -210,9 +210,7 @@ describe('OutboxWorkerStore', () => {
   });
 
   it('renews only the current unexpired lease owner', async () => {
-    const query = vi
-      .fn()
-      .mockResolvedValue([[{ id: claimedRow.id }], 1]);
+    const query = vi.fn().mockResolvedValue([[{ id: claimedRow.id }], 1]);
     const store = new OutboxWorkerStore({ query } as unknown as DataSource);
 
     await expect(

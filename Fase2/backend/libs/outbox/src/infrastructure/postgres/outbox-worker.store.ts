@@ -32,6 +32,7 @@ export interface ClaimedOutboxJob {
   deduplicationKey: string;
   correlationId: string | null;
   attemptCount: number;
+  attemptsInCycle: number;
   leaseToken: string;
   leaseExpiresAt: Date | string;
 }
@@ -59,6 +60,7 @@ interface ClaimedOutboxJobRow {
   deduplication_key: string;
   correlation_id: string | null;
   attempt_count: number;
+  attempts_in_cycle: number;
   lease_token: string;
   lease_expires_at: Date | string;
   previous_status: string;
@@ -267,6 +269,7 @@ function mapClaimedJob(row: ClaimedOutboxJobRow): ClaimedOutboxJob {
     deduplicationKey: row.deduplication_key,
     correlationId: row.correlation_id,
     attemptCount: row.attempt_count,
+    attemptsInCycle: row.attempts_in_cycle,
     leaseToken: row.lease_token,
     leaseExpiresAt: row.lease_expires_at,
   };

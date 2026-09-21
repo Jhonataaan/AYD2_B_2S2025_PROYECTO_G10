@@ -7,29 +7,29 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'crypto';
-import type {
-  AuthUserContext,
-  CheckoutResultDto,
-  CreateCheckoutDto,
-  DeliveryDetailsDto,
-  OperationContext,
-  OrderDto,
-  OrderItemDto,
-  OrderStatusHistoryDto,
+import {
+  INVENTORY_RESERVATION_PORT,
+  ORDER_PLACED_JOB_TYPE,
+  PAYMENT_PORT,
+  type AuthUserContext,
+  type CheckoutResultDto,
+  type CreateCheckoutDto,
+  type DeliveryDetailsDto,
+  type InventoryReservationPort,
+  type OperationContext,
+  type OrderDto,
+  type OrderItemDto,
+  type OrderPlacedJobPayload,
+  type OrderStatusHistoryDto,
+  type PaymentPort,
 } from '@sgo/contracts';
+import { OutboxService } from '@sgo/outbox';
 import {
   CART_USE_CASES,
   type CartUseCases,
 } from '../../cart/application/ports/cart-use-cases.port.js';
-import {
-  INVENTORY_RESERVATION_PORT,
-  type InventoryReservationPort,
-} from '@sgo/contracts';
-import {
-  PAYMENT_PORT,
-  type PaymentPort,
-} from '@sgo/contracts';
 import type { CheckoutUseCases } from './ports/checkout-use-cases.port.js';
+
 
 interface OrderRow {
   id: string;
@@ -59,10 +59,6 @@ interface DeliveryRow {
   created_at: Date;
 }
 
-interface OutboxRow {
-  id: string;
-}
-
 @Injectable()
 export class CheckoutService implements CheckoutUseCases {
   constructor(
@@ -72,6 +68,7 @@ export class CheckoutService implements CheckoutUseCases {
     private readonly reservationPort: InventoryReservationPort,
     @Inject(PAYMENT_PORT)
     private readonly paymentPort: PaymentPort,
+    private readonly outboxService: OutboxService,
   ) {}
 
   async processCheckout(
@@ -149,10 +146,11 @@ export class CheckoutService implements CheckoutUseCases {
 
     const orderId = randomUUID();
     const deliveryId = randomUUID();
-    const outboxMessageId = randomUUID();
+    let outboxMessageId: string;
     const orderNumber = this.generateOrderNumber();
     const totalAmount = (snapshot.total.amountMinor / 100).toFixed(2);
     const totalCurrency = snapshot.total.currency || 'GTQ';
+    const correlationId = context.correlationId || randomUUID();
 
     try {
       // 5.1 Inserción en orders.orders
@@ -236,34 +234,27 @@ export class CheckoutService implements CheckoutUseCases {
           orderId,
           user.id,
           'Orden creada exitosamente mediante checkout orquestado',
-          context.correlationId || randomUUID(),
+          correlationId,
         ],
       );
 
-      // 5.5 Inserción en integration.outbox_messages (Transactional Outbox)
-      const outboxPayload = {
+      // 5.5 Encolar el evento en el Outbox vigente dentro de la transacción.
+      const outboxPayload: OrderPlacedJobPayload = {
         orderId,
         orderNumber,
-        customerId: user.id,
-        channel,
-        reservationId,
         total: snapshot.total,
-        delivery: dto.delivery,
         occurredAt: new Date().toISOString(),
       };
-
-      await queryRunner.query(
-        `INSERT INTO "integration"."outbox_messages" (
-          "id", "aggregate_type", "aggregate_id", "event_type",
-          "payload", "status", "correlation_id", "created_at"
-        ) VALUES ($1, 'ORDER', $2, 'OrderPlacedEvent', $3, 'PENDING', $4, now())`,
-        [
-          outboxMessageId,
-          orderId,
-          JSON.stringify(outboxPayload),
-          context.correlationId || randomUUID(),
-        ],
-      );
+      outboxMessageId = await this.outboxService.enqueue(queryRunner.manager, {
+        jobType: ORDER_PLACED_JOB_TYPE,
+        aggregateType: 'ORDER',
+        aggregateId: orderId,
+        payloadVersion: 1,
+        payload: outboxPayload,
+        deduplicationKey: `order-placed:${orderId}`,
+        correlationId,
+      });
+      // TODO: Registrar el consumidor de orden creada cuando exista la integración que procese este evento.
 
       // 5.6 Vaciado del carrito del cliente
       try {
@@ -294,7 +285,7 @@ export class CheckoutService implements CheckoutUseCases {
       await this.reservationPort
         .consume(reservationId, context)
         .catch(() => {
-          // Si el consumo falla aquí, el Outbox/Worker reintentará la sincronización
+          // TODO: Reintentar desde un handler idempotente del Outbox; actualmente no se reintenta.
         });
     }
 
@@ -347,15 +338,15 @@ export class CheckoutService implements CheckoutUseCases {
           }
         : { method: 'HOME_DELIVERY' };
 
-    const outboxRows: OutboxRow[] = await this.dataSource.query(
-      `SELECT "id" FROM "integration"."outbox_messages"
-       WHERE "aggregate_type" = 'ORDER' AND "aggregate_id" = $1
+    const outboxRows: Array<{ id: string }> = await this.dataSource.query(
+      `SELECT "id" FROM "integration"."outbox_jobs"
+       WHERE "job_type" = $1 AND "aggregate_type" = 'ORDER' AND "aggregate_id" = $2
        ORDER BY "created_at" ASC LIMIT 1`,
-      [orderRow.id],
+      [ORDER_PLACED_JOB_TYPE, orderRow.id],
     );
 
     const outboxMessageId =
-      outboxRows && outboxRows.length > 0 ? outboxRows[0].id : randomUUID();
+      outboxRows && outboxRows.length > 0 ? outboxRows[0].id : null;
 
     return {
       order,

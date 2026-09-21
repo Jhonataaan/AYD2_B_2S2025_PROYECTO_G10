@@ -1,13 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ROLES } from '@sgo/contracts';
+import { CustomerEntity, UserEntity } from '@sgo/identity';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import type { CreateClientAccountInput } from '../../application/inputs/create-client-account.input.js';
 import type { IdentityRepositoryPort } from '../../application/ports/identity-repository.port.js';
 import type { IdentityAccount } from '../../domain/identity-account.js';
 import { IdentityAlreadyExistsError } from '../../domain/identity.errors.js';
-import { CustomerEntity } from './customer.entity.js';
-import { UserEntity } from './user.entity.js';
 import { UserRoleEntity } from './user-role.entity.js';
 
 @Injectable()
@@ -22,7 +21,9 @@ export class IdentityRepository implements IdentityRepositoryPort {
     private readonly customers: Repository<CustomerEntity>,
   ) {}
 
-  async createClient(input: CreateClientAccountInput): Promise<IdentityAccount> {
+  async createClient(
+    input: CreateClientAccountInput,
+  ): Promise<IdentityAccount> {
     try {
       const userId = await this.dataSource.transaction(async (manager) => {
         const userRepository = manager.getRepository(UserEntity);
@@ -98,7 +99,9 @@ export class IdentityRepository implements IdentityRepositoryPort {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
-      roles: roleRows.map((row) => row.roleId as IdentityAccount['roles'][number]),
+      roles: roleRows.map(
+        (row) => row.roleId as IdentityAccount['roles'][number],
+      ),
       channel: user.channel as IdentityAccount['channel'],
       customerId: customer?.id,
       passwordHash: user.passwordHash,

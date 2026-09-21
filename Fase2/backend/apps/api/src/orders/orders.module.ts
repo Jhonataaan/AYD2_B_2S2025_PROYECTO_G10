@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { OutboxModule } from '@sgo/outbox';
 import { AuthModule } from '../auth/auth.module.js';
 import { CartModule } from '../cart/cart.module.js';
 import {
@@ -10,7 +11,7 @@ import { OrdersService } from './application/orders.service.js';
 import { ORDER_USE_CASES } from './application/ports/order-use-cases.port.js';
 
 @Module({
-  imports: [AuthModule, CartModule],
+  imports: [AuthModule, CartModule, OutboxModule],
   controllers: [
     OrdersController,
     CustomerOrdersController,

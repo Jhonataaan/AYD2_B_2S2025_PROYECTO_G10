@@ -17,6 +17,7 @@ describe('CheckoutService', () => {
     createQueryRunner: ReturnType<typeof vi.fn>;
   };
   let mockQueryRunner: {
+    manager: object;
     connect: ReturnType<typeof vi.fn>;
     startTransaction: ReturnType<typeof vi.fn>;
     commitTransaction: ReturnType<typeof vi.fn>;
@@ -36,6 +37,9 @@ describe('CheckoutService', () => {
   let mockPaymentPort: {
     authorize: ReturnType<typeof vi.fn>;
     refund: ReturnType<typeof vi.fn>;
+  };
+  let mockOutboxService: {
+    enqueue: ReturnType<typeof vi.fn>;
   };
 
   const sampleUser: AuthUserContext = {
@@ -170,6 +174,7 @@ describe('CheckoutService', () => {
 
   beforeEach(() => {
     mockQueryRunner = {
+      manager: {},
       connect: vi.fn().mockResolvedValue(undefined),
       startTransaction: vi.fn().mockResolvedValue(undefined),
       commitTransaction: vi.fn().mockResolvedValue(undefined),
@@ -207,11 +212,16 @@ describe('CheckoutService', () => {
       refund: vi.fn().mockResolvedValue(undefined),
     };
 
+    mockOutboxService = {
+      enqueue: vi.fn().mockResolvedValue('outbox-job-1'),
+    };
+
     service = new CheckoutService(
       mockDataSource as unknown as DataSource,
       mockCartService as any,
       mockReservationPort as any,
       mockPaymentPort as any,
+      mockOutboxService as any,
     );
   });
 
@@ -281,7 +291,7 @@ describe('CheckoutService', () => {
         if (sql.includes('orders"."order_deliveries" WHERE "order_id" = $1')) {
           return [mockDeliveryRow];
         }
-        if (sql.includes('integration"."outbox_messages"')) {
+        if (sql.includes('integration"."outbox_jobs"')) {
           return [{ id: 'outbox-msg-1' }];
         }
         return [];
@@ -298,13 +308,14 @@ describe('CheckoutService', () => {
       expect(result.order.orderNumber).toBe('ORD-20260920-ABCD12');
       expect(result.delivery.method).toBe('HOME_DELIVERY');
       expect(result.paymentRedirectUrl).toBe('/orders/order-uuid-1/payment');
+      expect(result.outboxMessageId).toBe('outbox-msg-1');
       expect(mockQueryRunner.startTransaction).not.toHaveBeenCalled();
       expect(mockReservationPort.reserve).not.toHaveBeenCalled();
     });
   });
 
   describe('Successful Checkout Execution', () => {
-    it('executes atomic transaction, creates order, delivery, outbox message and clears cart', async () => {
+    it('executes an atomic transaction and enqueues the order event in the Outbox', async () => {
       // No existing order for idempotency
       mockDataSource.query.mockImplementation(async (sql: string) => {
         if (sql.includes('orders"."orders" WHERE "idempotency_key"')) {
@@ -339,6 +350,43 @@ describe('CheckoutService', () => {
         sampleContext,
       );
       expect(result.paymentRedirectUrl).toContain('/payment');
+      expect(result.outboxMessageId).toBe('outbox-job-1');
+      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(1);
+      const [transactionManager, job] = mockOutboxService.enqueue.mock.calls[0];
+      expect(transactionManager).toBe(mockQueryRunner.manager);
+      const insertedOrderId = mockQueryRunner.query.mock.calls[0]?.[1]?.[0];
+      expect(job.aggregateId).toBe(insertedOrderId);
+      expect(job.deduplicationKey).toBe(`order-placed:${insertedOrderId}`);
+      expect(job).toMatchObject({
+        jobType: 'orders.order-placed.v1',
+        aggregateType: 'ORDER',
+        payloadVersion: 1,
+        correlationId: sampleContext.correlationId,
+      });
+      expect(job.payload.orderId).toBe(insertedOrderId);
+      expect(job.payload).not.toHaveProperty('delivery');
+      expect(job.payload).not.toHaveProperty('phone');
+      expect(job.payload).not.toHaveProperty('addressLine');
+      expect(
+        mockQueryRunner.query.mock.calls.some(([sql]) =>
+          String(sql).includes('outbox_messages'),
+        ),
+      ).toBe(false);
+    });
+
+    it('rolls back the order if the Outbox enqueue fails', async () => {
+      mockDataSource.query.mockResolvedValueOnce([]);
+      mockOutboxService.enqueue.mockRejectedValueOnce(
+        new Error('No se pudo guardar el trabajo del Outbox.'),
+      );
+
+      await expect(
+        service.processCheckout(sampleUser, sampleDeliveryDto, sampleContext),
+      ).rejects.toThrow('No se pudo guardar el trabajo del Outbox.');
+
+      expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+      expect(mockQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(mockReservationPort.consume).not.toHaveBeenCalled();
     });
 
     it('rolls back transaction cleanly if any query fails during order creation', async () => {

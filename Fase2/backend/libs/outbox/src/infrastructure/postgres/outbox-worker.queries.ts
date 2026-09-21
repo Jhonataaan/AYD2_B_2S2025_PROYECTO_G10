@@ -89,6 +89,7 @@ export const CLAIM_READY_JOBS_SQL = `
     job."deduplication_key",
     job."correlation_id",
     job."attempt_count",
+    job."attempts_in_cycle",
     job."lease_token",
     job."lease_expires_at",
     candidates."previous_status";
