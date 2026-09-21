@@ -5,6 +5,7 @@ import { environmentValidationSchema, PlatformModule } from '@sgo/platform';
 import { LoggerModule } from 'nestjs-pino';
 import { PosSimulatorAdminModule } from './admin/pos-simulator/pos-simulator-admin.module.js';
 import { MessagingSimulatorAdminModule } from './admin/messaging-simulator/messaging-simulator-admin.module.js';
+import { PayklikSimulatorAdminModule } from './admin/payklik-simulator/payklik-simulator-admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CartModule } from './cart/cart.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
@@ -15,6 +16,7 @@ import { CheckoutModule } from './checkout/checkout.module.js';
 import { SupportModule } from './support/support.module.js';
 import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 
 @Module({
   imports: [
@@ -41,9 +43,11 @@ import { NotificationsModule } from './notifications/notifications.module.js';
     SupportModule,
     PosSimulatorAdminModule,
     MessagingSimulatorAdminModule,
+    PayklikSimulatorAdminModule,
     InventoryModule,
     OutboxAdminModule,
     NotificationsModule,
+    PaymentsModule,
   ],
 })
 export class AppModule {}

@@ -14,6 +14,8 @@ x-backend-environment: &backend-environment
   JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
   AUTH_REFRESH_TTL_DAYS: ${AUTH_REFRESH_TTL_DAYS:-7}
   PAYKLIK_BASE_URL: ${PAYKLIK_BASE_URL:-http://payklik:3000}
+  PAYKLIK_API_KEY: ${PAYKLIK_API_KEY:-payklik-demo-key}
+  PAYKLIK_REQUEST_TIMEOUT_MS: ${PAYKLIK_REQUEST_TIMEOUT_MS:-5000}
   LOGIEXPRESS_BASE_URL: ${LOGIEXPRESS_BASE_URL:-http://logiexpress:3000}
   SAT_BASE_URL: ${SAT_BASE_URL:-http://sat:3000}
   ERP_BASE_URL: ${ERP_BASE_URL:-http://erp:3000}
@@ -119,6 +121,7 @@ services:
       <<: *backend-environment
       NODE_ENV: test
       RUN_OUTBOX_POSTGRES_E2E: 'true'
+      RUN_PAYKLIK_CONTRACT_E2E: 'true'
       DB_HOST: postgres-outbox-test
       DB_PORT: 5432
       DB_USER: sgo_test
@@ -128,6 +131,8 @@ services:
     command: ['pnpm', 'run', 'test:e2e']
     depends_on:
       postgres-outbox-test:
+        condition: service_healthy
+      payklik:
         condition: service_healthy
     networks:
       - internal
@@ -206,6 +211,9 @@ services:
       NODE_ENV: production
       PORT: 3000
       SIMULATOR_NAME: PayKlik
+      PAYKLIK_API_KEY: ${PAYKLIK_API_KEY:-payklik-demo-key}
+      PAYKLIK_TIMEOUT_SCENARIO_DELAY_MS: ${PAYKLIK_TIMEOUT_SCENARIO_DELAY_MS:-6000}
+      PAYKLIK_BASE_LATENCY_MS: ${PAYKLIK_BASE_LATENCY_MS:-0}
 
   logiexpress:
     <<: *simulator-service
