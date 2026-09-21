@@ -81,11 +81,16 @@ Los endpoints están bajo `/admin/outbox` y requieren JWT y rol `ADMIN`:
 
 Un reproceso reinicia `attempts_in_cycle`, mantiene `attempt_count`, los intentos anteriores, el payload y la identidad de deduplicación. Repetir la misma clave idempotente para el mismo trabajo devuelve el recibo original; los estados no elegibles responden con conflicto.
 
-### Payload y TODO de contratos
+### Payload visible en el detalle técnico
 
-El detalle muestra `payloadVersion` y metadatos, pero omite el cuerpo JSON. Actualmente la columna acepta JSON arbitrario y no existen esquemas seguros para todos los tipos/versiones. Una redacción genérica basada en nombres de campos no garantiza eliminar datos sensibles anidados o desconocidos.
+El listado y el historial de intentos nunca incluyen `payload`. El detalle técnico solo expone una proyección allowlisted para estos contratos exactos; no devuelve el JSON almacenado directamente:
 
-**TODO:** cuando PayKlik u otro consumidor defina el contrato real del payload, incorporar un proyector allowlisted por `(jobType, payloadVersion)` y probar campos sensibles, desconocidos y versiones no soportadas. Hasta entonces, no devolver el JSON original.
+- **`notifications.order-status.v1`, versión `1`, agregado `ORDER`:** acepta exactamente `statusHistoryId`, `orderId`, `userId`, `orderNumber`, `previousStatus` y `newStatus`. La respuesta omite `userId` y muestra `statusHistoryId`, `orderId`, `orderNumber`, `previousStatus` y `newStatus`.
+- **`orders.order-placed.v1`, versión `1`, agregado `ORDER`:** acepta exactamente `orderId`, `orderNumber`, `occurredAt` y `total`; `total` contiene exactamente `amountMinor` y `currency`. La respuesta proyecta únicamente esos campos validados.
+
+Para ambos contratos se exige un `aggregateId` UUID igual a `payload.orderId`; también se validan los formatos de UUID, número de orden y campos propios de cada contrato (estados permitidos, timestamp ISO, monto entero no negativo y moneda de tres letras mayúsculas). Cualquier clave extra, dato malformado, tipo o versión no soportados, o agregado incompatible hace que el detalle devuelva `payload: null`. Nunca se usa el payload crudo como fallback.
+
+La proyección allowlisted **no** registra handlers ni implica que el worker procese todos los tipos visibles en el detalle. El worker sí tiene handler para `notifications.order-status.v1`; Checkout publica `orders.order-placed.v1`, pero aún no existe handler para ese tipo y sus trabajos permanecen en `PENDING` hasta que el consumidor real se implemente y registre.
 
 ## Pruebas
 
