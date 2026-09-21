@@ -20,6 +20,7 @@ x-backend-environment: &backend-environment
   POS_BASE_URL: ${POS_BASE_URL:-http://pos:3000}
   POS_SIMULATOR_REQUEST_TIMEOUT_MS: ${POS_SIMULATOR_REQUEST_TIMEOUT_MS:-5000}
   MESSAGING_BASE_URL: ${MESSAGING_BASE_URL:-http://messaging:3000}
+  MESSAGING_REQUEST_TIMEOUT_MS: ${MESSAGING_REQUEST_TIMEOUT_MS:-10000}
 
 x-backend-service: &backend-service
   image: sgo-logic-backend:local

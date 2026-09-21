@@ -1,14 +1,26 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { IdentityModule } from '@sgo/identity';
 import { OutboxHandlerRegistry, OutboxModule } from '@sgo/outbox';
+import { NotificationsPersistenceModule } from '@sgo/notifications';
+import { NOTIFICATION_PORT } from '@sgo/contracts';
+import { MessagingHttpAdapter } from '../notifications/messaging-http.adapter.js';
+import {
+  NotificationOutboxHandlerRegistrar,
+  OrderStatusNotificationHandler,
+} from '../notifications/order-status-notification.handler.js';
 import { OutboxJobDispatcher } from './outbox-job-dispatcher.service.js';
 import { OUTBOX_WORKER_OPTIONS } from './outbox-worker.options.js';
 import { OutboxWorkerService } from './outbox-worker.service.js';
 
 @Module({
-  imports: [OutboxModule],
+  imports: [OutboxModule, IdentityModule, NotificationsPersistenceModule],
   providers: [
     OutboxHandlerRegistry,
+    MessagingHttpAdapter,
+    OrderStatusNotificationHandler,
+    NotificationOutboxHandlerRegistrar,
+    { provide: NOTIFICATION_PORT, useExisting: MessagingHttpAdapter },
     {
       provide: OUTBOX_WORKER_OPTIONS,
       inject: [ConfigService],

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -7,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { randomBytes, randomUUID } from 'crypto';
+import { OutboxService } from '@sgo/outbox';
 import type {
   AuthUserContext,
   CreateOrderDto,
@@ -23,7 +25,9 @@ import type {
   OrderTimelineItem,
   PaginatedOrdersResultDto,
   SupportOrderSearchQueryDto,
+  OrderStatusNotificationPayload,
 } from '@sgo/contracts';
+import { ORDER_STATUS_NOTIFICATION_JOB_TYPE } from '@sgo/contracts';
 import {
   CART_USE_CASES,
   type CartUseCases,
@@ -81,7 +85,8 @@ export class OrdersService implements OrderUseCases {
   constructor(
     private readonly dataSource: DataSource,
     @Inject(CART_USE_CASES) private readonly cartService: CartUseCases,
-  ) { }
+    private readonly outboxService: OutboxService,
+  ) {}
 
   async createOrder(
     customerId: string,
@@ -101,11 +106,15 @@ export class OrdersService implements OrderUseCases {
 
     // 2. Obtener carrito y snapshot
     const cartChannel = channel === 'CALL_CENTER' ? 'CALL_CENTER' : 'WEB';
-    const cart = await this.cartService.getOrCreateCart(customerId, cartChannel);
+    const cart = await this.cartService.getOrCreateCart(
+      customerId,
+      cartChannel,
+    );
     if (!cart.items || cart.items.length === 0) {
       throw new BadRequestException({
         title: 'Carrito vacío',
-        detail: 'No se puede generar una orden a partir de un carrito sin productos.',
+        detail:
+          'No se puede generar una orden a partir de un carrito sin productos.',
         code: 'EMPTY_CART_ORDER_ATTEMPT',
       });
     }
@@ -149,7 +158,9 @@ export class OrdersService implements OrderUseCases {
       // Inserción de ítems de la orden como un snapshot
       for (const item of snapshot.items) {
         const itemId = randomUUID();
-        const unitPriceAmount = (item.product.unitPrice.amountMinor / 100).toFixed(2);
+        const unitPriceAmount = (
+          item.product.unitPrice.amountMinor / 100
+        ).toFixed(2);
         const subtotalAmount = (item.subtotal.amountMinor / 100).toFixed(2);
         const attributesJson = item.product.attributes
           ? JSON.stringify(item.product.attributes)
@@ -270,50 +281,72 @@ export class OrdersService implements OrderUseCases {
     };
   }
 
-  async getOrderById(orderId: string, user: AuthUserContext): Promise<OrderDto> {
+  async getOrderById(
+    orderId: string,
+    user: AuthUserContext,
+  ): Promise<OrderDto> {
     const order = await this.getOrderByIdInternal(orderId);
     if (!order) {
-      throw new NotFoundException(`Orden con identificador "${orderId}" no encontrada.`);
+      throw new NotFoundException(
+        `Orden con identificador "${orderId}" no encontrada.`,
+      );
     }
 
     // Verifica la propiedad a menos que el usuario tenga un rol de soporte o admin elevado
-    const isStaff = user.roles.includes('CALL_CENTER') || user.roles.includes('ADMIN');
+    const isStaff =
+      user.roles.includes('CALL_CENTER') || user.roles.includes('ADMIN');
     if (!isStaff && order.customerId !== user.id) {
-      throw new ForbiddenException('No tiene permisos para consultar esta orden.');
+      throw new ForbiddenException(
+        'No tiene permisos para consultar esta orden.',
+      );
     }
 
     return order;
   }
 
-  async getOrderStatus(orderId: string, user: AuthUserContext): Promise<OrderStatusDto> {
+  async getOrderStatus(
+    orderId: string,
+    user: AuthUserContext,
+  ): Promise<OrderStatusDto> {
     // Consulta rápida, ligera y local indexada (< 5s SLA)
-    const orderRows: { id: string; order_number: string; customer_id: string; status: OrderStatus; updated_at: Date }[] =
-      await this.dataSource.query(
-        `SELECT "id", "order_number", "customer_id", "status", "updated_at"
+    const orderRows: {
+      id: string;
+      order_number: string;
+      customer_id: string;
+      status: OrderStatus;
+      updated_at: Date;
+    }[] = await this.dataSource.query(
+      `SELECT "id", "order_number", "customer_id", "status", "updated_at"
          FROM "orders"."orders"
          WHERE "id" = $1 OR "order_number" = $1
          LIMIT 1`,
-        [orderId],
-      );
+      [orderId],
+    );
 
     if (!orderRows || orderRows.length === 0) {
       throw new NotFoundException(`Orden "${orderId}" no encontrada.`);
     }
 
     const orderRow = orderRows[0];
-    const isStaff = user.roles.includes('CALL_CENTER') || user.roles.includes('ADMIN');
+    const isStaff =
+      user.roles.includes('CALL_CENTER') || user.roles.includes('ADMIN');
     if (!isStaff && orderRow.customer_id !== user.id) {
-      throw new ForbiddenException('No tiene permisos para consultar esta orden.');
+      throw new ForbiddenException(
+        'No tiene permisos para consultar esta orden.',
+      );
     }
 
-    const historyRows: { new_status: OrderStatus; created_at: Date; reason: string | null }[] =
-      await this.dataSource.query(
-        `SELECT "new_status", "created_at", "reason"
+    const historyRows: {
+      new_status: OrderStatus;
+      created_at: Date;
+      reason: string | null;
+    }[] = await this.dataSource.query(
+      `SELECT "new_status", "created_at", "reason"
          FROM "orders"."order_status_history"
          WHERE "order_id" = $1
          ORDER BY "created_at" ASC`,
-        [orderRow.id],
-      );
+      [orderRow.id],
+    );
 
     const timeline: OrderTimelineItem[] = historyRows.map((h) => ({
       status: h.new_status,
@@ -385,7 +418,10 @@ export class OrdersService implements OrderUseCases {
       LIMIT $${params.length - 1} OFFSET $${params.length}
     `;
 
-    const rows: OrderSummaryRow[] = await this.dataSource.query(dataSql, params);
+    const rows: OrderSummaryRow[] = await this.dataSource.query(
+      dataSql,
+      params,
+    );
 
     return {
       items: rows.map((r) => this.mapSummaryRow(r)),
@@ -403,7 +439,9 @@ export class OrdersService implements OrderUseCases {
   ): Promise<OrderDto> {
     const order = await this.getOrderByIdInternal(orderId);
     if (!order) {
-      throw new NotFoundException(`Orden con identificador "${orderId}" no encontrada.`);
+      throw new NotFoundException(
+        `Orden con identificador "${orderId}" no encontrada.`,
+      );
     }
 
     // Insertar registro de auditoría en support.audit_logs
@@ -427,7 +465,7 @@ export class OrdersService implements OrderUseCases {
         ],
       );
     } catch {
-      // No falla la vista si la tabla de registro de auditoría está ausente o falla  
+      // No falla la vista si la tabla de registro de auditoría está ausente o falla
     }
 
     return order;
@@ -450,23 +488,31 @@ export class OrdersService implements OrderUseCases {
     const correlationId = context.correlationId || randomUUID();
 
     const queryRunner = this.dataSource.createQueryRunner();
+    const statusHistoryId = randomUUID();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
-      await queryRunner.query(
+      const updatedOrders: Array<{ id: string }> = await queryRunner.query(
         `UPDATE "orders"."orders"
          SET "status" = $1, "updated_at" = now()
-         WHERE "id" = $2`,
-        [newStatus, order.id],
+         WHERE "id" = $2 AND "status" = $3
+         RETURNING "id"`,
+        [newStatus, order.id, order.status],
       );
+      if (updatedOrders.length === 0) {
+        throw new ConflictException(
+          'La orden cambió mientras se procesaba la transición; vuelve a consultar su estado.',
+        );
+      }
 
       await queryRunner.query(
         `INSERT INTO "orders"."order_status_history" (
           "id", "order_id", "previous_status", "new_status", "actor_id", "actor_role",
           "reason", "correlation_id", "created_at"
-        ) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, now())`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())`,
         [
+          statusHistoryId,
           order.id,
           order.status,
           newStatus,
@@ -476,6 +522,24 @@ export class OrdersService implements OrderUseCases {
           correlationId,
         ],
       );
+
+      const notificationPayload: OrderStatusNotificationPayload = {
+        statusHistoryId,
+        orderId: order.id,
+        userId: order.customerId,
+        orderNumber: order.orderNumber,
+        previousStatus: order.status,
+        newStatus,
+      };
+      await this.outboxService.enqueue(queryRunner.manager, {
+        jobType: ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+        aggregateType: 'ORDER',
+        aggregateId: order.id,
+        payloadVersion: 1,
+        payload: notificationPayload,
+        deduplicationKey: `order-status-history:${statusHistoryId}`,
+        correlationId,
+      });
 
       await queryRunner.commitTransaction();
     } catch (err) {
@@ -491,7 +555,9 @@ export class OrdersService implements OrderUseCases {
 
   // --- Private Helpers ---
 
-  private async findOrderByIdempotencyKey(key: string): Promise<OrderDto | null> {
+  private async findOrderByIdempotencyKey(
+    key: string,
+  ): Promise<OrderDto | null> {
     const rows: OrderRow[] = await this.dataSource.query(
       `SELECT * FROM "orders"."orders" WHERE "idempotency_key" = $1 LIMIT 1`,
       [key],
@@ -502,7 +568,9 @@ export class OrdersService implements OrderUseCases {
     return this.getOrderByIdInternal(rows[0].id);
   }
 
-  private async getOrderByIdInternal(idOrNumber: string): Promise<OrderDto | null> {
+  private async getOrderByIdInternal(
+    idOrNumber: string,
+  ): Promise<OrderDto | null> {
     const orderRows: OrderRow[] = await this.dataSource.query(
       `SELECT * FROM "orders"."orders" WHERE "id" = $1 OR "order_number" = $1 LIMIT 1`,
       [idOrNumber],

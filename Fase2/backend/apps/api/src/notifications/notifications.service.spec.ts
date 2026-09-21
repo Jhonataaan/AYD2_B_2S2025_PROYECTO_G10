@@ -4,8 +4,10 @@ import type {
   NotificationHistoryQueryDto,
   UpdateNotificationPreferencesDto,
 } from '@sgo/contracts';
-import { NotificationHistoryEntity } from './infrastructure/persistence/notification-history.entity.js';
-import { NotificationPreferenceEntity } from './infrastructure/persistence/notification-preference.entity.js';
+import {
+  NotificationHistoryEntity,
+  NotificationPreferenceEntity,
+} from '@sgo/notifications';
 import { NotificationsService } from './notifications.service.js';
 
 describe('NotificationsService', () => {

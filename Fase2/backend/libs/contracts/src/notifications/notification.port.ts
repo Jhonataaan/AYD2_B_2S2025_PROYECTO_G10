@@ -2,6 +2,8 @@ import type { OperationContext } from '../common/operation-context.js';
 import type { NotificationChannelName } from './notification.contracts.js';
 
 export const NOTIFICATION_PORT = Symbol('NOTIFICATION_PORT');
+export const ORDER_STATUS_NOTIFICATION_JOB_TYPE =
+  'notifications.order-status.v1';
 
 export type NotificationChannel = NotificationChannelName;
 
@@ -15,6 +17,7 @@ export interface NotificationMessage {
 
 export interface NotificationDeliveryContext extends OperationContext {
   idempotencyKey: string;
+  signal?: AbortSignal;
 }
 
 export interface NotificationPort {

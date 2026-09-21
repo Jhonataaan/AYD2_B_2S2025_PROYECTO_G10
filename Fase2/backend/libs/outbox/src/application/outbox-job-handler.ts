@@ -8,6 +8,7 @@ export interface OutboxJobMessage {
   readonly deduplicationKey: string;
   readonly correlationId: string | null;
   readonly attemptCount: number;
+  readonly attemptsInCycle: number;
 }
 
 export interface OutboxJobHandler {

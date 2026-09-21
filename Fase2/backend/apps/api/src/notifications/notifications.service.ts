@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  NotificationHistoryEntity,
+  NotificationPreferenceEntity,
+} from '@sgo/notifications';
 import type {
   NotificationChannelName,
   NotificationHistoryItemDto,
@@ -10,15 +15,6 @@ import type {
 } from '@sgo/contracts';
 import { NOTIFICATION_CHANNELS } from '@sgo/contracts';
 import type { FindOptionsWhere, Repository } from 'typeorm';
-import { NotificationHistoryEntity } from './infrastructure/persistence/notification-history.entity.js';
-import { NotificationPreferenceEntity } from './infrastructure/persistence/notification-preference.entity.js';
-
-// El correo transaccional está habilitado; SMS y push requieren consentimiento explícito.
-const DEFAULT_PREFERENCES: Record<NotificationChannelName, boolean> = {
-  EMAIL: true,
-  SMS: false,
-  PUSH: false,
-};
 
 @Injectable()
 export class NotificationsService {
@@ -65,7 +61,7 @@ export class NotificationsService {
     const preferences = await this.preferenceRepository.find({
       where: { userId },
     });
-    const values = { ...DEFAULT_PREFERENCES };
+    const values = { ...DEFAULT_NOTIFICATION_PREFERENCES };
 
     for (const preference of preferences) {
       values[preference.channel] = preference.enabled;

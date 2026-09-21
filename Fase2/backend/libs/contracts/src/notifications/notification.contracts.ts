@@ -8,6 +8,7 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import type { OrderStatus } from '../orders/order.contracts.js';
 
 export const NOTIFICATION_CHANNELS = ['EMAIL', 'SMS', 'PUSH'] as const;
 export type NotificationChannelName = (typeof NOTIFICATION_CHANNELS)[number];
@@ -19,6 +20,18 @@ export const NOTIFICATION_DELIVERY_STATUSES = [
 ] as const;
 export type NotificationDeliveryStatus =
   (typeof NOTIFICATION_DELIVERY_STATUSES)[number];
+
+export interface OrderStatusNotificationPayload extends Record<
+  string,
+  unknown
+> {
+  statusHistoryId: string;
+  orderId: string;
+  userId: string;
+  orderNumber: string;
+  previousStatus: OrderStatus;
+  newStatus: OrderStatus;
+}
 
 export class NotificationHistoryQueryDto {
   @ApiPropertyOptional({ format: 'uuid' })

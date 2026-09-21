@@ -1,6 +1,11 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource } from 'typeorm';
+import { OutboxService } from '@sgo/outbox';
 import type { AuthUserContext, CartDto, CartSnapshot } from '@sgo/contracts';
 import { OrdersService } from './orders.service.js';
 import {
@@ -21,10 +26,14 @@ describe('OrdersService and OrderStateMachine', () => {
     rollbackTransaction: ReturnType<typeof vi.fn>;
     release: ReturnType<typeof vi.fn>;
     query: ReturnType<typeof vi.fn>;
+    manager: { queryRunner: { isTransactionActive: boolean } };
   };
   let mockCartService: {
     getOrCreateCart: ReturnType<typeof vi.fn>;
     clearCart: ReturnType<typeof vi.fn>;
+  };
+  let mockOutboxService: {
+    enqueue: ReturnType<typeof vi.fn>;
   };
 
   const sampleSnapshot: CartSnapshot = {
@@ -124,6 +133,7 @@ describe('OrdersService and OrderStateMachine', () => {
       rollbackTransaction: vi.fn().mockResolvedValue(undefined),
       release: vi.fn().mockResolvedValue(undefined),
       query: vi.fn().mockResolvedValue([]),
+      manager: { queryRunner: { isTransactionActive: true } },
     };
 
     mockDataSource = {
@@ -135,17 +145,23 @@ describe('OrdersService and OrderStateMachine', () => {
       getOrCreateCart: vi.fn().mockResolvedValue(sampleCartDto),
       clearCart: vi.fn().mockResolvedValue(undefined),
     };
+    mockOutboxService = {
+      enqueue: vi.fn().mockResolvedValue('notification-job-1'),
+    };
 
     service = new OrdersService(
       mockDataSource as unknown as DataSource,
       mockCartService as any,
+      mockOutboxService as unknown as OutboxService,
     );
   });
 
   describe('Order State Machine', () => {
     it('allows valid state transitions', () => {
       expect(canTransitionOrder('PENDING_PAYMENT', 'PAID')).toBe(true);
-      expect(canTransitionOrder('PENDING_PAYMENT', 'PAYMENT_UNKNOWN')).toBe(true);
+      expect(canTransitionOrder('PENDING_PAYMENT', 'PAYMENT_UNKNOWN')).toBe(
+        true,
+      );
       expect(canTransitionOrder('PENDING_PAYMENT', 'CANCELED')).toBe(true);
       expect(canTransitionOrder('PAID', 'PENDING_FISCAL')).toBe(true);
       expect(canTransitionOrder('PENDING_FISCAL', 'CONFIRMED')).toBe(true);
@@ -173,7 +189,11 @@ describe('OrdersService and OrderStateMachine', () => {
   describe('createOrder', () => {
     it('creates an order with immutable item snapshots and initial history', async () => {
       mockDataSource.query.mockImplementation(async (sql: string) => {
-        if (sql.includes('SELECT * FROM "orders"."orders" WHERE "idempotency_key"')) {
+        if (
+          sql.includes(
+            'SELECT * FROM "orders"."orders" WHERE "idempotency_key"',
+          )
+        ) {
           return [];
         }
         if (sql.includes('SELECT * FROM "orders"."orders" WHERE "id" =')) {
@@ -192,7 +212,11 @@ describe('OrdersService and OrderStateMachine', () => {
         'cust-123',
         'WEB',
         { cartId: 'cart-1', reservationId: 'res-999' },
-        { correlationId: 'corr-1', idempotencyKey: 'idem-1', actorId: 'cust-123' },
+        {
+          correlationId: 'corr-1',
+          idempotencyKey: 'idem-1',
+          actorId: 'cust-123',
+        },
       );
 
       expect(mockQueryRunner.startTransaction).toHaveBeenCalled();
@@ -208,7 +232,11 @@ describe('OrdersService and OrderStateMachine', () => {
 
     it('returns existing order when idempotency key matches (idempotency)', async () => {
       mockDataSource.query.mockImplementation(async (sql: string) => {
-        if (sql.includes('SELECT * FROM "orders"."orders" WHERE "idempotency_key"')) {
+        if (
+          sql.includes(
+            'SELECT * FROM "orders"."orders" WHERE "idempotency_key"',
+          )
+        ) {
           return [mockOrderRow];
         }
         if (sql.includes('SELECT * FROM "orders"."orders" WHERE "id" =')) {
@@ -243,8 +271,74 @@ describe('OrdersService and OrderStateMachine', () => {
       });
 
       await expect(
-        service.createOrder('cust-123', 'WEB', { cartId: 'cart-1' }, { correlationId: 'c-1' }),
+        service.createOrder(
+          'cust-123',
+          'WEB',
+          { cartId: 'cart-1' },
+          { correlationId: 'c-1' },
+        ),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('transitionOrderStatus', () => {
+    it('enqueues the notification in the same transaction as the status change', async () => {
+      mockDataSource.query.mockImplementation(async (sql: string) => {
+        if (sql.includes('SELECT * FROM "orders"."orders"')) {
+          return [mockOrderRow];
+        }
+        if (sql.includes('SELECT * FROM "orders"."order_items"')) {
+          return [mockOrderItemRow];
+        }
+        if (sql.includes('SELECT * FROM "orders"."order_status_history"')) {
+          return [mockHistoryRow];
+        }
+        return [];
+      });
+      mockQueryRunner.query.mockImplementation(async (sql: string) =>
+        sql.includes('UPDATE "orders"."orders"')
+          ? [{ id: mockOrderRow.id }]
+          : [],
+      );
+
+      await service.transitionOrderStatus(mockOrderRow.id, 'PAID', {
+        correlationId: 'corr-status-1',
+        actorId: 'system',
+      });
+
+      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(1);
+      const [manager, job] = mockOutboxService.enqueue.mock.calls[0];
+      expect(manager).toBe(mockQueryRunner.manager);
+      expect(job).toMatchObject({
+        jobType: 'notifications.order-status.v1',
+        aggregateType: 'ORDER',
+        aggregateId: mockOrderRow.id,
+        payloadVersion: 1,
+        correlationId: 'corr-status-1',
+        payload: {
+          orderId: mockOrderRow.id,
+          userId: mockOrderRow.customer_id,
+          orderNumber: mockOrderRow.order_number,
+          previousStatus: 'PENDING_PAYMENT',
+          newStatus: 'PAID',
+        },
+      });
+      expect(job.deduplicationKey).toMatch(/^order-status-history:/);
+      expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
+    });
+
+    it('does not enqueue an event when a concurrent transition made the snapshot stale', async () => {
+      mockDataSource.query.mockResolvedValue([mockOrderRow]);
+      mockQueryRunner.query.mockResolvedValueOnce([]);
+
+      await expect(
+        service.transitionOrderStatus(mockOrderRow.id, 'PAID', {
+          correlationId: 'corr-status-2',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(mockOutboxService.enqueue).not.toHaveBeenCalled();
+      expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
     });
   });
 
@@ -275,9 +369,12 @@ describe('OrdersService and OrderStateMachine', () => {
 
     it('allows owner customer to view their order', async () => {
       mockDataSource.query.mockImplementation(async (sql: string) => {
-        if (sql.includes('SELECT * FROM "orders"."orders"')) return [mockOrderRow];
-        if (sql.includes('SELECT * FROM "orders"."order_items"')) return [mockOrderItemRow];
-        if (sql.includes('SELECT * FROM "orders"."order_status_history"')) return [mockHistoryRow];
+        if (sql.includes('SELECT * FROM "orders"."orders"'))
+          return [mockOrderRow];
+        if (sql.includes('SELECT * FROM "orders"."order_items"'))
+          return [mockOrderItemRow];
+        if (sql.includes('SELECT * FROM "orders"."order_status_history"'))
+          return [mockHistoryRow];
         return [];
       });
 
@@ -287,9 +384,12 @@ describe('OrdersService and OrderStateMachine', () => {
 
     it('forbids another customer from accessing the order', async () => {
       mockDataSource.query.mockImplementation(async (sql: string) => {
-        if (sql.includes('SELECT * FROM "orders"."orders"')) return [mockOrderRow];
-        if (sql.includes('SELECT * FROM "orders"."order_items"')) return [mockOrderItemRow];
-        if (sql.includes('SELECT * FROM "orders"."order_status_history"')) return [mockHistoryRow];
+        if (sql.includes('SELECT * FROM "orders"."orders"'))
+          return [mockOrderRow];
+        if (sql.includes('SELECT * FROM "orders"."order_items"'))
+          return [mockOrderItemRow];
+        if (sql.includes('SELECT * FROM "orders"."order_status_history"'))
+          return [mockHistoryRow];
         return [];
       });
 
@@ -300,9 +400,12 @@ describe('OrdersService and OrderStateMachine', () => {
 
     it('allows CALL_CENTER agent to view any customer order', async () => {
       mockDataSource.query.mockImplementation(async (sql: string) => {
-        if (sql.includes('SELECT * FROM "orders"."orders"')) return [mockOrderRow];
-        if (sql.includes('SELECT * FROM "orders"."order_items"')) return [mockOrderItemRow];
-        if (sql.includes('SELECT * FROM "orders"."order_status_history"')) return [mockHistoryRow];
+        if (sql.includes('SELECT * FROM "orders"."orders"'))
+          return [mockOrderRow];
+        if (sql.includes('SELECT * FROM "orders"."order_items"'))
+          return [mockOrderItemRow];
+        if (sql.includes('SELECT * FROM "orders"."order_status_history"'))
+          return [mockHistoryRow];
         return [];
       });
 
@@ -314,7 +417,9 @@ describe('OrdersService and OrderStateMachine', () => {
   describe('getOrderStatus SLA (< 5 seconds)', () => {
     it('returns indexed lightweight status quickly', async () => {
       mockDataSource.query.mockImplementation(async (sql: string) => {
-        if (sql.includes('SELECT "id", "order_number", "customer_id", "status"')) {
+        if (
+          sql.includes('SELECT "id", "order_number", "customer_id", "status"')
+        ) {
           return [
             {
               id: 'order-123',
@@ -327,9 +432,21 @@ describe('OrdersService and OrderStateMachine', () => {
         }
         if (sql.includes('SELECT "new_status", "created_at"')) {
           return [
-            { new_status: 'PENDING_PAYMENT', created_at: new Date('2026-09-20T10:00:00Z'), reason: null },
-            { new_status: 'PAID', created_at: new Date('2026-09-20T10:02:00Z'), reason: 'Pago aprobado' },
-            { new_status: 'CONFIRMED', created_at: new Date('2026-09-20T10:05:00Z'), reason: 'Factura SAT autorizada' },
+            {
+              new_status: 'PENDING_PAYMENT',
+              created_at: new Date('2026-09-20T10:00:00Z'),
+              reason: null,
+            },
+            {
+              new_status: 'PAID',
+              created_at: new Date('2026-09-20T10:02:00Z'),
+              reason: 'Pago aprobado',
+            },
+            {
+              new_status: 'CONFIRMED',
+              created_at: new Date('2026-09-20T10:05:00Z'),
+              reason: 'Factura SAT autorizada',
+            },
           ];
         }
         return [];
