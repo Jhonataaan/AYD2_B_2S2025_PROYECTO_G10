@@ -282,6 +282,7 @@ describe('OutboxQueryService', () => {
       processedAt: job.processedAt,
       payloadVersion: 2,
       leaseExpiresAt,
+      payload: null,
     });
     expect(findOne).toHaveBeenCalledWith({
       select: {
@@ -299,9 +300,48 @@ describe('OutboxQueryService', () => {
         createdAt: true,
         updatedAt: true,
         processedAt: true,
+        payload: true,
       },
       where: { id: job.id },
     });
+  });
+
+  it('returns only the approved projection for a known notification payload', async () => {
+    const orderId = '5b4680e3-4f17-4c19-a6c0-701f4f16d2be';
+    const payload = {
+      statusHistoryId: '0279ae1c-83ad-4ad0-b028-ddd7f5601a23',
+      orderId,
+      userId: 'd7733740-cd96-492d-90f2-c5071fc773c5',
+      orderNumber: 'ORD-20260920-1234',
+      previousStatus: 'PENDING_PAYMENT',
+      newStatus: 'PAID',
+    };
+    const detailJob = {
+      ...job,
+      jobType: 'notifications.order-status.v1',
+      aggregateType: 'ORDER',
+      aggregateId: orderId,
+      payloadVersion: 1,
+      payload,
+      leaseExpiresAt: null,
+    } as OutboxJobEntity;
+    const findOne = vi.fn().mockResolvedValue(detailJob);
+    const service = new OutboxQueryService(
+      { findOne } as unknown as Repository<OutboxJobEntity>,
+      { find: vi.fn() } as unknown as Repository<OutboxJobAttemptEntity>,
+    );
+
+    const result = await service.findJobDetail(job.id);
+
+    expect(result.payload).toEqual({
+      statusHistoryId: payload.statusHistoryId,
+      orderId,
+      orderNumber: payload.orderNumber,
+      previousStatus: 'PENDING_PAYMENT',
+      newStatus: 'PAID',
+    });
+    expect(result.payload).not.toHaveProperty('userId');
+    expect(result.payload).not.toHaveProperty('authorization');
   });
 
   it('returns not found when loading detail for an unknown job', async () => {

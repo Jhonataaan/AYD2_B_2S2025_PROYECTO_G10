@@ -3,6 +3,7 @@ export * from './domain/outbox-job.error.js';
 export * from './domain/outbox-job-status.js';
 export * from './domain/outbox-job-attempt-status.js';
 export * from './application/outbox-query.service.js';
+export * from './application/outbox-payload-projection.js';
 export * from './application/outbox-reprocess.service.js';
 export * from './application/outbox-handler.registry.js';
 export * from './application/outbox-job-handler.js';

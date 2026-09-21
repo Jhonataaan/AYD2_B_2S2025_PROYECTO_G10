@@ -1,0 +1,147 @@
+import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.js';
+import { ORDER_STATUS_NOTIFICATION_JOB_TYPE } from '@sgo/contracts/notifications/notification.port.js';
+import { describe, expect, it } from 'vitest';
+import { projectOutboxPayload } from './outbox-payload-projection.js';
+
+const orderId = '5b4680e3-4f17-4c19-a6c0-701f4f16d2be';
+
+describe('projectOutboxPayload', () => {
+  it('proyecta solo los campos aprobados de cambios de estado', () => {
+    const payload = {
+      statusHistoryId: '0279ae1c-83ad-4ad0-b028-ddd7f5601a23',
+      orderId,
+      userId: 'd7733740-cd96-492d-90f2-c5071fc773c5',
+      orderNumber: 'ORD-20260920-1234',
+      previousStatus: 'PENDING_PAYMENT',
+      newStatus: 'PAID',
+    };
+
+    expect(
+      projectOutboxPayload(
+        ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+        1,
+        'ORDER',
+        orderId,
+        payload,
+      ),
+    ).toEqual({
+      statusHistoryId: payload.statusHistoryId,
+      orderId,
+      orderNumber: payload.orderNumber,
+      previousStatus: 'PENDING_PAYMENT',
+      newStatus: 'PAID',
+    });
+  });
+
+  it('proyecta el contrato conocido de orden creada con su total validado', () => {
+    const payload = {
+      orderId,
+      orderNumber: 'ORD-20260920-1234',
+      occurredAt: '2026-09-20T12:30:00.000Z',
+      total: { amountMinor: 35000, currency: 'GTQ' },
+    };
+
+    expect(
+      projectOutboxPayload(
+        ORDER_PLACED_JOB_TYPE,
+        1,
+        'ORDER',
+        orderId,
+        payload,
+      ),
+    ).toEqual(payload);
+  });
+
+  it('oculta tipos y versiones que no tienen una proyección registrada', () => {
+    expect(
+      projectOutboxPayload('payments.capture.v1', 1, 'ORDER', orderId, {
+        accessToken: 'secreto',
+      }),
+    ).toBeNull();
+    expect(
+      projectOutboxPayload(
+        ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+        2,
+        'ORDER',
+        orderId,
+        {},
+      ),
+    ).toBeNull();
+  });
+
+  it('oculta payloads con campos adicionales aunque el contrato conocido sea válido', () => {
+    const payload = {
+      statusHistoryId: '0279ae1c-83ad-4ad0-b028-ddd7f5601a23',
+      orderId,
+      userId: 'd7733740-cd96-492d-90f2-c5071fc773c5',
+      orderNumber: 'ORD-20260920-1234',
+      previousStatus: 'PENDING_PAYMENT',
+      newStatus: 'PAID',
+      email: 'cliente@example.com',
+    };
+
+    expect(
+      projectOutboxPayload(
+        ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+        1,
+        'ORDER',
+        orderId,
+        payload,
+      ),
+    ).toBeNull();
+  });
+
+  it('oculta campos adicionales dentro de objetos anidados', () => {
+    expect(
+      projectOutboxPayload(
+        ORDER_PLACED_JOB_TYPE,
+        1,
+        'ORDER',
+        orderId,
+        {
+          orderId,
+          orderNumber: 'ORD-20260920-1234',
+          occurredAt: '2026-09-20T12:30:00.000Z',
+          total: {
+            amountMinor: 35000,
+            currency: 'GTQ',
+            customerEmail: 'cliente@example.com',
+          },
+        },
+      ),
+    ).toBeNull();
+  });
+
+  it('oculta payloads malformados o que no coinciden con el agregado', () => {
+    expect(
+      projectOutboxPayload(
+        ORDER_PLACED_JOB_TYPE,
+        1,
+        'ORDER',
+        orderId,
+        {
+          orderId,
+          orderNumber: 'ORD-20260920-1234',
+          occurredAt: 'no-es-fecha',
+          total: { amountMinor: -1, currency: 'GTQ' },
+        },
+      ),
+    ).toBeNull();
+    expect(
+      projectOutboxPayload(
+        ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+        1,
+        'ORDER',
+        orderId,
+        {
+          statusHistoryId: '0279ae1c-83ad-4ad0-b028-ddd7f5601a23',
+          orderId: 'd7733740-cd96-492d-90f2-c5071fc773c5',
+          userId: '1cf4c0a0-46d3-47c6-a431-df5ba3b3266e',
+          orderNumber: 'ORD-20260920-1234',
+          previousStatus: 'PENDING_PAYMENT',
+          newStatus: 'PAID',
+        },
+      ),
+    ).toBeNull();
+  });
+});

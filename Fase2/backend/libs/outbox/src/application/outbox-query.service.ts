@@ -17,6 +17,10 @@ import type { OutboxJobAttemptStatus } from '../domain/outbox-job-attempt-status
 import type { OutboxJobStatus } from '../domain/outbox-job-status.js';
 import { OutboxJobAttemptEntity } from '../infrastructure/persistence/outbox-job-attempt.entity.js';
 import { OutboxJobEntity } from '../infrastructure/persistence/outbox-job.entity.js';
+import {
+  projectOutboxPayload,
+  type SafeOutboxPayload,
+} from './outbox-payload-projection.js';
 
 const MAX_PAGE_SIZE = 100;
 const MAX_QUERY_OFFSET = 100_000;
@@ -49,6 +53,7 @@ export interface OutboxJobSummary {
 export interface OutboxJobDetail extends OutboxJobSummary {
   payloadVersion: number;
   leaseExpiresAt: Date | null;
+  payload: SafeOutboxPayload | null;
 }
 
 export interface OutboxJobAttemptSummary {
@@ -113,9 +118,6 @@ export class OutboxQueryService {
   }
 
   async findJobDetail(jobId: string): Promise<OutboxJobDetail> {
-    // TODO: Cuando el primer consumidor (inicialmente PayKlik) defina
-    // su contrato de payload, registrar una proyección por jobType/payloadVersion.
-    // Mantener el JSON original fuera del DTO hasta probar esa allowlist.
     const job = await this.jobs.findOne({
       select: {
         id: true,
@@ -132,6 +134,7 @@ export class OutboxQueryService {
         createdAt: true,
         updatedAt: true,
         processedAt: true,
+        payload: true,
       },
       where: { id: jobId },
     });
@@ -139,7 +142,16 @@ export class OutboxQueryService {
       throw new NotFoundException(`Outbox job '${jobId}' was not found.`);
     }
 
-    return toOutboxJobDetail(job);
+    return toOutboxJobDetail(
+      job,
+      projectOutboxPayload(
+        job.jobType,
+        job.payloadVersion,
+        job.aggregateType,
+        job.aggregateId,
+        job.payload,
+      ),
+    );
   }
 
   async getPanelMetrics(): Promise<OutboxPanelMetrics> {
@@ -282,11 +294,15 @@ function toOutboxJobSummary(job: OutboxJobEntity): OutboxJobSummary {
   };
 }
 
-function toOutboxJobDetail(job: OutboxJobEntity): OutboxJobDetail {
+function toOutboxJobDetail(
+  job: OutboxJobEntity,
+  payload: SafeOutboxPayload | null,
+): OutboxJobDetail {
   return {
     ...toOutboxJobSummary(job),
     payloadVersion: job.payloadVersion,
     leaseExpiresAt: job.leaseExpiresAt,
+    payload,
   };
 }
 
