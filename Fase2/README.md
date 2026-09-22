@@ -273,3 +273,16 @@ Finanzas consulta en menos de 1 segundo cada intento de cobro y reembolso, sin d
 - **Frontend:** `/finance/audit` reemplaza el placeholder por la tabla real con los mismos filtros, paginación y aviso de límite de desplazamiento que el panel de Outbox.
 
 Validación realizada: en `backend`, typecheck, lint y **326 pruebas unitarias** (17 nuevas: DTO de filtros, servicio de auditoría y controlador); en `frontend`, typecheck, lint y build. Las **34 pruebas e2e en Docker** contra PostgreSQL real (5 son de esta auditoría, en `backend/apps/api/test/payment-audit.e2e-spec.ts`) pasan con `docker compose --profile tools run --rm --build backend-tests`.
+
+## Evidencia de la suite de seguridad y resiliencia de pagos (SGO2-22)
+
+Cierra el dominio de pagos: valida con pruebas de caja negra reales (HTTP, PostgreSQL y PayKlik) los controles construidos en SGO2-18 a 21.
+
+- **Escáner PCI reutilizable** (`@sgo/security`): `scanText`/`scanValue` (patrón de PAN + checksum de Luhn, para no marcar UUIDs ni montos como tarjeta) y `scanDatabaseForCardData`, que recorre cualquier esquema de PostgreSQL fila por fila. Se prueba con un canario: un esquema desechable con un PAN y un CVV sembrados a propósito, que el escáner debe detectar; luego confirma que `payments`, `integration` (Outbox) e `identity` completos no tienen ningún dato de tarjeta.
+- **`/login`:** contraseña incorrecta y correo inexistente devuelven el mismo mensaje genérico (401, sin revelar si la cuenta existe); tokens ausentes, adulterados o con esquema distinto a `Bearer` se rechazan; reutilizar un refresh token ya rotado no otorga una nueva sesión.
+- **`/orders/:orderId/payment`:** un cliente no puede consultar ni pagar la orden de otro (403/404); un payload con monto, PAN o CVV se rechaza sin llamar a la pasarela; doble clic con la misma `Idempotency-Key` nunca cobra dos veces; reutilizar la llave con un payload distinto se rechaza (409); no existe ningún endpoint de callback público que un atacante pueda suplantar; con PayKlik caído el cobro queda en verificación y, tras un "reinicio del worker" simulado (una conciliación abortada a medio camino seguida de otra), se resuelve sin duplicar el cobro en PayKlik.
+- **`/finance/payment-reconciliation`, `/finance/audit` y `/admin/*`:** cada ruta financiera y administrativa rechaza con 403 a todo rol no autorizado (incluido FINANCE sobre rutas solo-ADMIN) y con 401 sin token; se verifica también el caso de éxito para el rol correcto.
+
+Variable de entorno nueva: ninguna. Comando nuevo: `pnpm run test:security` (dentro del contenedor de pruebas) corre solo esta suite; el comando de siempre ya la incluye.
+
+Validación realizada: en `backend`, typecheck, lint y **339 pruebas unitarias** (13 nuevas: escáner PCI); las **77 pruebas e2e en Docker** (43 nuevas: autenticación, autorización por rol, seguridad de pagos y escáner PCI contra datos reales) pasan con `docker compose --profile tools run --rm --build backend-tests`.
