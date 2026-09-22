@@ -10,6 +10,7 @@ import type {
   PaymentDto,
 } from '@sgo/contracts';
 import { createDatabaseOptions } from '@sgo/database';
+import { OutboxService } from '@sgo/outbox';
 import { PayklikHttpAdapter } from '@sgo/payments';
 import type { OrderUseCases } from '../src/orders/application/ports/order-use-cases.port.js';
 import { PaymentsService } from '../src/payments/application/payments.service.js';
@@ -89,7 +90,7 @@ paymentsDescribe('Pagos con PostgreSQL y PayKlik reales', () => {
       get: (key: string, fallback?: unknown) => values[key] ?? fallback,
     };
     service = new PaymentsService(
-      new PaymentsRepository(dataSource),
+      new PaymentsRepository(dataSource, new OutboxService()),
       new PayklikHttpAdapter(config as unknown as ConfigService),
       ordersOnDatabase(dataSource),
     );
