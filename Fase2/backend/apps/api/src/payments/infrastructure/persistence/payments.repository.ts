@@ -8,6 +8,12 @@ import type {
   PaymentStatus,
 } from '@sgo/contracts';
 import {
+  PAYMENT_RECONCILIATION_JOB_TYPE,
+  paymentReconciliationDeduplicationKey,
+  type PaymentReconciliationJobPayload,
+} from '@sgo/contracts';
+import { OutboxService } from '@sgo/outbox';
+import {
   ACTIVE_PAYMENT_STATUSES,
   type PaymentAttemptRecord,
   type PaymentRecord,
@@ -69,7 +75,10 @@ const ACTIVE_STATUSES_SQL = ACTIVE_PAYMENT_STATUSES.map(
 
 @Injectable()
 export class PaymentsRepository implements PaymentsRepositoryPort {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly outbox: OutboxService,
+  ) {}
 
   async findById(paymentId: string): Promise<PaymentRecord | null> {
     const rows: PaymentRow[] = await this.dataSource.query(
@@ -202,7 +211,40 @@ export class PaymentsRepository implements PaymentsRepositoryPort {
           input.failureCode ?? null,
         ],
       );
-      return this.requireById(queryRunner, input.paymentId);
+      const payment = await this.requireById(queryRunner, input.paymentId);
+      if (payment.status === 'UNKNOWN') {
+        await this.enqueueReconciliation(queryRunner, payment, input.attemptId);
+      }
+      return payment;
+    });
+  }
+
+  /**
+   * Un cobro con resultado desconocido queda inmovilizado en la cola de
+   * contingencia: el worker lo concilia con PayKlik sin perder la venta. Se
+   * encola en la misma transacción que lo marca UNKNOWN.
+   */
+  private async enqueueReconciliation(
+    queryRunner: QueryRunner,
+    payment: PaymentRecord,
+    attemptId: string,
+  ): Promise<void> {
+    const attempts: Array<{ correlation_id: string }> = await queryRunner.query(
+      `SELECT "correlation_id" FROM "payments"."payment_attempts" WHERE "id" = $1`,
+      [attemptId],
+    );
+    const payload: PaymentReconciliationJobPayload = {
+      paymentId: payment.id,
+      orderId: payment.orderId,
+    };
+    await this.outbox.enqueue(queryRunner.manager, {
+      jobType: PAYMENT_RECONCILIATION_JOB_TYPE,
+      aggregateType: 'PAYMENT',
+      aggregateId: payment.id,
+      payloadVersion: 1,
+      payload,
+      deduplicationKey: paymentReconciliationDeduplicationKey(payment.id),
+      correlationId: attempts[0]?.correlation_id,
     });
   }
 

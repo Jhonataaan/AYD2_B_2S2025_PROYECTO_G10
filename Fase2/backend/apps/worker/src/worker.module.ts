@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from '@sgo/database';
 import { environmentValidationSchema } from '@sgo/platform';
 import { OutboxWorkerModule } from './outbox/outbox-worker.module.js';
+import { PaymentsWorkerModule } from './payments/payments-worker.module.js';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { OutboxWorkerModule } from './outbox/outbox-worker.module.js';
     }),
     DatabaseModule,
     OutboxWorkerModule,
+    PaymentsWorkerModule,
   ],
 })
 export class WorkerModule {}
