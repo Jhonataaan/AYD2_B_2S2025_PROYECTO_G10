@@ -19,6 +19,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 
 import { SatSimulatorAdminModule } from './admin/sat-simulator/sat-simulator-admin.module.js';
+import { BillingModule } from './billing/billing.module.js';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { SatSimulatorAdminModule } from './admin/sat-simulator/sat-simulator-adm
     SatSimulatorAdminModule,
     NotificationsModule,
     PaymentsModule,
+    BillingModule,
   ],
 })
 export class AppModule {}
