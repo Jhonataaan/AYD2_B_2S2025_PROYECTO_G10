@@ -263,3 +263,13 @@ Variables nuevas (ver `.env.example`): `PAYMENT_PENDING_STALE_SECONDS`, `PAYMENT
 Para reproducirlo con el simulador: en `/admin/simulators/payklik` elige `TIMEOUT_AFTER_PROCESSING` (o `TIMEOUT_BEFORE_PROCESSING`), paga una orden y observa el cobro en «En verificación»; con el worker levantado se concilia solo, o Finanzas puede pulsar «Reconciliar ahora».
 
 Validación realizada: en `backend`, typecheck, lint y **307 pruebas unitarias** (servicio de conciliación, handler del worker, barrido y panel); en `frontend`, typecheck, lint y build. Las **29 pruebas e2e en Docker** contra PostgreSQL y PayKlik reales (7 son de esta conciliación, en `backend/apps/api/test/payment-reconciliation.e2e-spec.ts`) pasan con `docker compose --profile tools run --rm --build backend-tests`.
+
+## Evidencia de auditoría fiscal de pagos (SGO2-21)
+
+Finanzas consulta en menos de 1 segundo cada intento de cobro y reembolso, sin datos de tarjeta:
+
+- **Bitácora append-only:** se reutiliza `payments.payment_attempts`, que ya es inmutable en la práctica — ningún código actualiza un intento una vez que sale de `PENDING`/`UNKNOWN` (`PaymentsRepository.resolveCharge/resolveRefund` y `PaymentReconciliationStore.applyResolution` solo lo hacen mientras sigue en ese estado). No se duplica en una tabla paralela; solo se agregaron los índices `idx_payment_attempts_started_at`, `idx_payment_attempts_channel_started` e `idx_payment_attempts_status_started` para responder rápido sobre todos los pagos, no solo por orden.
+- **API para Finanzas y ADMIN:** `GET /api/finance/audit/payments`, paginado, con filtros por orden (id o número), canal, tipo (cobro/reembolso), resultado y rango de fechas ISO-8601 con zona horaria explícita. Cada renglón trae orden, canal, fecha, tipo, monto y resultado; nunca el alias de tarjeta, el PAN, el CVV ni las llaves internas del proveedor.
+- **Frontend:** `/finance/audit` reemplaza el placeholder por la tabla real con los mismos filtros, paginación y aviso de límite de desplazamiento que el panel de Outbox.
+
+Validación realizada: en `backend`, typecheck, lint y **326 pruebas unitarias** (17 nuevas: DTO de filtros, servicio de auditoría y controlador); en `frontend`, typecheck, lint y build. Las **34 pruebas e2e en Docker** contra PostgreSQL real (5 son de esta auditoría, en `backend/apps/api/test/payment-audit.e2e-spec.ts`) pasan con `docker compose --profile tools run --rm --build backend-tests`.
