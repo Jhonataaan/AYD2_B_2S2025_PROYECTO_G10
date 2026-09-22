@@ -35,6 +35,8 @@ Estas reglas deben revisarse antes de conectar cualquier API o módulo de negoci
 
 **Situación actual de Checkout:** publica `orders.order-placed.v1` en `outbox_jobs` de forma transaccional, pero aún no hay handler registrado para ese tipo; por eso el trabajo permanece pendiente hasta implementar y registrar su consumidor. Ese evento no debe marcarse como procesado ni desviarse al handler de notificaciones de cambio de estado.
 
+**Cobros con resultado desconocido (SGO2-20):** la API publica `payments.charge-reconciliation.v1` (agregado `PAYMENT`, versión 1, payload `{ paymentId, orderId }`) al dejar un cobro en `UNKNOWN`, dentro de la transacción del pago. `apps/worker/src/payments` registra su handler, que concilia con PayKlik usando siempre la llave `payment:<paymentId>`; un `PaymentReconciliationSweeper` encola los cobros que quedaron sin trabajo. Un resultado sin respuesta de la pasarela falla con `PROVIDER_TIMEOUT`/`PROVIDER_UNAVAILABLE` para que Outbox reintente, y una respuesta incoherente con `PROVIDER_INVALID_RESPONSE` hasta llegar a `DEAD_LETTER`, donde Finanzas lo revisa en `/finance/payment-reconciliation`.
+
 ## Estados y límites de reintento
 
 Los estados de trabajo son:
