@@ -14,6 +14,8 @@ import { CheckoutModule } from './checkout/checkout.module.js';
 import { SupportModule } from './support/support.module.js';
 import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
 
+import { SatSimulatorAdminModule } from './admin/sat-simulator/sat-simulator-admin.module.js';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -40,6 +42,7 @@ import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
     PosSimulatorAdminModule,
     InventoryModule,
     OutboxAdminModule,
+    SatSimulatorAdminModule,
   ],
 })
 export class AppModule {}
