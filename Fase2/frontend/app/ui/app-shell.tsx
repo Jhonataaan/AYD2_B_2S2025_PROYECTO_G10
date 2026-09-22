@@ -20,6 +20,7 @@ const ALL_NAVIGATION: NavItem[] = [
   { href: '/support/orders', label: 'Órdenes (Soporte)', roles: ['CALL_CENTER', 'ADMIN'] },
   { href: '/operations/inventory', label: 'Inventario / Logística', roles: ['INVENTORY', 'LOGISTICS', 'ADMIN'] },
   { href: '/finance/audit', label: 'Finanzas / Auditoría', roles: ['FINANCE', 'ADMIN'] },
+  { href: '/finance/payment-reconciliation', label: 'Finanzas / Conciliación', roles: ['FINANCE', 'ADMIN'] },
   { href: '/admin/simulators', label: 'Administración', roles: ['ADMIN'] },
 ];
 
