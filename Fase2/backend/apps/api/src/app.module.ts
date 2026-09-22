@@ -18,6 +18,8 @@ import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 
+import { SatSimulatorAdminModule } from './admin/sat-simulator/sat-simulator-admin.module.js';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -46,6 +48,7 @@ import { PaymentsModule } from './payments/payments.module.js';
     PayklikSimulatorAdminModule,
     InventoryModule,
     OutboxAdminModule,
+    SatSimulatorAdminModule,
     NotificationsModule,
     PaymentsModule,
   ],
