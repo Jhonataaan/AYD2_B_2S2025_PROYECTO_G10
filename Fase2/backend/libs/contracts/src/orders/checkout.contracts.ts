@@ -1,4 +1,14 @@
+import type { Money } from '../common/operation-context.js';
 import type { OrderDto } from './order.contracts.js';
+
+export const ORDER_PLACED_JOB_TYPE = 'orders.order-placed.v1';
+
+export interface OrderPlacedJobPayload extends Record<string, unknown> {
+  orderId: string;
+  orderNumber: string;
+  occurredAt: string;
+  total: Money;
+}
 
 export type DeliveryMethod = 'HOME_DELIVERY' | 'STORE_PICKUP';
 
@@ -23,5 +33,5 @@ export interface CheckoutResultDto {
   order: OrderDto;
   delivery: DeliveryDetailsDto;
   paymentRedirectUrl: string;
-  outboxMessageId: string;
+  outboxMessageId: string | null;
 }

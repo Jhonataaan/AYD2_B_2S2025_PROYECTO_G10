@@ -205,3 +205,61 @@ pruebas aprobadas**.
 PayKlik, LogiExpress, SAT, ERP-Core, POS y Messaging se ejecutan como aplicaciones NestJS y contenedores independientes. Inicialmente exponen `/health`, `/health/live` y `/health/ready`; cada ticket funcional agregará sus endpoints de negocio en la aplicación correspondiente.
 
 API y worker reciben sus direcciones internas mediante las variables `PAYKLIK_BASE_URL`, `LOGIEXPRESS_BASE_URL`, `SAT_BASE_URL`, `ERP_BASE_URL`, `POS_BASE_URL` y `MESSAGING_BASE_URL`.
+
+## Evidencia del simulador PayKlik y su adaptador (SGO2-18)
+
+PayKlik ya expone su API de negocio como proceso y contenedor independientes de la API principal (`simulators/apps/payklik`, con su propio README):
+
+- `POST /payments`, `GET /payments/:id`, `GET /payments/by-idempotency-key/:key` y `POST /payments/:id/refunds`, protegidos con una credencial de demostración (`PAYKLIK_API_KEY`).
+- Repetir una `Idempotency-Key` devuelve el mismo pago sin cobrar dos veces; con otro contenido responde `409`. Nunca se acepta ni se guarda PAN, CVV ni el token de pago.
+- `GET/PUT /__admin/scenario` y `POST /__admin/reset` controlan los escenarios `SUCCESS`, `REJECTED`, `HTTP_500`, `TIMEOUT_BEFORE_PROCESSING`, `TIMEOUT_AFTER_PROCESSING`, `INTERMITTENT_FAILURE` y `FAIL_FIRST_N`. Con `TIMEOUT_AFTER_PROCESSING` el cliente vence, pero el pago queda consultable por llave.
+- Puerto `PaymentProviderPort` (`libs/contracts`) y adaptador `PayklikHttpAdapter` (`libs/payments`) con URL, credencial, timeout de 5 s e idempotencia configurables. Los fallos se traducen a `PaymentProviderError`: `PROVIDER_TIMEOUT` indica resultado desconocido y obliga a consultar por llave antes de reintentar.
+- Proxy protegido `ADMIN` en `/api/admin/payklik-simulator/*` y panel en `/admin/simulators/payklik`: salud, escenario, contador de solicitudes, `FAIL_FIRST_N` con N, reinicio con confirmación y listado paginado con detalle sin datos de tarjeta. El navegador nunca llama al simulador.
+
+Variables nuevas (ver `.env.example`): `PAYKLIK_API_KEY`, `PAYKLIK_REQUEST_TIMEOUT_MS`, `PAYKLIK_TIMEOUT_SCENARIO_DELAY_MS` y `PAYKLIK_BASE_LATENCY_MS`.
+
+La prueba de contrato del adaptador corre contra el simulador real y se ejecuta con el resto de las pruebas e2e:
+
+```powershell
+docker compose --profile tools run --rm --build backend-tests
+docker compose --profile tools rm -f -s postgres-outbox-test
+```
+
+Validación realizada: en `simulators`, typecheck, lint y **49 pruebas unitarias más 7 e2e de PayKlik**; en `backend`, typecheck, lint y **220 pruebas**; en `frontend`, lint y build; y las pruebas e2e en Docker (7 de contrato del adaptador contra el simulador real, entre otras).
+
+## Evidencia de pagos de extremo a extremo (SGO2-19)
+
+Los pagos ya se cobran a través del adaptador real de PayKlik (`PaymentProviderPort`) desde el módulo `payments` de la API (`backend/apps/api/src/payments`):
+
+- **Persistencia versionada** en `1789003800000-create-payment-tables.ts`: `payments.payments` (operación) y `payments.payment_attempts` (un id por intento, con la llave estable enviada a PayKlik). Un índice único parcial garantiza un solo cobro vigente por orden aunque lleguen solicitudes distintas al mismo tiempo.
+- **API:** `POST /api/orders/:id/payments`, `GET /api/orders/:id/payments`, `GET /api/payments/:id` y `POST /api/payments/:id/refunds` (solo FINANCE y ADMIN). El pago exige `Idempotency-Key`, es exclusivo del cliente dueño de la orden y el monto siempre sale de la orden: una solicitud con `amount`, `cardNumber` o `cvv` se rechaza con `400`.
+- **Estados:** `PENDING`, `APPROVED`, `REJECTED`, `UNKNOWN`, `REFUND_PENDING` y `REFUNDED`. Un rechazo del emisor deja la orden pendiente y permite otro intento con otra llave. Un timeout o una falla del proveedor deja el cobro en `UNKNOWN` (nunca `REJECTED`) y bloquea nuevos intentos hasta conocer el resultado; la conciliación pertenece a SGO2-20.
+- **Idempotencia:** repetir la llave, recargar la pantalla o enviar dos veces a la vez devuelve el mismo pago y PayKlik registra un solo cobro. Al aprobarse el cobro, la orden pasa a `PAID`; si esa transición falla, la siguiente consulta la corrige.
+- **Medios de pago:** el MVP procesa solo tarjeta tokenizada a través de PayKlik, como pide el enunciado. La pantalla muestra transferencia y billetera digital como "No disponible en esta versión" y la API las rechaza con `400` sin llamar a la pasarela.
+- **Frontend:** `/orders/:orderId/payment` con selector de medio ficticio, alias de tarjeta de prueba (nunca PAN ni CVV), botón con bloqueo ante doble clic, llave de idempotencia estable en `sessionStorage` y mensajes distintos para aprobado, rechazado, en verificación y pendiente. El detalle de la orden muestra el pago en la pestaña "Pago".
+- **Datos sensibles:** el cliente nunca recibe alias, llaves ni identificadores del proveedor; los intentos técnicos solo se devuelven a FINANCE y ADMIN. No se guarda PAN ni CVV en base de datos, y una prueba escanea las tablas de pagos.
+
+Validación realizada: en `backend`, typecheck, lint y **263 pruebas unitarias**; en `frontend`, lint del código nuevo y build; y **22 pruebas e2e en Docker** (8 de pagos contra PostgreSQL y PayKlik reales, 7 de contrato del adaptador, 6 del Outbox y 1 de salud):
+
+```powershell
+docker compose --profile tools run --rm --build backend-tests
+docker compose --profile tools rm -f -s postgres-outbox-test
+```
+
+## Evidencia de contingencia y conciliación de pagos (SGO2-20)
+
+Un cobro que no obtiene respuesta de PayKlik (timeout, HTTP 5xx, red) queda inmovilizado en la cola de contingencia del Outbox y se concilia sin perder la venta ni cobrar dos veces:
+
+- **Cola de contingencia:** al dejar un cobro en `UNKNOWN`, `PaymentsRepository.resolveCharge` encola en la misma transacción el trabajo `payments.charge-reconciliation.v1` (solo `paymentId` y `orderId`, sin datos de tarjeta). La llave de deduplicación es `payment-reconciliation:<paymentId>`: un solo trabajo por cobro.
+- **Conciliación** (`libs/payments`, `PaymentReconciliationService`): consulta a PayKlik por la llave estable `payment:<paymentId>`. Si el proveedor ya lo procesó, adopta su resultado (aprobado o rechazado). Si nunca lo procesó, reintenta el cobro con **esa misma llave**, de modo que un timeout, un reintento del worker o una conciliación manual concurrente no generan un segundo cobro.
+- **Regla de seguridad:** un fallo del proveedor nunca rechaza el cobro. Sin respuesta queda `STILL_UNKNOWN` y se reintenta con el backoff del Outbox; una respuesta incoherente (monto, moneda u orden distintos) o un error no transitorio queda `NEEDS_REVIEW` y, al agotar los reintentos, pasa a `DEAD_LETTER` para Finanzas.
+- **Efecto atómico:** al confirmarse el cobro, en una sola transacción se actualiza el pago y su intento, la orden pasa a `PAID` (con historial y aviso al cliente por Outbox) y se inserta la bitácora `payments.payment_reconciliations` (solo inserciones; sin alias de tarjeta ni llaves). Repetir la conciliación devuelve `ALREADY_RESOLVED` y no duplica nada.
+- **Worker** (`apps/worker/src/payments`): `PaymentReconciliationHandler` procesa el trabajo y `PaymentReconciliationSweeper` encola, cada `PAYMENT_RECONCILIATION_SWEEP_INTERVAL_MS`, los cobros `UNKNOWN` sin trabajo y los `PENDING` huérfanos (más de `PAYMENT_PENDING_STALE_SECONDS`, por ejemplo si la API cayó entre el cobro y su registro).
+- **API para Finanzas y ADMIN:** `GET /api/finance/payment-reconciliation` (resumen, cobros pendientes con el estado de su trabajo e historial) y `POST /api/finance/payment-reconciliation/:paymentId/reconcile` (consulta inmediata a la pasarela; idempotente).
+- **Frontend:** `/finance/payment-reconciliation` con indicadores, tabla de cobros pendientes con el botón «Reconciliar ahora», historial de conciliaciones y actualización automática cada 15 s. La pantalla de pago del cliente consulta cada 5 s mientras el cobro está «En verificación» y muestra el resultado en cuanto el worker lo concilia.
+
+Variables nuevas (ver `.env.example`): `PAYMENT_PENDING_STALE_SECONDS`, `PAYMENT_RECONCILIATION_SWEEP_INTERVAL_MS` y `PAYMENT_RECONCILIATION_SWEEP_BATCH_SIZE`.
+
+Para reproducirlo con el simulador: en `/admin/simulators/payklik` elige `TIMEOUT_AFTER_PROCESSING` (o `TIMEOUT_BEFORE_PROCESSING`), paga una orden y observa el cobro en «En verificación»; con el worker levantado se concilia solo, o Finanzas puede pulsar «Reconciliar ahora».
+
+Validación realizada: en `backend`, typecheck, lint y **307 pruebas unitarias** (servicio de conciliación, handler del worker, barrido y panel); en `frontend`, typecheck, lint y build. Las **29 pruebas e2e en Docker** contra PostgreSQL y PayKlik reales (7 son de esta conciliación, en `backend/apps/api/test/payment-reconciliation.e2e-spec.ts`) pasan con `docker compose --profile tools run --rm --build backend-tests`.

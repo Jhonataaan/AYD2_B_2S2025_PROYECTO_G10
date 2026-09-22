@@ -30,6 +30,7 @@ const job: ClaimedOutboxJob = {
   deduplicationKey: 'test-job-aggregate-123',
   correlationId: null,
   attemptCount: 1,
+  attemptsInCycle: 1,
   leaseToken: 'lease-456',
   leaseExpiresAt: new Date('2026-09-20T12:00:00Z'),
 };
@@ -94,6 +95,7 @@ describe('OutboxJobDispatcher', () => {
         deduplicationKey: job.deduplicationKey,
         correlationId: job.correlationId,
         attemptCount: job.attemptCount,
+        attemptsInCycle: job.attemptsInCycle,
       },
       { signal: expect.any(AbortSignal) },
     );

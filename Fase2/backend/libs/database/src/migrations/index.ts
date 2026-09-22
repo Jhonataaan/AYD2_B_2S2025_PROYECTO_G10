@@ -10,8 +10,10 @@ import { CreateOrderTables1789003400000 } from './1789003400000-create-order-tab
 import { CreateOutboxEvents1789003400000 } from './1789003400000-create-outbox-events.js';
 import { UpgradeOutboxEventsToJobs1789003500000 } from './1789003500000-upgrade-outbox-events-to-jobs.js';
 import { AddOutboxReprocessSupport1789003600000 } from './1789003600000-add-outbox-reprocess-support.js';
+import { CreateNotificationTables1789003700000 } from './1789003700000-create-notification-tables.js';
 import { CreateCheckoutAndOutboxTables1789003500000 } from './1789003500000-create-checkout-and-outbox-tables.js';
-
+import { CreatePaymentTables1789003800000 } from './1789003800000-create-payment-tables.js';
+import { CreatePaymentReconciliationTables1789003900000 } from './1789003900000-create-payment-reconciliation-tables.js';
 
 export const MODULE_MIGRATIONS = [
   CreateModuleSchemas1789002602325,
@@ -25,8 +27,11 @@ export const MODULE_MIGRATIONS = [
   CreateOrderTables1789003400000,
   CreateOutboxEvents1789003400000,
   UpgradeOutboxEventsToJobs1789003500000,
-  AddOutboxReprocessSupport1789003600000,
   CreateCheckoutAndOutboxTables1789003500000,
+  AddOutboxReprocessSupport1789003600000,
+  CreateNotificationTables1789003700000,
+  CreatePaymentTables1789003800000,
+  CreatePaymentReconciliationTables1789003900000,
 ];
 
 export {
@@ -42,5 +47,8 @@ export {
   CreateOutboxEvents1789003400000,
   UpgradeOutboxEventsToJobs1789003500000,
   AddOutboxReprocessSupport1789003600000,
+  CreateNotificationTables1789003700000,
   CreateCheckoutAndOutboxTables1789003500000,
+  CreatePaymentTables1789003800000,
+  CreatePaymentReconciliationTables1789003900000,
 };

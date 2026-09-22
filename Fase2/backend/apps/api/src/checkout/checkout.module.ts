@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { OutboxModule } from '@sgo/outbox';
 import { AuthModule } from '../auth/auth.module.js';
 import { CartModule } from '../cart/cart.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
@@ -11,7 +12,7 @@ import { FakeInventoryReservationAdapter } from './infrastructure/adapters/fake-
 import { FakePaymentAdapter } from './infrastructure/adapters/fake-payment.adapter.js';
 
 @Module({
-  imports: [AuthModule, CartModule, OrdersModule],
+  imports: [AuthModule, CartModule, OrdersModule, OutboxModule],
   controllers: [CheckoutController],
   providers: [
     FakeInventoryReservationAdapter,

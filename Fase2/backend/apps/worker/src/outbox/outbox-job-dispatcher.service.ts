@@ -228,6 +228,7 @@ function toJobMessage(job: ClaimedOutboxJob) {
     deduplicationKey: job.deduplicationKey,
     correlationId: job.correlationId,
     attemptCount: job.attemptCount,
+    attemptsInCycle: job.attemptsInCycle,
   };
 }
 

@@ -23,5 +23,5 @@ export interface CheckoutResultDto {
   order: OrderDto;
   delivery: DeliveryDetails;
   paymentRedirectUrl: string;
-  outboxMessageId: string;
+  outboxMessageId: string | null;
 }

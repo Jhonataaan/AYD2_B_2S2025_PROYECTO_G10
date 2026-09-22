@@ -15,10 +15,12 @@ interface NavItem {
 const ALL_NAVIGATION: NavItem[] = [
   { href: '/products', label: 'Tienda', roles: ['CLIENT', 'CALL_CENTER', 'LOGISTICS', 'ADMIN'] },
   { href: '/orders', label: 'Mis pedidos', roles: ['CLIENT', 'CALL_CENTER', 'LOGISTICS', 'FINANCE', 'ADMIN'] },
+  { href: '/account/notifications', label: 'Notificaciones', roles: ['CLIENT'] },
   { href: '/support/customers', label: 'Atención de clientes', roles: ['CALL_CENTER', 'ADMIN'] },
   { href: '/support/orders', label: 'Órdenes (Soporte)', roles: ['CALL_CENTER', 'ADMIN'] },
   { href: '/operations/inventory', label: 'Inventario / Logística', roles: ['INVENTORY', 'LOGISTICS', 'ADMIN'] },
   { href: '/finance/audit', label: 'Finanzas / Auditoría', roles: ['FINANCE', 'ADMIN'] },
+  { href: '/finance/payment-reconciliation', label: 'Finanzas / Conciliación', roles: ['FINANCE', 'ADMIN'] },
   { href: '/admin/simulators', label: 'Administración', roles: ['ADMIN'] },
 ];
 

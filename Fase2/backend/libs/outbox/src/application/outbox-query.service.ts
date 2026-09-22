@@ -113,7 +113,7 @@ export class OutboxQueryService {
   }
 
   async findJobDetail(jobId: string): Promise<OutboxJobDetail> {
-    // TODO(SGO2-20): Cuando el primer consumidor (inicialmente PayKlik) defina
+    // TODO: Cuando el primer consumidor (inicialmente PayKlik) defina
     // su contrato de payload, registrar una proyección por jobType/payloadVersion.
     // Mantener el JSON original fuera del DTO hasta probar esa allowlist.
     const job = await this.jobs.findOne({

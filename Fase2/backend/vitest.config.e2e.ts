@@ -7,5 +7,8 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
+    // Las suites de PostgreSQL comparten la misma base descartable y aplican
+    // migraciones: se ejecutan una a una para evitar carreras.
+    fileParallelism: false,
   },
 });

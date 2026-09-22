@@ -55,4 +55,36 @@ export const environmentValidationSchema = Joi.object({
     .min(Joi.ref('OUTBOX_WORKER_RETRY_BASE_DELAY_MS'))
     .max(3_600_000)
     .default(60_000),
+  PAYKLIK_BASE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('http://payklik:3000'),
+  PAYKLIK_API_KEY: Joi.string().min(8).default('payklik-demo-key'),
+  PAYKLIK_REQUEST_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(100)
+    .max(30_000)
+    .default(5_000),
+  PAYMENT_PENDING_STALE_SECONDS: Joi.number()
+    .integer()
+    .min(10)
+    .max(86_400)
+    .default(120),
+  PAYMENT_RECONCILIATION_SWEEP_INTERVAL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(30_000),
+  PAYMENT_RECONCILIATION_SWEEP_BATCH_SIZE: Joi.number()
+    .integer()
+    .min(1)
+    .max(500)
+    .default(50),
+  MESSAGING_BASE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('http://messaging:3000'),
+  MESSAGING_REQUEST_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(100)
+    .max(30_000)
+    .default(10_000),
 }).unknown(true);

@@ -35,6 +35,24 @@
       "@sgo/database/*": [
         "./libs/database/src/*"
       ],
+      "@sgo/identity": [
+        "./libs/identity/src/index.ts"
+      ],
+      "@sgo/identity/*": [
+        "./libs/identity/src/*"
+      ],
+      "@sgo/notifications": [
+        "./libs/notifications/src/index.ts"
+      ],
+      "@sgo/notifications/*": [
+        "./libs/notifications/src/*"
+      ],
+      "@sgo/payments": [
+        "./libs/payments/src/index.ts"
+      ],
+      "@sgo/payments/*": [
+        "./libs/payments/src/*"
+      ],
       "@sgo/platform": [
         "./libs/platform/src/index.ts"
       ],

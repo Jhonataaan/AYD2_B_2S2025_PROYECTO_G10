@@ -12,7 +12,12 @@ interface SimulatorCard {
 }
 
 const SIMULATORS: SimulatorCard[] = [
-  { name: 'PayKlik', status: 'Activo', desc: 'Pasarela de pagos REST (800ms - 5s latencia)' },
+  {
+    name: 'PayKlik',
+    status: 'Activo',
+    desc: 'Pasarela de pagos REST (800ms - 5s latencia)',
+    href: '/admin/simulators/payklik',
+  },
   { name: 'LogiExpress', status: 'Activo', desc: 'Emisión de guías (1/50 timeout rate)' },
   { name: 'SAT', 
     status: 'Activo', 
@@ -32,7 +37,12 @@ const SIMULATORS: SimulatorCard[] = [
     desc: 'Supervisión de entregas asíncronas y reintentos persistidos en PostgreSQL',
     href: '/admin/outbox',
   },
-  { name: 'Messaging', status: 'Activo', desc: 'Notificaciones SMS, Email y Push desacopladas' },
+  {
+    name: 'Messaging',
+    status: 'Activo',
+    desc: 'Notificaciones SMS, Email y Push desacopladas',
+    href: '/admin/simulators/messaging',
+  },
 ];
 
 export default function AdminSimulatorsPage() {
