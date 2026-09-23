@@ -87,4 +87,15 @@ export const environmentValidationSchema = Joi.object({
     .min(100)
     .max(30_000)
     .default(10_000),
+  LOGIEXPRESS_BASE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('http://logiexpress:3000'),
+  LOGIEXPRESS_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(100)
+    .max(30_000)
+    .default(5_000),
+  LOGIEXPRESS_WEBHOOK_SECRET: Joi.string()
+    .min(8)
+    .default('dev_logiexpress_webhook_secret'),
 }).unknown(true);
