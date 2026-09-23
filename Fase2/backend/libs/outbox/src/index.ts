@@ -9,3 +9,4 @@ export * from './application/outbox-handler.registry.js';
 export * from './application/outbox-job-handler.js';
 export * from './application/outbox.service.js';
 export * from './infrastructure/postgres/outbox-worker.store.js';
+export * from './infrastructure/postgres/postgres-query-result.js';

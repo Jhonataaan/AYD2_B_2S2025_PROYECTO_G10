@@ -13,6 +13,8 @@ import { AddOutboxReprocessSupport1789003600000 } from './1789003600000-add-outb
 import { CreateNotificationTables1789003700000 } from './1789003700000-create-notification-tables.js';
 import { CreateCheckoutAndOutboxTables1789003500000 } from './1789003500000-create-checkout-and-outbox-tables.js';
 import { CreatePaymentTables1789003800000 } from './1789003800000-create-payment-tables.js';
+import { CreatePaymentReconciliationTables1789003900000 } from './1789003900000-create-payment-reconciliation-tables.js';
+import { AddPaymentAuditIndexes1789004000000 } from './1789004000000-add-payment-audit-indexes.js';
 
 export const MODULE_MIGRATIONS = [
   CreateModuleSchemas1789002602325,
@@ -30,6 +32,8 @@ export const MODULE_MIGRATIONS = [
   AddOutboxReprocessSupport1789003600000,
   CreateNotificationTables1789003700000,
   CreatePaymentTables1789003800000,
+  CreatePaymentReconciliationTables1789003900000,
+  AddPaymentAuditIndexes1789004000000,
 ];
 
 export {
@@ -48,4 +52,6 @@ export {
   CreateNotificationTables1789003700000,
   CreateCheckoutAndOutboxTables1789003500000,
   CreatePaymentTables1789003800000,
+  CreatePaymentReconciliationTables1789003900000,
+  AddPaymentAuditIndexes1789004000000,
 };

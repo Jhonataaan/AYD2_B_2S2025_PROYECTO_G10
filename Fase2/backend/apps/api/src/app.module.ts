@@ -17,6 +17,10 @@ import { SupportModule } from './support/support.module.js';
 import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
+import { LogisticsModule } from './logistics/logistics.module.js';
+import { LogiexpressSimulatorAdminModule } from './admin/logiexpress-simulator/logiexpress-simulator-admin.module.js';
+
+import { SatSimulatorAdminModule } from './admin/sat-simulator/sat-simulator-admin.module.js';
 
 @Module({
   imports: [
@@ -46,8 +50,11 @@ import { PaymentsModule } from './payments/payments.module.js';
     PayklikSimulatorAdminModule,
     InventoryModule,
     OutboxAdminModule,
+    SatSimulatorAdminModule,
     NotificationsModule,
     PaymentsModule,
+    LogisticsModule,
+    LogiexpressSimulatorAdminModule,
   ],
 })
 export class AppModule {}

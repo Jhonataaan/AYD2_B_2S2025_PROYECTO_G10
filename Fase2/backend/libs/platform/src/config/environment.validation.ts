@@ -64,6 +64,21 @@ export const environmentValidationSchema = Joi.object({
     .min(100)
     .max(30_000)
     .default(5_000),
+  PAYMENT_PENDING_STALE_SECONDS: Joi.number()
+    .integer()
+    .min(10)
+    .max(86_400)
+    .default(120),
+  PAYMENT_RECONCILIATION_SWEEP_INTERVAL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(30_000),
+  PAYMENT_RECONCILIATION_SWEEP_BATCH_SIZE: Joi.number()
+    .integer()
+    .min(1)
+    .max(500)
+    .default(50),
   MESSAGING_BASE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .default('http://messaging:3000'),
@@ -72,4 +87,15 @@ export const environmentValidationSchema = Joi.object({
     .min(100)
     .max(30_000)
     .default(10_000),
+  LOGIEXPRESS_BASE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('http://logiexpress:3000'),
+  LOGIEXPRESS_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(100)
+    .max(30_000)
+    .default(5_000),
+  LOGIEXPRESS_WEBHOOK_SECRET: Joi.string()
+    .min(8)
+    .default('dev_logiexpress_webhook_secret'),
 }).unknown(true);

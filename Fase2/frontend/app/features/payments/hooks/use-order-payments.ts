@@ -32,10 +32,12 @@ export function useOrderPayments(orderId: string, enabled = true) {
     queryKey: paymentKeys.payments(orderId),
     queryFn: () => fetchOrderPayments(orderId),
     enabled,
-    // Un cobro con tarjeta en curso se resuelve en segundos: se consulta hasta que termine.
+    // Un cobro en curso se resuelve en segundos; uno en verificación lo concilia el worker,
+    // así que se consulta con más calma hasta conocer el resultado.
     refetchInterval: (current) => {
       const latest: PaymentDto | undefined = current.state.data?.[0];
-      return latest?.status === 'PENDING' ? 2_000 : false;
+      if (latest?.status === 'PENDING') return 2_000;
+      return latest?.status === 'UNKNOWN' ? 5_000 : false;
     },
   });
 

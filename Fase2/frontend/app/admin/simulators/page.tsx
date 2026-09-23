@@ -18,8 +18,18 @@ const SIMULATORS: SimulatorCard[] = [
     desc: 'Pasarela de pagos REST (800ms - 5s latencia)',
     href: '/admin/simulators/payklik',
   },
-  { name: 'LogiExpress', status: 'Activo', desc: 'Emisión de guías (1/50 timeout rate)' },
-  { name: 'SAT', status: 'Activo', desc: 'Facturación FEL asíncrona (CUI + Serie)' },
+  {
+    name: 'Simulador LogiExpress y Adaptador REST',
+    status: 'Activo',
+    desc: 'Emisión de guías y webhooks logísticos (REST / HMAC)',
+    href: '/admin/simulators/logiexpress',
+  },
+  {
+    name: 'SAT',
+    status: 'Activo',
+    desc: 'Facturación FEL asíncrona (CUI + Serie)',
+    href: '/admin/simulators/sat',
+  },
   { name: 'ERP AS/400', status: 'Activo', desc: 'Sincronización batch cada 30 min (CSV/XML)' },
   {
     name: 'POS (32 Tiendas)',
