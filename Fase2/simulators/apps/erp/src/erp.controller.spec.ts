@@ -14,9 +14,9 @@ describe("ErpController", () => {
     erpController = app.get<ErpController>(ErpController);
   });
 
-  describe("root", () => {
-    it('should return "Hello World!"', () => {
-      expect(erpController.getHello()).toBe("Hello World!");
+  describe("health", () => {
+    it("should return health status", () => {
+      expect(erpController.getHealth()).toBeDefined();
     });
   });
 });

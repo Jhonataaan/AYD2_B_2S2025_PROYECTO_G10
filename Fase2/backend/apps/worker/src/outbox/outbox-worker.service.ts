@@ -61,9 +61,12 @@ export class OutboxWorkerService
         processed = await this.dispatcher.processBatch(
           this.handlerAbortController.signal,
         );
-      } catch {
+      } catch (err: unknown) {
         this.logger.error(
-          'Outbox polling failed; the worker will retry after the configured delay.',
+          `Outbox polling failed; the worker will retry after the configured delay: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+          err instanceof Error ? err.stack : undefined,
         );
       }
 

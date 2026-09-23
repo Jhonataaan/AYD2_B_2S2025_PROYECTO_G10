@@ -14,7 +14,7 @@ docker compose up --build -d
 docker compose ps -a
 ```
 
-El arranque correcto muestra `postgres`, `api`, `web`, `nginx` y los seis simuladores como `healthy`; `worker` como `Up`; y `migrate` como `Exited (0)`. Este último estado es correcto: las migraciones terminaron y el proceso se cerró.
+El arranque correcto muestra `postgres`, `api`, `api-2`, `web`, `nginx` y los seis simuladores como `healthy`; `worker` como `Up`; y `migrate` como `Exited (0)`. Este último estado es correcto: las migraciones terminaron y el proceso se cerró.
 
 ## Direcciones
 
@@ -29,6 +29,8 @@ El arranque correcto muestra `postgres`, `api`, `web`, `nginx` y los seis simula
 
 Nginx es la entrada HTTP pública. Los puertos internos `3000` de API y web no se exponen directamente.
 
+`api` y `api-2` son dos replicas stateless del mismo backend. Nginx distribuye las peticiones entre ambas, refresca sus IP si Compose recrea un contenedor y deja de utilizar temporalmente una replica que no responde. Esta redundancia se limita al nivel de contenedor dentro del mismo host; no representa alta disponibilidad fisica ante la caida del servidor.
+
 ## Operación
 
 ```powershell
@@ -39,6 +41,12 @@ docker compose ps -a
 docker compose logs -f api
 docker compose logs -f worker
 docker compose logs -f web
+docker compose logs -f api-2
+
+# Simular la caida de una replica de API; Nginx debe continuar respondiendo
+docker compose stop api
+curl.exe http://localhost:8080/api/health/live
+docker compose start api
 
 # Simular la caída y recuperación de PayKlik
 docker compose stop payklik
@@ -49,6 +57,45 @@ docker compose down
 ```
 
 No ejecutar `docker compose down -v` salvo que se quiera borrar completamente la base de datos local.
+
+## Pendientes de despliegue y recuperacion
+
+- La alta disponibilidad fisica requiere varios hosts, una entrada redundante y PostgreSQL en espera; no se simula dentro de este Compose de un solo host.
+
+Compose aplica limites configurables de CPU y memoria a backend, simuladores,
+PostgreSQL, web y Nginx. Los valores iniciales estan en `.env.example` y deben
+ajustarse con mediciones del host antes de un entorno de carga.
+
+Para repetir la prueba de recuperación de worker, PostgreSQL y readiness de la
+API después de levantar el stack:
+
+```powershell
+.\scripts\verify-recovery.ps1
+```
+
+Para validar rutas directas del frontend y el contrato JSON de errores de API:
+
+```powershell
+.\scripts\verify-routing.ps1
+```
+
+### Backup y restauracion local
+
+Crear un backup SQL desde cualquier directorio:
+
+```powershell
+.\scripts\backup-postgres.ps1
+```
+
+El archivo se guarda en `Fase2/backups/`, una ruta ignorada por Git. Para restaurarlo,
+se debe indicar el archivo y confirmar explícitamente la operación:
+
+```powershell
+.\scripts\restore-postgres.ps1 -BackupPath .\backups\postgres-AAAAmmdd-HHmmss.sql -ConfirmRestore
+```
+
+La restauración reemplaza objetos existentes mediante `--clean --if-exists`. Para
+una prueba aislada se puede usar otra base vacía pasando `-Database` y `-User`.
 
 ## Desarrollo fuera de Docker
 

@@ -74,7 +74,9 @@ function SupportOrderDetailScreen({ orderId }: { orderId: string }) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-12">
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center max-w-lg mx-auto">
-          <span className="text-4xl mb-3 block">⚠️</span>
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-800 text-xs font-black uppercase tracking-wider">
+            INFO
+          </div>
           <h2 className="text-lg font-bold text-slate-900 mb-2">
             No se pudo acceder a la orden
           </h2>

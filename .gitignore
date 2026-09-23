@@ -22,3 +22,6 @@ __pycache__/
 node_modules/
 .env
 .env.local
+
+# Respaldos locales de PostgreSQL
+Fase2/backups/
