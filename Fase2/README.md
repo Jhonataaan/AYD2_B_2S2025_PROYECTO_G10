@@ -60,7 +60,6 @@ No ejecutar `docker compose down -v` salvo que se quiera borrar completamente la
 
 ## Pendientes de despliegue y recuperacion
 
-- TODO: validar rutas directas del frontend y errores `/api/*` sin convertir respuestas JSON en HTML.
 - La alta disponibilidad fisica requiere varios hosts, una entrada redundante y PostgreSQL en espera; no se simula dentro de este Compose de un solo host.
 
 Compose aplica limites configurables de CPU y memoria a backend, simuladores,
@@ -72,6 +71,12 @@ API después de levantar el stack:
 
 ```powershell
 .\scripts\verify-recovery.ps1
+```
+
+Para validar rutas directas del frontend y el contrato JSON de errores de API:
+
+```powershell
+.\scripts\verify-routing.ps1
 ```
 
 ### Backup y restauracion local
