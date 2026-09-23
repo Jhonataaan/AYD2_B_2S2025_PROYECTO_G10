@@ -234,7 +234,11 @@ reconciliationDescribe('Conciliación de cobros con PostgreSQL y PayKlik reales'
       errorCode: null,
     });
     expect(await paymentStatus(unknown.id)).toBe('APPROVED');
-    expect(await orderStatus()).toBe('PAID');
+    // El pago aprobado ya no deja la orden en PAID: pasa directo a
+    // PENDING_FISCAL (retenida para emisión/certificación fiscal) y de ahí
+    // el worker de facturación la mueve a CONFIRMED. Ver
+    // PaymentReconciliationStore.markOrderPaid().
+    expect(await orderStatus()).toBe('PENDING_FISCAL');
     expect(await providerTotal()).toBe(1);
 
     const [attempt] = await one<{ status: string }>(
@@ -246,7 +250,9 @@ reconciliationDescribe('Conciliación de cobros con PostgreSQL y PayKlik reales'
       `SELECT "new_status", "actor_role" FROM "orders"."order_status_history" WHERE "order_id" = $1`,
       [orderId],
     );
-    expect(history).toEqual([{ new_status: 'PAID', actor_role: 'SYSTEM' }]);
+    expect(history).toEqual([
+      { new_status: 'PENDING_FISCAL', actor_role: 'SYSTEM' },
+    ]);
     expect(
       await jobsFor(orderId, 'notifications.order-status.v1'),
     ).toHaveLength(1);
@@ -303,7 +309,9 @@ reconciliationDescribe('Conciliación de cobros con PostgreSQL y PayKlik reales'
     const recovered = await reconcile(unknown.id);
 
     expect(recovered.outcome).toBe('APPROVED');
-    expect(await orderStatus()).toBe('PAID');
+    // Igual que en el otro test: el pago aprobado deja la orden en
+    // PENDING_FISCAL, no en PAID (ver PaymentReconciliationStore.markOrderPaid()).
+    expect(await orderStatus()).toBe('PENDING_FISCAL');
     expect(await providerTotal()).toBe(1);
     const log = await logFor(unknown.id);
     expect(log.map((entry) => entry.outcome)).toEqual([
