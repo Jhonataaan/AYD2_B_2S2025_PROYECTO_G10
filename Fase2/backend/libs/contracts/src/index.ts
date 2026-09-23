@@ -17,6 +17,7 @@ export * from './payments/payment-audit.contracts.js';
 export * from './fiscal/fiscal.port.js';
 export * from './logistics/logistics-provider.port.js';
 export * from './logistics/logiexpress-simulator.contracts.js';
+export * from './logistics/shipments.contracts.js';
 export * from './notifications/notification.port.js';
 export * from './notifications/notification.contracts.js';
 export * from './erp/erp-export.port.js';

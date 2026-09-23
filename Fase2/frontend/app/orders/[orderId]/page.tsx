@@ -23,6 +23,7 @@ export default function OrderDetailPage({ params }: PageProps) {
   const { isAuthenticated, isLoading: authLoading } = useSession();
 
   const [order, setOrder] = useState<OrderDto | null>(null);
+  const [shipment, setShipment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,11 +40,16 @@ export default function OrderDetailPage({ params }: PageProps) {
     setLoading(true);
     setError(null);
 
-    apiClient
-      .get<OrderDto>(`/orders/${encodeURIComponent(orderId)}`)
-      .then((res) => {
+    Promise.all([
+      apiClient.get<OrderDto>(`/orders/${encodeURIComponent(orderId)}`),
+      apiClient.get(`/orders/${encodeURIComponent(orderId)}/shipment`).catch(() => null),
+    ])
+      .then(([orderRes, shipmentRes]) => {
         if (!isMounted) return;
-        setOrder(res.data);
+        setOrder(orderRes.data);
+        if (shipmentRes) {
+          setShipment(shipmentRes.data);
+        }
       })
       .catch((err) => {
         if (!isMounted) return;
@@ -77,7 +83,9 @@ export default function OrderDetailPage({ params }: PageProps) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-12">
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center max-w-lg mx-auto">
-          <span className="text-4xl mb-3 block">⚠️</span>
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-800 text-xs font-black uppercase tracking-wider">
+            INFO
+          </div>
           <h2 className="text-lg font-bold text-slate-900 mb-2">
             No se pudo cargar la orden
           </h2>
@@ -124,6 +132,11 @@ export default function OrderDetailPage({ params }: PageProps) {
               {order.orderNumber}
             </h1>
             <OrderStatusBadge status={order.status} size="lg" />
+            {shipment?.status === 'INCIDENT' && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                Incidencia en Despacho
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500 mt-1">
             ID único: <span className="font-mono">{order.id}</span> • Registrada el{' '}
@@ -143,6 +156,31 @@ export default function OrderDetailPage({ params }: PageProps) {
           </span>
         </div>
       </div>
+
+      {/* Alerta Destacada de Incidencia en Despacho */}
+      {shipment?.status === 'INCIDENT' && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 mb-6 text-xs text-rose-900 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider bg-rose-200 text-rose-900 px-2 py-0.5 rounded">
+                Atención Requerida
+              </span>
+              <h3 className="font-bold text-sm text-rose-900">
+                Incidencia reportada en la entrega de tu pedido
+              </h3>
+            </div>
+            <p className="text-rose-700 leading-relaxed max-w-2xl">
+              {shipment.metadata?.rejectionReason || 'El transportista reportó un inconveniente al procesar el despacho (ej. dirección fuera de cobertura). Nuestro equipo operativo ya fue notificado y gestionará una solución a la brevedad.'}
+            </p>
+          </div>
+          <Link
+            href={`/orders/${orderId}/tracking`}
+            className="inline-flex items-center justify-center shrink-0 rounded-xl bg-rose-800 hover:bg-rose-900 text-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition shadow-sm"
+          >
+            Ver Seguimiento en Vivo →
+          </Link>
+        </div>
+      )}
 
       {/* Seccion Fiscal DTE (SAT Simulator) */}
       <InvoiceCard orderId={order.id} orderStatus={order.status} />

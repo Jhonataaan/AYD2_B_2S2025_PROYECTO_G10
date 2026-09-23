@@ -26,8 +26,12 @@ import type {
   PaginatedOrdersResultDto,
   SupportOrderSearchQueryDto,
   OrderStatusNotificationPayload,
+  InvoiceGenerationJobPayload,
 } from '@sgo/contracts';
-import { ORDER_STATUS_NOTIFICATION_JOB_TYPE } from '@sgo/contracts';
+import {
+  INVOICE_GENERATION_JOB_TYPE,
+  ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+} from '@sgo/contracts';
 import {
   CART_USE_CASES,
   type CartUseCases,
@@ -78,6 +82,7 @@ interface OrderHistoryRow {
 
 interface OrderSummaryRow extends OrderRow {
   items_count: string;
+  shipment_status?: string | null;
 }
 
 @Injectable()
@@ -264,7 +269,11 @@ export class OrdersService implements OrderUseCases {
       `SELECT o.*,
         (SELECT COALESCE(SUM(oi.quantity), 0)::int
          FROM "orders"."order_items" oi
-         WHERE oi.order_id = o.id) AS items_count
+         WHERE oi.order_id = o.id) AS items_count,
+        (SELECT s.status
+         FROM "logistics"."shipments" s
+         WHERE s.order_id = o.id
+         LIMIT 1) AS shipment_status
        FROM "orders"."orders" o
        WHERE ${whereSql}
        ORDER BY o.created_at DESC
@@ -409,7 +418,11 @@ export class OrdersService implements OrderUseCases {
       SELECT o.*,
         (SELECT COALESCE(SUM(oi.quantity), 0)::int
          FROM "orders"."order_items" oi
-         WHERE oi.order_id = o.id) AS items_count
+         WHERE oi.order_id = o.id) AS items_count,
+        (SELECT s.status
+         FROM "logistics"."shipments" s
+         WHERE s.order_id = o.id
+         LIMIT 1) AS shipment_status
       FROM "orders"."orders" o
       LEFT JOIN "identity"."users" u ON u.id = o.customer_id
       LEFT JOIN "identity"."customers" c ON c.id = o.customer_id
@@ -541,6 +554,65 @@ export class OrdersService implements OrderUseCases {
         deduplicationKey: `order-status-history:${statusHistoryId}`,
         correlationId,
       });
+
+      // Si la orden pasa a pagada, creamos la factura PENDING y encolamos la certificación fiscal Outbox
+      if (newStatus === 'PAID') {
+        const invoiceId = randomUUID();
+        const idempotencyKey = `inv-${order.orderNumber}-${Date.now()}`;
+        const defaultTaxId = 'CF';
+        const defaultCustomerName = 'CONSUMIDOR FINAL';
+
+        const userRows: Array<{ full_name: string; email: string }> = await queryRunner.query(
+          `SELECT "full_name", "email" FROM "identity"."users" WHERE "id" = $1 LIMIT 1`,
+          [order.customerId],
+        );
+        const customerName = userRows[0]?.full_name || defaultCustomerName;
+
+        const totalDecimal = (order.total.amountMinor / 100).toFixed(2);
+
+        const insertedInvoices: Array<{ id: string }> = await queryRunner.query(
+          `INSERT INTO "billing"."invoices" (
+            "id", "order_id", "customer_id", "tax_id", "customer_name",
+            "idempotency_key", "status", "total_amount", "currency"
+          ) VALUES ($1, $2, $3, $4, $5, $6, 'PENDING', $7, $8)
+          ON CONFLICT ("order_id") DO UPDATE
+            SET "updated_at" = now()
+          RETURNING "id"`,
+          [
+            invoiceId,
+            order.id,
+            order.customerId,
+            defaultTaxId,
+            customerName,
+            idempotencyKey,
+            totalDecimal,
+            order.total.currency || 'GTQ',
+          ],
+        );
+
+        const effectiveInvoiceId = insertedInvoices[0]?.id || invoiceId;
+
+        const invoicePayload: InvoiceGenerationJobPayload = {
+          invoiceId: effectiveInvoiceId,
+          orderId: order.id,
+          customerId: order.customerId,
+          taxId: defaultTaxId,
+          customerName,
+          totalAmount: totalDecimal,
+          currency: order.total.currency || 'GTQ',
+          idempotencyKey,
+        };
+
+        await this.outboxService.enqueue(queryRunner.manager, {
+          jobType: INVOICE_GENERATION_JOB_TYPE,
+          aggregateType: 'INVOICE',
+          aggregateId: effectiveInvoiceId,
+          payloadVersion: 1,
+          payload: invoicePayload as unknown as Record<string, unknown>,
+          deduplicationKey: `invoice-gen:${effectiveInvoiceId}`,
+          correlationId,
+        });
+      }
 
       await queryRunner.commitTransaction();
     } catch (err) {
@@ -674,6 +746,7 @@ export class OrdersService implements OrderUseCases {
       totalFormatted: this.formatMoney(totalMinor, row.total_currency),
       status: row.status,
       itemsCount: Number(row.items_count) || 0,
+      shipmentStatus: row.shipment_status || null,
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
     };

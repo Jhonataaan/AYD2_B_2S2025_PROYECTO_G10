@@ -6,6 +6,7 @@ import { OrderTimeline } from './order-timeline';
 import { useSession } from '../features/auth';
 import { NotificationHistoryCard } from '../features/notifications';
 import { PaymentSummaryCard } from '../features/payments';
+import { OrderShipmentTab } from './order-shipment-tab';
 
 interface OrderDetailTabsProps {
   order: OrderDto;
@@ -202,28 +203,7 @@ export function OrderDetailTabs({ order, isSupportView = false }: OrderDetailTab
         )}
 
         {activeTab === 'envio' && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-lg bg-sky-50/60 border border-sky-100 flex items-start gap-3">
-              <div>
-                <h4 className="text-sm font-semibold text-sky-950">
-                  Módulo de Logística y Despacho — LogiExpress (Contenedor reservado)
-                </h4>
-                <p className="text-xs text-sky-800 mt-1">
-                  Muestra la asignación de origen (tienda física o centro de distribución) y el número de guía con rastreo de entrega gestionado por el ticket de Logística.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-5 border border-slate-200 rounded-lg bg-slate-50/50 space-y-3">
-              <div className="flex justify-between items-center pb-2 border-b border-slate-200 text-sm">
-                <span className="text-slate-500">Estado logístico:</span>
-                <span className="font-semibold text-slate-800">{order.status}</span>
-              </div>
-              <div className="text-xs text-slate-400 italic">
-                * Los eventos de entrega se sincronizan en tiempo real mediante el adaptador de LogiExpress.
-              </div>
-            </div>
-          </div>
+          <OrderShipmentTab orderId={order.id} />
         )}
 
         {activeTab === 'incidencias' && (

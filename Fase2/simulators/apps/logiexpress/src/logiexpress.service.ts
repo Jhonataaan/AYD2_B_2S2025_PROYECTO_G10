@@ -201,6 +201,7 @@ export class LogiexpressService {
     };
 
     this.repository.saveWebhook(webhookRecord);
+    this.dispatchWebhook(webhookRecord);
 
     if (scenarioState.scenario === "DUPLICATE_WEBHOOK") {
       const duplicateRecord: WebhookRecord = {
@@ -209,9 +210,32 @@ export class LogiexpressService {
         sentAt: new Date().toISOString(),
       };
       this.repository.saveWebhook(duplicateRecord);
+      this.dispatchWebhook(duplicateRecord);
     }
 
     return webhookRecord;
+  }
+
+  private dispatchWebhook(record: WebhookRecord): void {
+    const webhookUrl =
+      process.env.SGO_WEBHOOK_URL ||
+      process.env.LOGIEXPRESS_WEBHOOK_URL ||
+      "http://api:3000/shipments/webhooks/logiexpress";
+
+    try {
+      fetch(webhookUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-logiexpress-signature": record.signature,
+        },
+        body: JSON.stringify(record),
+      }).catch(() => {
+        // En entorno de test o simulador aislado, la URL puede no responder
+      });
+    } catch {
+      // Ignorar fallos de red en modo offline o tests
+    }
   }
 
   signPayload(payload: object): string {

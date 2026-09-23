@@ -7,8 +7,8 @@ import { PaymentsWorkerModule } from './payments/payments-worker.module.js';
 import { BillingWorkerModule } from './billing/billing-worker.module.js';
 import { ReservationsWorkerModule } from './reservations/reservations-worker.module.js';
 import { PosIntegrationWorkerModule } from './pos-integration/pos-integration-worker.module.js';
-
 import { ErpExportWorkerModule } from './erp-export/erp-export-worker.module.js';
+import { LogisticsWorkerModule } from './logistics/logistics-worker.module.js';
 
 @Module({
   imports: [
@@ -23,7 +23,8 @@ import { ErpExportWorkerModule } from './erp-export/erp-export-worker.module.js'
     BillingWorkerModule,
     ReservationsWorkerModule,
     PosIntegrationWorkerModule,
-    ErpExportWorkerModule,  
+    ErpExportWorkerModule,
+    LogisticsWorkerModule,
   ],
 })
 export class WorkerModule {}

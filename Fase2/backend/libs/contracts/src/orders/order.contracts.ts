@@ -63,6 +63,7 @@ export interface OrderSummaryDto {
   totalFormatted?: string;
   status: OrderStatus;
   itemsCount: number;
+  shipmentStatus?: string | null;
   createdAt: string;
   updatedAt: string;
 }

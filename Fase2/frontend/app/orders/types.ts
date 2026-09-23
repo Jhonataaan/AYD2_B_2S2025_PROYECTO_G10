@@ -66,6 +66,7 @@ export interface OrderSummaryDto {
   totalFormatted?: string;
   status: OrderStatus;
   itemsCount: number;
+  shipmentStatus?: 'GUIDE_PENDING' | 'PREPARING' | 'IN_TRANSIT' | 'DELIVERED' | 'INCIDENT' | null;
   createdAt: string;
   updatedAt: string;
 }

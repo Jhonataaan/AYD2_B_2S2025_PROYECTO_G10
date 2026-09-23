@@ -306,7 +306,7 @@ describe('OrdersService and OrderStateMachine', () => {
         actorId: 'system',
       });
 
-      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(1);
+      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(2);
       const [manager, job] = mockOutboxService.enqueue.mock.calls[0];
       expect(manager).toBe(mockQueryRunner.manager);
       expect(job).toMatchObject({
@@ -323,6 +323,8 @@ describe('OrdersService and OrderStateMachine', () => {
           newStatus: 'PAID',
         },
       });
+      const [, invoiceJob] = mockOutboxService.enqueue.mock.calls[1];
+      expect(invoiceJob.jobType).toBe('billing.invoice.generation.requested');
       expect(job.deduplicationKey).toMatch(/^order-status-history:/);
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
     });
