@@ -4,6 +4,7 @@ import {
   ORDER_STATUS_NOTIFICATION_JOB_TYPE,
   PAYMENT_RECONCILIATION_JOB_TYPE,
   paymentReconciliationDeduplicationKey,
+  INVOICE_GENERATION_JOB_TYPE,
   type OrderStatusNotificationPayload,
   type PaymentReconciliationEntryDto,
   type PaymentReconciliationItemDto,
@@ -12,6 +13,7 @@ import {
   type PaymentReconciliationSummaryDto,
   type PaymentReconciliationTrigger,
   type PaymentStatus,
+  type InvoiceGenerationJobPayload,
 } from '@sgo/contracts';
 import { OutboxService, extractReturnedRows } from '@sgo/outbox';
 import { randomUUID } from 'node:crypto';
@@ -386,6 +388,7 @@ export class PaymentReconciliationStore {
   }
 
   /** Pasa la orden a PAGADA solo si sigue pendiente; encola el aviso al cliente. */
+  /** Pasa la orden a PENDING_FISCAL, registra la factura PENDING y encola el job de facturación */
   private async markOrderPaid(
     queryRunner: ReturnType<DataSource['createQueryRunner']>,
     orderId: string,
@@ -395,12 +398,14 @@ export class PaymentReconciliationStore {
       id: string;
       order_number: string;
       customer_id: string;
+      total_amount: string;
+      total_currency: string;
     }>(
       await queryRunner.query(
         `UPDATE "orders"."orders"
-            SET "status" = 'PAID', "updated_at" = now()
+            SET "status" = 'PENDING_FISCAL', "updated_at" = now()
           WHERE "id" = $1 AND "status" = 'PENDING_PAYMENT'
-          RETURNING "id", "order_number", "customer_id"`,
+          RETURNING "id", "order_number", "customer_id", "total_amount", "total_currency"`,
         [orderId],
       ),
     );
@@ -410,25 +415,73 @@ export class PaymentReconciliationStore {
     const statusHistoryId = randomUUID();
     await queryRunner.query(
       `INSERT INTO "orders"."order_status_history" (
-         "id", "order_id", "previous_status", "new_status", "actor_id",
-         "actor_role", "reason", "correlation_id"
-       ) VALUES ($1, $2, 'PENDING_PAYMENT', 'PAID', 'SYSTEM', 'SYSTEM', $3, $4)`,
+        "id", "order_id", "previous_status", "new_status", "actor_id",
+        "actor_role", "reason", "correlation_id"
+      ) VALUES ($1, $2, 'PENDING_PAYMENT', 'PENDING_FISCAL', 'SYSTEM', 'SYSTEM', $3, $4)`,
       [
         statusHistoryId,
         orderId,
-        'Pago aprobado confirmado por conciliación con la pasarela',
+        'Pago aprobado; retenida para emisión y certificación fiscal electrónica',
         correlationId,
       ],
     );
 
+    // 1. Crear el registro inicial en billing.invoices en estado PENDING
+    const invoiceId = randomUUID();
+    const idempotencyKey = `inv-${order.order_number}-${Date.now()}`;
+    const defaultTaxId = 'CF';
+    const defaultCustomerName = 'CONSUMIDOR FINAL';
+
+    await queryRunner.query(
+      `INSERT INTO "billing"."invoices" (
+        "id", "order_id", "customer_id", "tax_id", "customer_name",
+        "idempotency_key", "status", "total_amount", "currency"
+      ) VALUES ($1, $2, $3, $4, $5, $6, 'PENDING', $7, $8)
+      ON CONFLICT ("order_id") DO NOTHING`,
+      [
+        invoiceId,
+        order.id,
+        order.customer_id,
+        defaultTaxId,
+        defaultCustomerName,
+        idempotencyKey,
+        order.total_amount,
+        order.total_currency,
+      ],
+    );
+
+    // 2. Encolar evento Outbox para que el worker procese la factura con SAT
+    const invoicePayload: InvoiceGenerationJobPayload = {
+      invoiceId,
+      orderId: order.id,
+      customerId: order.customer_id,
+      taxId: defaultTaxId,
+      customerName: defaultCustomerName,
+      totalAmount: order.total_amount,
+      currency: order.total_currency,
+      idempotencyKey,
+    };
+
+    await this.outbox.enqueue(queryRunner.manager, {
+      jobType: INVOICE_GENERATION_JOB_TYPE,
+      aggregateType: 'INVOICE',
+      aggregateId: invoiceId,
+      payloadVersion: 1,
+      payload: invoicePayload,
+      deduplicationKey: `invoice-gen:${invoiceId}`,
+      correlationId,
+    });
+
+    // 3. Notificacion de cambio de estado de la orden (PENDING_PAYMENT -> PENDING_FISCAL)
     const payload: OrderStatusNotificationPayload = {
       statusHistoryId,
       orderId,
       userId: order.customer_id,
       orderNumber: order.order_number,
       previousStatus: 'PENDING_PAYMENT',
-      newStatus: 'PAID',
+      newStatus: 'PENDING_FISCAL',
     };
+
     await this.outbox.enqueue(queryRunner.manager, {
       jobType: ORDER_STATUS_NOTIFICATION_JOB_TYPE,
       aggregateType: 'ORDER',

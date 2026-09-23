@@ -21,6 +21,7 @@ import { LogisticsModule } from './logistics/logistics.module.js';
 import { LogiexpressSimulatorAdminModule } from './admin/logiexpress-simulator/logiexpress-simulator-admin.module.js';
 
 import { SatSimulatorAdminModule } from './admin/sat-simulator/sat-simulator-admin.module.js';
+import { BillingModule } from './billing/billing.module.js';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { SatSimulatorAdminModule } from './admin/sat-simulator/sat-simulator-adm
     SatSimulatorAdminModule,
     NotificationsModule,
     PaymentsModule,
+    BillingModule,
     LogisticsModule,
     LogiexpressSimulatorAdminModule,
   ],
