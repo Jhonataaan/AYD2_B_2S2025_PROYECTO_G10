@@ -49,14 +49,18 @@ const workerOptions: OutboxWorkerOptions = {
   retryMaxDelayMs: 10,
 };
 
+interface OrderFixture {
+  orderId: string;
+  orderNumber: string;
+}
+
 integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
   let dataSource: DataSource;
   let dispatcher: OutboxJobDispatcher;
   let orders: OrdersService;
   const userId = randomUUID();
   const customerId = randomUUID();
-  const orderId = randomUUID();
-  const orderNumber = `ORD-NOTIFY-${orderId.slice(0, 8)}`;
+  const orderIds: string[] = [];
 
   beforeAll(async () => {
     if (
@@ -97,20 +101,6 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
        VALUES ($1, $2, 'CF', NULL, NULL, NULL)`,
       [customerId, userId],
     );
-    await dataSource.query(
-      `INSERT INTO "orders"."orders"
-        ("id", "order_number", "customer_id", "channel", "total_amount",
-         "total_currency", "status")
-       VALUES ($1, $2, $3, 'WEB', 100.00, 'GTQ', 'CONFIRMED')`,
-      [orderId, orderNumber, userId],
-    );
-    await dataSource.query(
-      `INSERT INTO "orders"."order_status_history"
-        ("id", "order_id", "previous_status", "new_status", "actor_id",
-         "actor_role", "reason", "correlation_id")
-       VALUES ($1, $2, NULL, 'CONFIRMED', $3, 'SYSTEM', 'Estado inicial E2E', $4)`,
-      [randomUUID(), orderId, userId, randomUUID()],
-    );
     // Aísla este escenario de trabajos de notificación que dejen otras suites.
     await dataSource.query(
       `DELETE FROM "integration"."outbox_jobs"
@@ -150,6 +140,55 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
     );
   }, 60_000);
 
+  const createConfirmedOrder = async (): Promise<OrderFixture> => {
+    const orderId = randomUUID();
+    const orderNumber = `ORD-NOTIFY-${orderId.slice(0, 8)}`;
+    await dataSource.query(
+      `INSERT INTO "orders"."orders"
+        ("id", "order_number", "customer_id", "channel", "total_amount",
+         "total_currency", "status")
+       VALUES ($1, $2, $3, 'WEB', 100.00, 'GTQ', 'CONFIRMED')`,
+      [orderId, orderNumber, userId],
+    );
+    await dataSource.query(
+      `INSERT INTO "orders"."order_status_history"
+        ("id", "order_id", "previous_status", "new_status", "actor_id",
+         "actor_role", "reason", "correlation_id")
+       VALUES ($1, $2, NULL, 'CONFIRMED', $3, 'SYSTEM', 'Estado inicial E2E', $4)`,
+      [randomUUID(), orderId, userId, randomUUID()],
+    );
+    orderIds.push(orderId);
+    return { orderId, orderNumber };
+  };
+
+  const setScenario = async (body: Record<string, unknown>): Promise<void> => {
+    const response = await fetch(`${MESSAGING_URL}/__admin/scenario`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(200);
+  };
+
+  const findJob = async (orderId: string) => {
+    const jobs = (await dataSource.query(
+      `SELECT "id", "status" FROM "integration"."outbox_jobs"
+       WHERE "aggregate_id" = $1 AND "job_type" = 'notifications.order-status.v1'`,
+      [orderId],
+    )) as Array<{ id: string; status: string }>;
+    expect(jobs).toHaveLength(1);
+    return jobs[0];
+  };
+
+  const makeRetryReady = async (jobId: string): Promise<void> => {
+    await dataSource.query(
+      `UPDATE "integration"."outbox_jobs"
+       SET "next_attempt_at" = clock_timestamp()
+       WHERE "id" = $1`,
+      [jobId],
+    );
+  };
+
   afterEach(async () => {
     await fetch(`${MESSAGING_URL}/__admin/reset`, { method: 'POST' });
   });
@@ -157,18 +196,22 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
   afterAll(async () => {
     if (!dataSource?.isInitialized) return;
 
-    await dataSource.query(
-      `DELETE FROM "notifications"."notification_history" WHERE "order_id" = $1`,
-      [orderId],
-    );
-    await dataSource.query(
-      `DELETE FROM "integration"."outbox_jobs" WHERE "aggregate_id" = $1`,
-      [orderId],
-    );
-    await dataSource.query(
-      `DELETE FROM "orders"."orders" WHERE "id" = $1`,
-      [orderId],
-    );
+    if (orderIds.length > 0) {
+      await dataSource.query(
+        `DELETE FROM "notifications"."notification_history"
+         WHERE "order_id" = ANY($1::uuid[])`,
+        [orderIds],
+      );
+      await dataSource.query(
+        `DELETE FROM "integration"."outbox_jobs"
+         WHERE "aggregate_id" = ANY($1::text[])`,
+        [orderIds],
+      );
+      await dataSource.query(
+        `DELETE FROM "orders"."orders" WHERE "id" = ANY($1::uuid[])`,
+        [orderIds],
+      );
+    }
     await dataSource.query(
       `DELETE FROM "identity"."customers" WHERE "id" = $1`,
       [customerId],
@@ -181,37 +224,33 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
   });
 
   it('publica, procesa y deduplica una notificación de cambio de estado', async () => {
+    const fixture = await createConfirmedOrder();
     const correlationId = randomUUID();
     await orders.transitionOrderStatus(
-      orderId,
+      fixture.orderId,
       'PREPARING',
       { actorId: userId, correlationId },
       'Avance de preparación E2E',
     );
 
-    const jobs = (await dataSource.query(
-      `SELECT "id", "status" FROM "integration"."outbox_jobs"
-       WHERE "aggregate_id" = $1 AND "job_type" = 'notifications.order-status.v1'`,
-      [orderId],
-    )) as Array<{ id: string; status: string }>;
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0].status).toBe('PENDING');
+    const job = await findJob(fixture.orderId);
+    expect(job.status).toBe('PENDING');
 
     await expect(dispatcher.processBatch()).resolves.toBe(1);
     await expect(dispatcher.processBatch()).resolves.toBe(0);
 
-    const [job] = (await dataSource.query(
+    const [storedJob] = (await dataSource.query(
       `SELECT "status", "attempt_count" FROM "integration"."outbox_jobs"
        WHERE "id" = $1`,
-      [jobs[0].id],
+      [job.id],
     )) as Array<{ status: string; attempt_count: number }>;
-    expect(job).toMatchObject({ status: 'SUCCESS', attempt_count: 1 });
+    expect(storedJob).toMatchObject({ status: 'SUCCESS', attempt_count: 1 });
 
     const history = (await dataSource.query(
       `SELECT "status", "attempt_count", "channel", "correlation_id"
        FROM "notifications"."notification_history"
        WHERE "order_id" = $1`,
-      [orderId],
+      [fixture.orderId],
     )) as Array<Record<string, unknown>>;
     expect(history).toEqual([
       expect.objectContaining({
@@ -235,10 +274,87 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
       channel: 'EMAIL',
       status: 'SENT',
       attempts: 1,
-      idempotencyKey: `notification:${jobs[0].id}:EMAIL`,
+      idempotencyKey: `notification:${job.id}:EMAIL`,
     });
     expect(JSON.stringify(providerHistory.data[0])).not.toContain(
       'notificaciones-',
     );
+  });
+
+  const assertFailureRecovery = async (
+    scenario: 'CHANNEL_DOWN' | 'FAIL_FIRST_N',
+  ): Promise<void> => {
+    const fixture = await createConfirmedOrder();
+    await setScenario({
+      channel: 'EMAIL',
+      scenario,
+      ...(scenario === 'FAIL_FIRST_N' ? { failFirstN: 1 } : {}),
+    });
+    await orders.transitionOrderStatus(
+      fixture.orderId,
+      'PREPARING',
+      { actorId: userId, correlationId: randomUUID() },
+      `Escenario ${scenario} E2E`,
+    );
+
+    const job = await findJob(fixture.orderId);
+    await expect(dispatcher.processBatch()).resolves.toBe(1);
+    const [failed] = (await dataSource.query(
+      `SELECT "status", "attempt_count", "last_error_sanitized"
+       FROM "integration"."outbox_jobs" WHERE "id" = $1`,
+      [job.id],
+    )) as Array<Record<string, unknown>>;
+    expect(failed).toMatchObject({
+      status: 'RETRY_SCHEDULED',
+      attempt_count: 1,
+      last_error_sanitized: 'PROVIDER_UNAVAILABLE',
+    });
+
+    const [pendingHistory] = (await dataSource.query(
+      `SELECT "status", "attempt_count", "sanitized_error_code"
+       FROM "notifications"."notification_history" WHERE "order_id" = $1`,
+      [fixture.orderId],
+    )) as Array<Record<string, unknown>>;
+    expect(pendingHistory).toMatchObject({
+      status: 'PENDING',
+      attempt_count: 1,
+      sanitized_error_code: 'PROVIDER_UNAVAILABLE',
+    });
+
+    const [order] = (await dataSource.query(
+      `SELECT "status" FROM "orders"."orders" WHERE "id" = $1`,
+      [fixture.orderId],
+    )) as Array<{ status: string }>;
+    expect(order.status).toBe('PREPARING');
+
+    await setScenario({ channel: 'EMAIL', scenario: 'SUCCESS' });
+    await makeRetryReady(job.id);
+    await expect(dispatcher.processBatch()).resolves.toBe(1);
+
+    const [recovered] = (await dataSource.query(
+      `SELECT "status", "attempt_count" FROM "integration"."outbox_jobs"
+       WHERE "id" = $1`,
+      [job.id],
+    )) as Array<Record<string, unknown>>;
+    expect(recovered).toMatchObject({ status: 'SUCCESS', attempt_count: 2 });
+
+    const [sentHistory] = (await dataSource.query(
+      `SELECT "status", "attempt_count", "sanitized_error_code"
+       FROM "notifications"."notification_history" WHERE "order_id" = $1`,
+      [fixture.orderId],
+    )) as Array<Record<string, unknown>>;
+    expect(sentHistory).toMatchObject({
+      status: 'SENT',
+      attempt_count: 2,
+      sanitized_error_code: null,
+    });
+  };
+
+  it('mantiene la orden y recupera un canal caído con reintento', async () => {
+    await assertFailureRecovery('CHANNEL_DOWN');
+  });
+
+  it('recupera un fallo FAIL_FIRST_N sin duplicar el mensaje lógico', async () => {
+    await assertFailureRecovery('FAIL_FIRST_N');
   });
 });

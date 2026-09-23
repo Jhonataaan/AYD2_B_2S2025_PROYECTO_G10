@@ -50,10 +50,17 @@ disponibilidad, escenarios y aceptación/fallo sin afirmar entrega al destinatar
   de notificación dentro de la misma transacción. No se generan avisos al
   crear la orden ni ante pagos rechazados o con resultado indeterminado.
 - `TODO`: incorporar los eventos de incidencia cuando el módulo de
-  negocio que los produce publique su contrato y evento Outbox.
-- La prueba integral reproducible de cambio de estado se ejecuta en
+  negocio que los produce publique su contrato y evento Outbox. En Linear,
+  SGO2-15 (incidencias, cambios y devoluciones) está `To Do` y exige publicar
+  eventos al aprobar compensaciones; SGO2-16 está `In Progress` y contempla
+  incidencias logísticas. SGO2-20 (pagos) está `Done`, pero solo cubre
+  contingencia y conciliación, no es el propietario de estos eventos.
+- Las pruebas integrales reproducibles se ejecutan en
   `backend/apps/api/test/notifications-messaging.e2e-spec.ts` cuando se
-  habilita `RUN_MESSAGING_INTEGRATION_E2E=true`; cubre API, PostgreSQL, worker,
-  deduplicación y el simulador Messaging.
+  habilita `RUN_MESSAGING_INTEGRATION_E2E=true`; cubren API, PostgreSQL,
+  worker, deduplicación, recuperación de `CHANNEL_DOWN` y `FAIL_FIRST_N`,
+  además del simulador Messaging.
+- La cobertura de los endpoints protegidos de historial y preferencias se
+  encuentra en `backend/apps/api/test/notifications-api.e2e-spec.ts`.
 - `TODO`: precisar si se requieren métricas específicas por canal; el
   panel Outbox actual ya expone contadores genéricos de trabajos y backlog.
