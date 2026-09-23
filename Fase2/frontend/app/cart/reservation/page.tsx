@@ -1,20 +1,51 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '../../lib/cart-context';
 import { useSession } from '../../features/auth';
+import {
+  useCreateReservation,
+  useReleaseReservation,
+  useReservation,
+} from '../../features/reservations';
 
-const RESERVATION_TTL_SECONDS = 900; // 15 minutos
+const RESERVATION_ID_STORAGE_KEY = 'checkout_reservation_id';
+
+function cartSignature(items: Array<{ skuCode: string; quantity: number }>): string {
+  return items
+    .map((item) => `${item.skuCode}:${item.quantity}`)
+    .sort()
+    .join('|');
+}
+
+function reservationSignature(
+  items: Array<{ skuCode: string; quantity: number }>,
+): string {
+  return cartSignature(items);
+}
 
 export default function CartReservationPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useSession();
   const { cart, isLoading: isCartLoading } = useCart();
 
-  const [timeLeft, setTimeLeft] = useState<number>(RESERVATION_TTL_SECONDS);
-  const [reservationId, setReservationId] = useState<string>('');
+  const [reservationId, setReservationId] = useState<string | null>(null);
+  const [storageChecked, setStorageChecked] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(0);
+
+  const inFlightRef = useRef(false);
+
+  const {
+    reservation,
+    isLoading: isReservationLoading,
+    isError: isReservationError,
+    refetch: refetchReservation,
+  } = useReservation(reservationId);
+  const { createReservation, isCreating, error: createError, reset: resetCreate } =
+    useCreateReservation();
+  const { release, isReleasing } = useReleaseReservation();
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -22,61 +53,100 @@ export default function CartReservationPage() {
     }
   }, [authLoading, isAuthenticated, router]);
 
+  // 1. Al montar, recupera el id de reserva ya emitido por el servidor (si lo hay).
   useEffect(() => {
-    if (typeof window === 'undefined' || !cart) return;
+    if (typeof window === 'undefined') return;
+    const stored = sessionStorage.getItem(RESERVATION_ID_STORAGE_KEY);
+    queueMicrotask(() => {
+      setReservationId(stored);
+      setStorageChecked(true);
+    });
+  }, []);
 
-    if (cart.items.length === 0) {
-      sessionStorage.removeItem('checkout_reservation_expires_at');
-      sessionStorage.removeItem('checkout_reservation_id');
-      sessionStorage.removeItem('checkout_reservation_cart_signature');
+  // 2. Decide si hay que crear una reserva nueva: no había ninguna, la que había
+  // ya no está ACTIVE, no se encontró, o el carrito cambió desde que se creó.
+  useEffect(() => {
+    if (!storageChecked || authLoading || isCartLoading) return;
+    if (!cart || cart.items.length === 0) return;
+    if (inFlightRef.current || isCreating || isReleasing) return;
+
+    const startFresh = async () => {
+      inFlightRef.current = true;
+      try {
+        const created = await createReservation();
+        sessionStorage.setItem(RESERVATION_ID_STORAGE_KEY, created.id);
+        setReservationId(created.id);
+      } catch {
+        // El error queda expuesto vía createError; el usuario decide reintentar.
+      } finally {
+        inFlightRef.current = false;
+      }
+    };
+
+    if (!reservationId) {
+      void startFresh();
       return;
     }
 
-    // Identificador único de contenido del carrito (SKUs y cantidades)
-    const currentCartSignature = cart.items
-      .map((it) => `${it.skuCode}:${it.quantity}`)
-      .sort()
-      .join('|');
+    if (isReservationLoading) return;
 
-    const storedSignature = sessionStorage.getItem('checkout_reservation_cart_signature');
-    const storedExpiresAt = sessionStorage.getItem('checkout_reservation_expires_at');
-    const storedResId = sessionStorage.getItem('checkout_reservation_id');
-
-    const now = Date.now();
-    let expiresAt: number;
-
-    // Si el contenido del carrito cambió, o no había reserva activa, o ya expiró:
-    if (
-      storedSignature !== currentCartSignature ||
-      !storedExpiresAt ||
-      Number(storedExpiresAt) <= now
-    ) {
-      expiresAt = now + RESERVATION_TTL_SECONDS * 1000;
-      sessionStorage.setItem('checkout_reservation_expires_at', String(expiresAt));
-      sessionStorage.setItem('checkout_reservation_cart_signature', currentCartSignature);
-
-      const generatedId = `RES-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
-      sessionStorage.setItem('checkout_reservation_id', generatedId);
-
-      queueMicrotask(() => {
-        setReservationId(generatedId);
-        setTimeLeft(Math.max(0, Math.floor((expiresAt - now) / 1000)));
-      });
-    } else {
-      expiresAt = Number(storedExpiresAt);
-      queueMicrotask(() => {
-        setReservationId(storedResId || '');
-        setTimeLeft(Math.max(0, Math.floor((expiresAt - now) / 1000)));
-      });
+    if (isReservationError) {
+      sessionStorage.removeItem(RESERVATION_ID_STORAGE_KEY);
+      resetCreate();
+      queueMicrotask(() => setReservationId(null));
+      return;
     }
 
-    const interval = setInterval(() => {
-      const remaining = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
-      setTimeLeft(remaining);
-    }, 1000);
+    if (reservation && reservation.status !== 'ACTIVE') {
+      sessionStorage.removeItem(RESERVATION_ID_STORAGE_KEY);
+      resetCreate();
+      queueMicrotask(() => setReservationId(null));
+      return;
+    }
 
+    if (reservation && reservation.status === 'ACTIVE') {
+      const driftedFromCart =
+        cartSignature(cart.items) !== reservationSignature(reservation.items);
+      if (driftedFromCart) {
+        inFlightRef.current = true;
+        release(reservation.id)
+          .catch(() => {})
+          .finally(() => {
+            sessionStorage.removeItem(RESERVATION_ID_STORAGE_KEY);
+            setReservationId(null);
+            resetCreate();
+            inFlightRef.current = false;
+          });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    storageChecked,
+    authLoading,
+    isCartLoading,
+    cart,
+    reservationId,
+    reservation,
+    isReservationLoading,
+    isReservationError,
+  ]);
+
+  // 3. Contador visible: recalculado cada segundo a partir de expiresAt del servidor.
+  useEffect(() => {
+    if (!reservation || reservation.status !== 'ACTIVE') {
+      queueMicrotask(() => setTimeLeft(0));
+      return;
+    }
+    const expiresAtMs = new Date(reservation.expiresAt).getTime();
+    const tick = () => {
+      const remaining = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (remaining === 0) void refetchReservation();
+    };
+    queueMicrotask(tick);
+    const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [cart]);
+  }, [reservation, refetchReservation]);
 
   const formatTimer = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -84,9 +154,18 @@ export default function CartReservationPage() {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  const isExpired = timeLeft <= 0;
+  const isExpired =
+    !reservation || reservation.status !== 'ACTIVE' || timeLeft <= 0;
 
-  if (authLoading || isCartLoading) {
+  async function handleReleaseAndGoBack() {
+    if (reservation) {
+      await release(reservation.id).catch(() => {});
+    }
+    sessionStorage.removeItem(RESERVATION_ID_STORAGE_KEY);
+    router.push('/cart/availability');
+  }
+
+  if (authLoading || isCartLoading || (!reservation && (isCreating || isReservationLoading))) {
     return (
       <div className="mx-auto max-w-4xl space-y-6 py-8">
         <div className="h-6 w-48 animate-pulse rounded bg-slate-200" />
@@ -113,6 +192,23 @@ export default function CartReservationPage() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-slate-800 transition shadow-sm"
           >
             Explorar Catálogo
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (createError && !reservation) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-8 pb-16 pt-2">
+        <div className="rounded-3xl border border-rose-200 bg-rose-50 p-8 text-center space-y-4 shadow-sm">
+          <h2 className="text-xl font-bold text-rose-900">No fue posible reservar tu carrito</h2>
+          <p className="text-xs text-rose-700 max-w-md mx-auto">{createError}</p>
+          <Link
+            href="/cart/availability"
+            className="inline-flex items-center rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-rose-700 transition"
+          >
+            Volver a comprobar disponibilidad
           </Link>
         </div>
       </div>
@@ -151,7 +247,7 @@ export default function CartReservationPage() {
           </p>
         </div>
 
-        {/* Temporizador */}
+        {/* Temporizador, calculado desde expiresAt del servidor */}
         <div className={`rounded-2xl border px-5 py-3 text-center shrink-0 shadow-sm ${
           isExpired
             ? 'bg-rose-50 border-rose-200 text-rose-800'
@@ -197,9 +293,9 @@ export default function CartReservationPage() {
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Productos Reservados ({cart.items.length})
             </span>
-            {reservationId && (
+            {reservation && (
               <p className="text-[11px] font-mono text-slate-400">
-                Identificador de reserva: {reservationId}
+                Identificador de reserva: {reservation.id}
               </p>
             )}
           </div>
@@ -209,26 +305,36 @@ export default function CartReservationPage() {
         </div>
 
         <div className="divide-y divide-slate-100">
-          {cart.items.map((item) => (
-            <div key={item.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-slate-900 text-sm">{item.productName}</span>
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-mono font-semibold text-slate-600">
-                    SKU: {item.skuCode}
-                  </span>
+          {cart.items.map((item) => {
+            const reservedItem = reservation?.items.find(
+              (ri) => ri.skuCode === item.skuCode,
+            );
+            return (
+              <div key={item.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-slate-900 text-sm">{item.productName}</span>
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-mono font-semibold text-slate-600">
+                      SKU: {item.skuCode}
+                    </span>
+                    {reservedItem && (
+                      <span className="rounded bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                        Ubicación: {reservedItem.locationId}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Cantidad: <span className="font-bold text-slate-800">{item.quantity} unidades</span> • Precio unitario: {item.unitPrice.formatted}
+                  </p>
                 </div>
-                <p className="text-xs text-slate-500">
-                  Cantidad: <span className="font-bold text-slate-800">{item.quantity} unidades</span> • Precio unitario: {item.unitPrice.formatted}
-                </p>
-              </div>
 
-              <div className="text-right shrink-0">
-                <span className="text-xs text-slate-400 block">Subtotal</span>
-                <span className="font-bold text-slate-900 text-sm">{item.subtotal.formatted}</span>
+                <div className="text-right shrink-0">
+                  <span className="text-xs text-slate-400 block">Subtotal</span>
+                  <span className="font-bold text-slate-900 text-sm">{item.subtotal.formatted}</span>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="border-t border-slate-100 pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -238,12 +344,14 @@ export default function CartReservationPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Link
-              href="/cart/availability"
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm"
+            <button
+              type="button"
+              onClick={handleReleaseAndGoBack}
+              disabled={isReleasing}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm disabled:opacity-50"
             >
-              Volver
-            </Link>
+              {isReleasing ? 'Liberando…' : 'Liberar reserva y volver'}
+            </button>
             <Link
               href="/checkout"
               aria-disabled={isExpired}
@@ -253,7 +361,7 @@ export default function CartReservationPage() {
                   : 'bg-slate-900 hover:bg-slate-800'
               }`}
             >
-              Continuar compra
+              Confirmar y continuar al checkout
             </Link>
           </div>
         </div>

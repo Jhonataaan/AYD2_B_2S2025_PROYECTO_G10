@@ -5,6 +5,8 @@ import { useParams } from 'next/navigation';
 import React, { useState } from 'react';
 import { RoleGuard } from '../../../features/auth';
 import { useSkuAvailability, useSkuMovements } from '../../../features/inventory';
+import { usePosDeliveries } from '../../../features/pos-deliveries';
+import type { PosDeliveryStatus } from '../../../features/pos-deliveries';
 
 const MOVEMENTS_PAGE_SIZE = 10;
 
@@ -12,6 +14,14 @@ const MOVEMENT_TYPE_LABELS: Record<string, string> = {
   INBOUND: 'Entrada',
   OUTBOUND: 'Salida',
   ADJUSTMENT: 'Ajuste',
+};
+
+const POS_STATUS_BADGE: Record<PosDeliveryStatus, string> = {
+  PENDING: 'bg-slate-50 border-slate-200 text-slate-700',
+  PROCESSING: 'bg-cyan-50 border-cyan-200 text-cyan-700',
+  RETRY_SCHEDULED: 'bg-amber-50 border-amber-200 text-amber-800',
+  SUCCESS: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+  DEAD_LETTER: 'bg-rose-50 border-rose-200 text-rose-700',
 };
 
 export default function OperationsInventorySkuDetailPage() {
@@ -33,6 +43,11 @@ function SkuDetailPanel() {
     page,
     MOVEMENTS_PAGE_SIZE,
   );
+  const {
+    deliveries: posDeliveries,
+    isLoading: isPosDeliveriesLoading,
+    isError: isPosDeliveriesError,
+  } = usePosDeliveries({ sku, limit: 10 });
 
   return (
     <div className="space-y-6">
@@ -193,6 +208,74 @@ function SkuDetailPanel() {
                 >
                   Siguiente
                 </button>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900">Sincronización POS</h2>
+              <Link
+                href={`/operations/inventory/pos-deliveries?sku=${encodeURIComponent(sku)}`}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-900 hover:underline"
+              >
+                Ver todas →
+              </Link>
+            </div>
+            {isPosDeliveriesLoading ? (
+              <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
+            ) : isPosDeliveriesError ? (
+              <p className="py-4 text-center text-xs font-semibold text-rose-600">
+                No fue posible cargar el estado de sincronización POS.
+              </p>
+            ) : posDeliveries.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-400">
+                Este SKU todavía no generó eventos hacia el POS (solo aplica a
+                movimientos en tiendas, no en centros de distribución).
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-slate-500">
+                      <th className="pb-2 pr-4 font-semibold">Tienda</th>
+                      <th className="pb-2 pr-4 font-semibold">Estado</th>
+                      <th className="pb-2 pr-4 font-semibold">ACK</th>
+                      <th className="pb-2 font-semibold">Error</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {posDeliveries.map((delivery) => (
+                      <tr key={delivery.id}>
+                        <td className="py-1.5 pr-4">
+                          <Link
+                            href={`/operations/inventory/pos-deliveries/${encodeURIComponent(delivery.storeId)}`}
+                            className="font-semibold text-slate-900 hover:underline"
+                          >
+                            {delivery.storeId}
+                          </Link>
+                        </td>
+                        <td className="py-1.5 pr-4">
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${POS_STATUS_BADGE[delivery.status]}`}
+                          >
+                            {delivery.status}
+                          </span>
+                        </td>
+                        <td className="py-1.5 pr-4">
+                          {delivery.ack ? (
+                            <span className="text-emerald-700 font-semibold">Sí</span>
+                          ) : (
+                            <span className="text-slate-400">No</span>
+                          )}
+                        </td>
+                        <td className="py-1.5 max-w-[16rem] truncate text-rose-600">
+                          {delivery.lastErrorSanitized ?? '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

@@ -91,6 +91,15 @@
         "tsConfigPath": "libs/platform/tsconfig.lib.json"
       }
     },
+    "reservations": {
+      "type": "library",
+      "root": "libs/reservations",
+      "entryFile": "index",
+      "sourceRoot": "libs/reservations/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/reservations/tsconfig.lib.json"
+      }
+    },
     "outbox": {
       "type": "library",
       "root": "libs/outbox",
@@ -98,6 +107,15 @@
       "sourceRoot": "libs/outbox/src",
       "compilerOptions": {
         "tsConfigPath": "libs/outbox/tsconfig.lib.json"
+      }
+    },
+    "pos-integration": {
+      "type": "library",
+      "root": "libs/pos-integration",
+      "entryFile": "index",
+      "sourceRoot": "libs/pos-integration/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/pos-integration/tsconfig.lib.json"
       }
     },
     "security": {

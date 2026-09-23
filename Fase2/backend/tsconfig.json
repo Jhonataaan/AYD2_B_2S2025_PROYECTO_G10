@@ -59,18 +59,36 @@
       "@sgo/platform/*": [
         "./libs/platform/src/*"
       ],
+      "@sgo/reservations": [
+        "./libs/reservations/src/index.ts"
+      ],
+      "@sgo/reservations/*": [
+        "./libs/reservations/src/*"
+      ],
       "@sgo/outbox": [
         "./libs/outbox/src/index.ts"
       ],
       "@sgo/outbox/*": [
         "./libs/outbox/src/*"
       ],
+      "@sgo/pos-integration": [
+        "./libs/pos-integration/src/index.ts"
+      ],
+      "@sgo/pos-integration/*": [
+        "./libs/pos-integration/src/*"
+      ],
       "@sgo/security": [
         "./libs/security/src/index.ts"
       ],
       "@sgo/security/*": [
         "./libs/security/src/*"
-      ]
+      ],
+      "@sgo/erp-export": [
+        "./libs/erp-export/src/index.ts"
+      ],
+      "@sgo/erp-export/*": [
+        "./libs/erp-export/src/*"
+      ],
     }
   },
   "include": [

@@ -1,7 +1,9 @@
 import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.js';
 import { ORDER_STATUS_NOTIFICATION_JOB_TYPE } from '@sgo/contracts/notifications/notification.port.js';
 import { PAYMENT_RECONCILIATION_JOB_TYPE } from '@sgo/contracts/payments/payment-reconciliation.contracts.js';
+import { POS_INVENTORY_EVENT_JOB_TYPE } from '@sgo/contracts/pos-simulator/pos-delivery.contracts.js';
 import type { OrderStatus } from '@sgo/contracts/orders/order.contracts.js';
+import type { MovementType } from '@sgo/contracts/inventory/inventory.contracts.js';
 
 const ORDER_STATUS_VALUES = [
   'PENDING_PAYMENT',
@@ -21,6 +23,13 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ORDER_NUMBER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const CURRENCY_PATTERN = /^[A-Z]{3}$/;
+const STORE_ID_PATTERN = /^STORE-(0[1-9]|[12]\d|3[0-2])$/;
+const SKU_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const MOVEMENT_TYPES = new Set<string>([
+  'INBOUND',
+  'OUTBOUND',
+  'ADJUSTMENT',
+] satisfies MovementType[]);
 
 export interface SafeOrderStatusPayload {
   statusHistoryId: string;
@@ -45,10 +54,20 @@ export interface SafePaymentReconciliationPayload {
   orderId: string;
 }
 
+export interface SafePosInventoryEventPayload {
+  eventId: string;
+  storeId: string;
+  skuCode: string;
+  movementType: MovementType;
+  quantity: number;
+  movementId: string;
+}
+
 export type SafeOutboxPayload =
   | SafeOrderStatusPayload
   | SafeOrderPlacedPayload
-  | SafePaymentReconciliationPayload;
+  | SafePaymentReconciliationPayload
+  | SafePosInventoryEventPayload;
 
 export function projectOutboxPayload(
   jobType: string,
@@ -78,6 +97,11 @@ export function projectOutboxPayload(
   ) {
     if (aggregateType !== 'PAYMENT') return null;
     return projectPaymentReconciliationPayload(aggregateId, payload);
+  }
+
+  if (jobType === POS_INVENTORY_EVENT_JOB_TYPE && payloadVersion === 1) {
+    if (aggregateType !== 'POS_DELIVERY') return null;
+    return projectPosInventoryEventPayload(payload);
   }
 
   return null;
@@ -168,6 +192,39 @@ function projectPaymentReconciliationPayload(
   };
 }
 
+function projectPosInventoryEventPayload(
+  payload: unknown,
+): SafePosInventoryEventPayload | null {
+  if (
+    !hasExactKeys(payload, [
+      'eventId',
+      'storeId',
+      'skuCode',
+      'movementType',
+      'quantity',
+      'movementId',
+    ]) ||
+    !isUuid(payload.eventId) ||
+    !isStoreId(payload.storeId) ||
+    !isSkuCode(payload.skuCode) ||
+    !isMovementType(payload.movementType) ||
+    !isSafeInteger(payload.quantity) ||
+    !isUuid(payload.movementId) ||
+    payload.eventId !== payload.movementId
+  ) {
+    return null;
+  }
+
+  return {
+    eventId: payload.eventId,
+    storeId: payload.storeId,
+    skuCode: payload.skuCode,
+    movementType: payload.movementType,
+    quantity: payload.quantity,
+    movementId: payload.movementId,
+  };
+}
+
 function hasExactKeys(
   value: unknown,
   expectedKeys: readonly string[],
@@ -204,6 +261,22 @@ function isNonNegativeSafeInteger(value: unknown): value is number {
 
 function isCurrency(value: unknown): value is string {
   return typeof value === 'string' && CURRENCY_PATTERN.test(value);
+}
+
+function isStoreId(value: unknown): value is string {
+  return typeof value === 'string' && STORE_ID_PATTERN.test(value);
+}
+
+function isSkuCode(value: unknown): value is string {
+  return typeof value === 'string' && SKU_CODE_PATTERN.test(value);
+}
+
+function isMovementType(value: unknown): value is MovementType {
+  return typeof value === 'string' && MOVEMENT_TYPES.has(value);
+}
+
+function isSafeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value);
 }
 
 function isIsoTimestamp(value: unknown): value is string {

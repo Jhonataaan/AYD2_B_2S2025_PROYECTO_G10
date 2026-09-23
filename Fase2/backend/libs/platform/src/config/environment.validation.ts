@@ -79,6 +79,16 @@ export const environmentValidationSchema = Joi.object({
     .min(1)
     .max(500)
     .default(50),
+  RESERVATION_EXPIRATION_SWEEP_INTERVAL_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(3_600_000)
+    .default(15_000),
+  RESERVATION_EXPIRATION_SWEEP_BATCH_SIZE: Joi.number()
+    .integer()
+    .min(1)
+    .max(500)
+    .default(100),
   MESSAGING_BASE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .default('http://messaging:3000'),
