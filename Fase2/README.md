@@ -29,7 +29,7 @@ El arranque correcto muestra `postgres`, `api`, `api-2`, `web`, `nginx` y los se
 
 Nginx es la entrada HTTP pública. Los puertos internos `3000` de API y web no se exponen directamente.
 
-`api` y `api-2` son dos replicas stateless del mismo backend. Nginx distribuye las peticiones entre ambas y deja de utilizar temporalmente una replica que no responde. Esta redundancia se limita al nivel de contenedor dentro del mismo host; no representa alta disponibilidad fisica ante la caida del servidor.
+`api` y `api-2` son dos replicas stateless del mismo backend. Nginx distribuye las peticiones entre ambas, refresca sus IP si Compose recrea un contenedor y deja de utilizar temporalmente una replica que no responde. Esta redundancia se limita al nivel de contenedor dentro del mismo host; no representa alta disponibilidad fisica ante la caida del servidor.
 
 ## Operación
 
