@@ -4,6 +4,7 @@ import { DatabaseModule } from '@sgo/database';
 import { environmentValidationSchema } from '@sgo/platform';
 import { OutboxWorkerModule } from './outbox/outbox-worker.module.js';
 import { PaymentsWorkerModule } from './payments/payments-worker.module.js';
+import { BillingWorkerModule } from './billing/billing-worker.module.js';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { PaymentsWorkerModule } from './payments/payments-worker.module.js';
     DatabaseModule,
     OutboxWorkerModule,
     PaymentsWorkerModule,
+    BillingWorkerModule,
   ],
 })
 export class WorkerModule {}

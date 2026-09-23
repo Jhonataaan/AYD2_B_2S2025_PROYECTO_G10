@@ -2,8 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import type { OrderStatus } from '@sgo/contracts';
 
 export const ALLOWED_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
-  PENDING_PAYMENT: ['PAYMENT_UNKNOWN', 'PAID', 'CANCELED'],
-  PAYMENT_UNKNOWN: ['PAID', 'CANCELED'],
+  PENDING_PAYMENT: ['PAYMENT_UNKNOWN', 'PAID','PENDING_FISCAL', 'CANCELED'],
+  PAYMENT_UNKNOWN: ['PAID','PENDING_FISCAL', 'CANCELED'],
   PAID: ['PENDING_FISCAL', 'CANCELED', 'REFUNDED'],
   PENDING_FISCAL: ['CONFIRMED', 'REFUNDED'],
   CONFIRMED: ['PREPARING', 'CANCELED', 'REFUNDED'],

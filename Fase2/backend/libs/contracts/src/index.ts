@@ -22,3 +22,4 @@ export * from './erp/erp-export.port.js';
 export * from './pos-simulator/pos-simulator.contracts.js';
 export * from './orders/order.contracts.js';
 export * from './orders/checkout.contracts.js';
+export * from './fiscal/index.js'
