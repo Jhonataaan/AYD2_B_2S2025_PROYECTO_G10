@@ -6,6 +6,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource } from 'typeorm';
 import type { CreateInventoryMovementDto } from '@sgo/contracts';
+import type { OutboxService } from '@sgo/outbox';
+import type { PosDeliveryStore } from '@sgo/pos-integration';
 import { InventoryService } from './inventory.service.js';
 
 const LOCATION_ROW = {
@@ -54,6 +56,8 @@ describe('InventoryService', () => {
     query: ReturnType<typeof vi.fn>;
     createQueryRunner: ReturnType<typeof vi.fn>;
   };
+  let mockOutboxService: { enqueue: ReturnType<typeof vi.fn> };
+  let mockPosDeliveryStore: { createDeliveryRecord: ReturnType<typeof vi.fn> };
   let existingMovement: Record<string, unknown> | null;
   let balanceState: { physical: number; reserved: number };
 
@@ -130,7 +134,18 @@ describe('InventoryService', () => {
       }),
     };
 
-    service = new InventoryService(mockDataSource as unknown as DataSource);
+    mockOutboxService = {
+      enqueue: vi.fn().mockResolvedValue('outbox-job-1'),
+    };
+    mockPosDeliveryStore = {
+      createDeliveryRecord: vi.fn().mockResolvedValue(undefined),
+    };
+
+    service = new InventoryService(
+      mockDataSource as unknown as DataSource,
+      mockOutboxService as unknown as OutboxService,
+      mockPosDeliveryStore as unknown as PosDeliveryStore,
+    );
   });
 
   function movementDto(
@@ -163,6 +178,59 @@ describe('InventoryService', () => {
       });
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
       expect(mockQueryRunner.rollbackTransaction).not.toHaveBeenCalled();
+    });
+
+    it('publica un evento POS cuando el movimiento es en una tienda (STORE-XX)', async () => {
+      await service.createMovement(movementDto(), 'user-1', CONTEXT);
+
+      expect(mockOutboxService.enqueue).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({
+          jobType: 'pos.inventory-event.v1',
+          aggregateType: 'POS_DELIVERY',
+          deduplicationKey: expect.stringContaining('pos-delivery:'),
+          payload: expect.objectContaining({
+            storeId: LOCATION_ROW.id,
+            skuCode: SKU_ROW.sku_code,
+            movementType: 'INBOUND',
+          }),
+        }),
+      );
+      expect(mockPosDeliveryStore.createDeliveryRecord).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({
+          storeId: LOCATION_ROW.id,
+          skuId: SKU_ROW.sku_id,
+          outboxJobId: 'outbox-job-1',
+        }),
+      );
+    });
+
+    it('no publica ningún evento POS cuando el movimiento es en un centro de distribución (DC-XX)', async () => {
+      const dcLocation = { id: 'DC-01', name: 'CD Norte', type: 'DC', active: true };
+      mockDataSource.query.mockImplementation((sql: string, params?: unknown[]) => {
+        if (isLocationQuery(sql)) {
+          return Promise.resolve(params?.[0] === dcLocation.id ? [dcLocation] : []);
+        }
+        if (isSkuQuery(sql)) {
+          return Promise.resolve(
+            params?.[0] === SKU_ROW.sku_id || params?.[0] === SKU_ROW.sku_code
+              ? [SKU_ROW]
+              : [],
+          );
+        }
+        if (isIdempotencyLookup(sql)) return Promise.resolve([]);
+        return Promise.resolve([]);
+      });
+
+      await service.createMovement(
+        movementDto({ locationId: dcLocation.id }),
+        'user-1',
+        CONTEXT,
+      );
+
+      expect(mockOutboxService.enqueue).not.toHaveBeenCalled();
+      expect(mockPosDeliveryStore.createDeliveryRecord).not.toHaveBeenCalled();
     });
 
     it('exige Idempotency-Key', async () => {

@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import type {
   CreateInventoryMovementDto,
@@ -17,9 +18,13 @@ import type {
   OperationContext,
   PaginatedInventoryBalancesResponse,
   PaginatedInventoryMovementsResponse,
+  PosInventoryEventJobPayload,
   ProductRef,
   SkuAvailabilityDto,
 } from '@sgo/contracts';
+import { POS_INVENTORY_EVENT_JOB_TYPE } from '@sgo/contracts';
+import { OutboxService } from '@sgo/outbox';
+import { PosDeliveryStore } from '@sgo/pos-integration';
 import type { InventoryUseCases } from './ports/inventory-use-cases.port.js';
 
 const UNIQUE_VIOLATION = '23505';
@@ -74,7 +79,11 @@ function decimalToMinor(value: string | number | null | undefined): number {
 
 @Injectable()
 export class InventoryService implements InventoryUseCases {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly outboxService: OutboxService,
+    private readonly posDeliveryStore: PosDeliveryStore,
+  ) {}
 
   async listBalances(
     query: InventoryQueryDto,
@@ -305,6 +314,48 @@ export class InventoryService implements InventoryUseCases {
           if (winning) return winning;
         }
         throw error;
+      }
+
+      const movement = movementRows[0];
+
+      // Un evento por (movimiento, tienda), nunca un fan-out a las 32
+      // tiendas: solo las ubicaciones STORE-XX tienen terminal POS. Se
+      // encola y registra dentro de la MISMA transacción del movimiento
+      // para que ambos sean atómicos con él.
+      if (location.type === 'STORE') {
+        const deliveryId = randomUUID();
+        const jobPayload: PosInventoryEventJobPayload = {
+          eventId: movement.id,
+          storeId: location.id,
+          skuCode: sku.sku_code,
+          movementType: dto.type,
+          quantity: delta,
+          movementId: movement.id,
+        };
+
+        const outboxJobId = await this.outboxService.enqueue(
+          queryRunner.manager,
+          {
+            jobType: POS_INVENTORY_EVENT_JOB_TYPE,
+            aggregateType: 'POS_DELIVERY',
+            aggregateId: deliveryId,
+            payloadVersion: 1,
+            payload: jobPayload,
+            deduplicationKey: `pos-delivery:${movement.id}`,
+            correlationId: context.correlationId,
+          },
+        );
+
+        await this.posDeliveryStore.createDeliveryRecord(queryRunner.manager, {
+          id: deliveryId,
+          eventId: movement.id,
+          storeId: location.id,
+          movementId: movement.id,
+          skuId: sku.sku_id,
+          outboxJobId,
+          payloadVersion: 1,
+          correlationId: context.correlationId,
+        });
       }
 
       await queryRunner.commitTransaction();
