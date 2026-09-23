@@ -282,7 +282,6 @@ describe('OutboxQueryService', () => {
       processedAt: job.processedAt,
       payloadVersion: 2,
       leaseExpiresAt,
-      payload: null,
     });
     expect(findOne).toHaveBeenCalledWith({
       select: {
