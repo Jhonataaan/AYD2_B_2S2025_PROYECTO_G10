@@ -8,6 +8,8 @@ import { BillingWorkerModule } from './billing/billing-worker.module.js';
 import { ReservationsWorkerModule } from './reservations/reservations-worker.module.js';
 import { PosIntegrationWorkerModule } from './pos-integration/pos-integration-worker.module.js';
 
+import { ErpExportWorkerModule } from './erp-export/erp-export-worker.module.js';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -21,6 +23,7 @@ import { PosIntegrationWorkerModule } from './pos-integration/pos-integration-wo
     BillingWorkerModule,
     ReservationsWorkerModule,
     PosIntegrationWorkerModule,
+    ErpExportWorkerModule,  
   ],
 })
 export class WorkerModule {}
