@@ -467,7 +467,7 @@ export class PaymentReconciliationStore {
       aggregateType: 'INVOICE',
       aggregateId: invoiceId,
       payloadVersion: 1,
-      payload: invoicePayload,
+      payload: { ...invoicePayload },
       deduplicationKey: `invoice-gen:${invoiceId}`,
       correlationId,
     });

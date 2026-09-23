@@ -125,6 +125,8 @@ services:
       NODE_ENV: test
       RUN_OUTBOX_POSTGRES_E2E: 'true'
       RUN_PAYKLIK_CONTRACT_E2E: 'true'
+      RUN_RESERVATIONS_POSTGRES_E2E: 'true'
+      RUN_MESSAGING_INTEGRATION_E2E: 'true'
       DB_HOST: postgres-outbox-test
       DB_PORT: 5432
       DB_USER: sgo_test
@@ -136,6 +138,8 @@ services:
       postgres-outbox-test:
         condition: service_healthy
       payklik:
+        condition: service_healthy
+      messaging:
         condition: service_healthy
     networks:
       - internal

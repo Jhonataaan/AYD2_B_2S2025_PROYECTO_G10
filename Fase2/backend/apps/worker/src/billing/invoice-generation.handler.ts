@@ -144,19 +144,45 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
       this.logger.warn(
         `Factura ${payload.invoiceId} demorada/timeout. Se reintentará con backoff vía Outbox.`,
       );
-      throw new OutboxJobError(
-        `Demora en respuesta del SAT para factura ${payload.invoiceId}`,
-        true,
-      );
+      throw new OutboxJobError('PROVIDER_TIMEOUT');
     }
   }
 
   private parsePayload(job: OutboxJobMessage): InvoiceGenerationJobPayload {
     const raw = job.payload;
-    if (!raw || typeof raw !== 'object') {
-      throw new OutboxJobError('Payload de facturación inválido o vacío', false);
+    if (job.payloadVersion !== 1) {
+      throw new OutboxJobError('UNSUPPORTED_PAYLOAD_VERSION');
     }
-    return raw as InvoiceGenerationJobPayload;
+    if (!raw || typeof raw !== 'object') {
+      throw new OutboxJobError('INVALID_JOB_PAYLOAD');
+    }
+    if (
+      job.jobType !== this.jobType ||
+      job.aggregateType !== 'INVOICE' ||
+      Object.keys(raw).length !== 8 ||
+      !isUuid(raw.invoiceId) ||
+      raw.invoiceId !== job.aggregateId ||
+      !isUuid(raw.orderId) ||
+      !isUuid(raw.customerId) ||
+      !isNonEmptyString(raw.taxId) ||
+      !isNonEmptyString(raw.customerName) ||
+      !isNonEmptyString(raw.totalAmount) ||
+      !isNonEmptyString(raw.currency) ||
+      !isNonEmptyString(raw.idempotencyKey)
+    ) {
+      throw new OutboxJobError('INVALID_JOB_PAYLOAD');
+    }
+
+    return {
+      invoiceId: raw.invoiceId,
+      orderId: raw.orderId,
+      customerId: raw.customerId,
+      taxId: raw.taxId,
+      customerName: raw.customerName,
+      totalAmount: raw.totalAmount,
+      currency: raw.currency,
+      idempotencyKey: raw.idempotencyKey,
+    };
   }
 
   private buildDemoDteXml(payload: InvoiceGenerationJobPayload, items: any[]): string {
@@ -184,4 +210,17 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
   </Items>
 </DTE>`;
   }
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isUuid(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value,
+    )
+  );
 }

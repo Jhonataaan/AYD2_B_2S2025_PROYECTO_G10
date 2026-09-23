@@ -13,6 +13,7 @@ import { HealthModule } from './health/health.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { CheckoutModule } from './checkout/checkout.module.js';
+import { ReservationsModule } from './reservations/reservations.module.js';
 import { SupportModule } from './support/support.module.js';
 import { OutboxAdminModule } from './admin/outbox/outbox-admin.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
@@ -51,6 +52,7 @@ import { ErpSimulatorAdminModule } from './admin/erp-simulator/erp-simulator-adm
     MessagingSimulatorAdminModule,
     PayklikSimulatorAdminModule,
     InventoryModule,
+    ReservationsModule,
     OutboxAdminModule,
     SatSimulatorAdminModule,
     NotificationsModule,

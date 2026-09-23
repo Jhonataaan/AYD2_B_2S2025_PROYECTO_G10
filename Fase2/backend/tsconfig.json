@@ -59,6 +59,12 @@
       "@sgo/platform/*": [
         "./libs/platform/src/*"
       ],
+      "@sgo/reservations": [
+        "./libs/reservations/src/index.ts"
+      ],
+      "@sgo/reservations/*": [
+        "./libs/reservations/src/*"
+      ],
       "@sgo/outbox": [
         "./libs/outbox/src/index.ts"
       ],

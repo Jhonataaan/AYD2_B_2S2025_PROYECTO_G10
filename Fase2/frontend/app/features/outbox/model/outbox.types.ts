@@ -37,7 +37,31 @@ export interface OutboxJobSummary {
 export interface OutboxJobDetail extends OutboxJobSummary {
   payloadVersion: number;
   leaseExpiresAt: string | null;
+  payload?: SafeOutboxPayload;
 }
+
+/** Proyecciones seguras devueltas por el backend; no representan el payload bruto. */
+export type SafeOutboxPayload =
+  | {
+      statusHistoryId: string;
+      orderId: string;
+      orderNumber: string;
+      previousStatus: string;
+      newStatus: string;
+    }
+  | {
+      orderId: string;
+      orderNumber: string;
+      occurredAt: string;
+      total: {
+        amountMinor: number;
+        currency: string;
+      };
+    }
+  | {
+      paymentId: string;
+      orderId: string;
+    };
 
 export interface OutboxJobsPage {
   items: OutboxJobSummary[];
