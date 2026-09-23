@@ -45,12 +45,34 @@ disponibilidad, escenarios y aceptación/fallo sin afirmar entrega al destinatar
 
 ## TODOs de integración pendientes
 
-- `TODO`: conectar el resultado final `APPROVED` del flujo
-  de pagos con `OrdersService.transitionOrderStatus()`; no generar avisos al
+- El resultado final `APPROVED` del flujo de pagos ya llama a
+  `OrdersService.transitionOrderStatus()` y ese caso de uso publica el evento
+  de notificación dentro de la misma transacción. No se generan avisos al
   crear la orden ni ante pagos rechazados o con resultado indeterminado.
 - `TODO`: incorporar los eventos de incidencia cuando el módulo de
-  negocio que los produce publique su contrato y evento Outbox.
-- `TODO`: agregar una prueba integral API/PostgreSQL/worker/Messaging
-  cuando exista un disparador productivo para el cambio de estado.
+  negocio que los produce publique su contrato y evento Outbox. En Linear,
+  SGO2-15 (incidencias, cambios y devoluciones) está `To Do` y exige publicar
+  eventos al aprobar compensaciones; SGO2-16 está `In Progress` y contempla
+  incidencias logísticas. SGO2-20 (pagos) está `Done`, pero solo cubre
+  contingencia y conciliación, no es el propietario de estos eventos.
+- Las pruebas integrales reproducibles se ejecutan en
+  `backend/apps/api/test/notifications-messaging.e2e-spec.ts` cuando se
+  habilita `RUN_MESSAGING_INTEGRATION_E2E=true`; cubren API, PostgreSQL,
+  worker, deduplicación, recuperación de `CHANNEL_DOWN` y `FAIL_FIRST_N`,
+  además del simulador Messaging.
+- La cobertura de los endpoints protegidos de historial y preferencias se
+  encuentra en `backend/apps/api/test/notifications-api.e2e-spec.ts`.
 - `TODO`: precisar si se requieren métricas específicas por canal; el
   panel Outbox actual ya expone contadores genéricos de trabajos y backlog.
+
+### Mapa de responsables y desbloqueos
+
+| Pendiente | Quién debe resolverlo | Qué necesitamos para retirarlo |
+| --- | --- | --- |
+| Eventos de incidencias, cambios y devoluciones | Equipo del ticket **SGO2-15** (`To Do`) | Contrato del evento de negocio y publicación Outbox idempotente al aprobar una compensación. |
+| Incidencias del despacho y seguimiento | Equipo del ticket **SGO2-16** (`In Progress`) | Confirmar si el estado `INCIDENT` publica un evento consumible por Notifications y definir su payload/versionado. |
+| Métricas específicas por canal | Producto/observabilidad, pendiente de definición | Acordar nombres, etiquetas y umbrales; no bloquear el flujo actual ni inventar métricas en este ticket. |
+
+Mientras esos contratos no estén disponibles, SGO2-29 no agrega handlers ni
+`jobType` ficticios: los TODOs anteriores son la lista explícita de trabajo
+pendiente y el ticket se mantiene en `Test/QA`.
