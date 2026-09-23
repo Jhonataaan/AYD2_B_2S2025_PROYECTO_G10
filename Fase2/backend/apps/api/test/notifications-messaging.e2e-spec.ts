@@ -111,6 +111,11 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
        VALUES ($1, $2, NULL, 'CONFIRMED', $3, 'SYSTEM', 'Estado inicial E2E', $4)`,
       [randomUUID(), orderId, userId, randomUUID()],
     );
+    // Aísla este escenario de trabajos de notificación que dejen otras suites.
+    await dataSource.query(
+      `DELETE FROM "integration"."outbox_jobs"
+       WHERE "job_type" = 'notifications.order-status.v1'`,
+    );
 
     const cartUseCases = {
       clearCart: async () => undefined,

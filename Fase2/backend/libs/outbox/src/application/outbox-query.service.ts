@@ -53,7 +53,8 @@ export interface OutboxJobSummary {
 export interface OutboxJobDetail extends OutboxJobSummary {
   payloadVersion: number;
   leaseExpiresAt: Date | null;
-  payload: SafeOutboxPayload | null;
+  /** Solo existe cuando el payload pasa la proyección allowlistada. */
+  payload?: SafeOutboxPayload;
 }
 
 export interface OutboxJobAttemptSummary {
@@ -298,12 +299,12 @@ function toOutboxJobDetail(
   job: OutboxJobEntity,
   payload: SafeOutboxPayload | null,
 ): OutboxJobDetail {
-  return {
+  const detail: OutboxJobDetail = {
     ...toOutboxJobSummary(job),
     payloadVersion: job.payloadVersion,
     leaseExpiresAt: job.leaseExpiresAt,
-    payload,
   };
+  return payload ? { ...detail, payload } : detail;
 }
 
 function toOutboxJobAttemptSummary(
