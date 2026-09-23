@@ -22,8 +22,17 @@ export interface LogisticsProviderPort {
     request: ShipmentRequest,
     context: OperationContext,
   ): Promise<ShipmentResult>;
+  getShipment(
+    idOrTracking: string,
+    context: OperationContext,
+  ): Promise<ShipmentResult>;
   getShipmentStatus(
     externalShipmentId: string,
     context: OperationContext,
   ): Promise<string>;
+  validateWebhook(
+    rawBody: string | Buffer,
+    signature: string,
+    timestamp?: string,
+  ): boolean;
 }

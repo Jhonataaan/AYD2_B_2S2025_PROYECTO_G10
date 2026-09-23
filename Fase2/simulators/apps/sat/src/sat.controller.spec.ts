@@ -14,9 +14,9 @@ describe("SatController", () => {
     satController = app.get<SatController>(SatController);
   });
 
-  describe("root", () => {
-    it('should return "Hello World!"', () => {
-      expect(satController.getHello()).toBe("Hello World!");
+  describe("health", () => {
+    it("should return health status", () => {
+      expect(satController.getHealth()).toBeDefined();
     });
   });
 });
