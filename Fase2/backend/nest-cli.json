@@ -91,6 +91,15 @@
         "tsConfigPath": "libs/platform/tsconfig.lib.json"
       }
     },
+    "reservations": {
+      "type": "library",
+      "root": "libs/reservations",
+      "entryFile": "index",
+      "sourceRoot": "libs/reservations/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/reservations/tsconfig.lib.json"
+      }
+    },
     "outbox": {
       "type": "library",
       "root": "libs/outbox",

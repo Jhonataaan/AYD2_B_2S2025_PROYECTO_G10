@@ -12,7 +12,8 @@
     { "path": "../../libs/identity/tsconfig.lib.json" },
     { "path": "../../libs/notifications/tsconfig.lib.json" },
     { "path": "../../libs/outbox/tsconfig.lib.json" },
-    { "path": "../../libs/platform/tsconfig.lib.json" }
+    { "path": "../../libs/platform/tsconfig.lib.json" },
+    { "path": "../../libs/reservations/tsconfig.lib.json" }
   ],
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "test", "**/*spec.ts"]

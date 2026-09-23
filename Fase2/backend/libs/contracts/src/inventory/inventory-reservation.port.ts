@@ -9,6 +9,8 @@ export interface InventoryReservationItem {
   locationId: string;
 }
 
+export type ReservationStatus = 'ACTIVE' | 'CONSUMED' | 'RELEASED' | 'EXPIRED';
+
 export interface InventoryReservation {
   reservationId: string;
   status: 'ACTIVE' | 'CONSUMED' | 'RELEASED' | 'EXPIRED';
