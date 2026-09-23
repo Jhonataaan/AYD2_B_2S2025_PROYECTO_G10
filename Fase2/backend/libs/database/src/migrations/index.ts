@@ -17,6 +17,7 @@ import { CreatePaymentReconciliationTables1789003900000 } from './1789003900000-
 import { AddPaymentAuditIndexes1789004000000 } from './1789004000000-add-payment-audit-indexes.js';
 
 import { CreateBillingInvoiceTables1789004000000 } from './1789004000000-create-billing-invoice-tables.js';
+import { CreateReservationTables1789004100000 } from './1789004100000-create-reservation-tables.js';
 
 
 export const MODULE_MIGRATIONS = [
@@ -38,6 +39,7 @@ export const MODULE_MIGRATIONS = [
   CreatePaymentReconciliationTables1789003900000,
   CreateBillingInvoiceTables1789004000000,
   AddPaymentAuditIndexes1789004000000,
+  CreateReservationTables1789004100000,
 ];
 
 export {
@@ -59,4 +61,5 @@ export {
   CreatePaymentReconciliationTables1789003900000,
   CreateBillingInvoiceTables1789004000000,
   AddPaymentAuditIndexes1789004000000,
+  CreateReservationTables1789004100000,
 };

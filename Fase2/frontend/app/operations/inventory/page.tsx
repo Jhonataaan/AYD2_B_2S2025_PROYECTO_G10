@@ -51,12 +51,20 @@ function InventoryBalancesPanel() {
               tiendas y 2 centros de distribución.
             </p>
           </div>
-          <Link
-            href="/operations/inventory/movements/new"
-            className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-slate-800"
-          >
-            + Registrar movimiento
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/operations/inventory/reservations"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              Ver reservas
+            </Link>
+            <Link
+              href="/operations/inventory/movements/new"
+              className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-slate-800"
+            >
+              + Registrar movimiento
+            </Link>
+          </div>
         </div>
       </div>
 
