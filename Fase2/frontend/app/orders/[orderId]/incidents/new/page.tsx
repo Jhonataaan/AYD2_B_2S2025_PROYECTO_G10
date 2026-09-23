@@ -197,7 +197,9 @@ export default function NewIncidentPage({ params }: PageProps) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-12">
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center max-w-lg mx-auto">
-          <span className="text-4xl mb-3 block">⚠️</span>
+          <svg className="w-12 h-12 mx-auto text-amber-500 mb-3 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
           <h2 className="text-lg font-bold text-slate-900 mb-2">
             No se pudo cargar la orden
           </h2>
@@ -227,7 +229,9 @@ export default function NewIncidentPage({ params }: PageProps) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-12">
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center max-w-lg mx-auto">
-          <span className="text-4xl mb-3 block">🚫</span>
+          <svg className="w-12 h-12 mx-auto text-rose-500 mb-3 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+          </svg>
           <h2 className="text-lg font-bold text-slate-900 mb-2">
             Orden no elegible para incidencias
           </h2>
@@ -284,7 +288,9 @@ export default function NewIncidentPage({ params }: PageProps) {
         {/* Error Message */}
         {submitError && (
           <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-2">
-            <span className="text-lg">⚠️</span>
+            <svg className="w-5 h-5 text-rose-600 shrink-0 stroke-current fill-none stroke-2 mt-0.5" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
             <div>
               <p className="font-semibold">Error al registrar solicitud</p>
               <p className="text-xs mt-0.5">{submitError}</p>
@@ -312,7 +318,11 @@ export default function NewIncidentPage({ params }: PageProps) {
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-2xl">↩️</span>
+                  <div className="p-2 rounded-lg bg-indigo-100 text-indigo-700">
+                    <svg className="w-6 h-6 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+                    </svg>
+                  </div>
                   <div>
                     <h3 className="font-bold text-sm">Devolución y Reembolso</h3>
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -341,7 +351,11 @@ export default function NewIncidentPage({ params }: PageProps) {
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-2xl">🔄</span>
+                  <div className="p-2 rounded-lg bg-cyan-100 text-cyan-700">
+                    <svg className="w-6 h-6 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  </div>
                   <div>
                     <h3 className="font-bold text-sm">Cambio de Producto</h3>
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -370,7 +384,12 @@ export default function NewIncidentPage({ params }: PageProps) {
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-2xl">📍</span>
+                  <div className="p-2 rounded-lg bg-amber-100 text-amber-700">
+                    <svg className="w-6 h-6 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                  </div>
                   <div>
                     <h3 className="font-bold text-sm">Cambio de Entrega</h3>
                     <p className="text-xs text-slate-500 mt-0.5">

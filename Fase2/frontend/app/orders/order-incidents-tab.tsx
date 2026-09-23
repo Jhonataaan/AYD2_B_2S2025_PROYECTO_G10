@@ -67,7 +67,9 @@ export function OrderIncidentsTab({ order, isSupportView = false }: OrderInciden
         </div>
       ) : incidents.length === 0 ? (
         <div className="p-8 border border-slate-200 rounded-xl bg-slate-50/50 text-center space-y-3">
-          <span className="text-3xl block">📦</span>
+          <svg className="w-10 h-10 mx-auto text-slate-400 stroke-current fill-none stroke-[1.5]" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
           <p className="text-sm text-slate-700 font-semibold">
             No hay incidencias registradas para esta orden
           </p>

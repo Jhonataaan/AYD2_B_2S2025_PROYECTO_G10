@@ -77,7 +77,9 @@ export default function ClientIncidentDetailPage({ params }: PageProps) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-12">
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center max-w-lg mx-auto">
-          <span className="text-4xl mb-3 block">⚠️</span>
+          <svg className="w-12 h-12 mx-auto text-amber-500 mb-3 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
           <h2 className="text-lg font-bold text-slate-900 mb-2">
             No se encontró la incidencia
           </h2>
@@ -168,7 +170,9 @@ export default function ClientIncidentDetailPage({ params }: PageProps) {
             }`}
           >
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-lg">📝</span>
+              <svg className="w-5 h-5 text-blue-600 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
               <h3 className="font-bold text-xs uppercase tracking-wide">1. Solicitud Recibida</h3>
             </div>
             <p className="text-xs text-slate-600">
@@ -189,9 +193,15 @@ export default function ClientIncidentDetailPage({ params }: PageProps) {
             }`}
           >
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-lg">
-                {incident.status === 'REJECTED' ? '❌' : '⚖️'}
-              </span>
+              {incident.status === 'REJECTED' ? (
+                <svg className="w-5 h-5 text-rose-600 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg className="w-5 h-5 text-indigo-600 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 6l9-4 9 4v6c0 5.55-3.84 10.74-9 12-5.16-1.26-9-6.45-9-12V6z" />
+                </svg>
+              )}
               <h3 className="font-bold text-xs uppercase tracking-wide">
                 2. {incident.status === 'REJECTED' ? 'Solicitud Rechazada' : 'Evaluación y Aprobación'}
               </h3>
@@ -218,13 +228,19 @@ export default function ClientIncidentDetailPage({ params }: PageProps) {
             }`}
           >
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-lg">
-                {incident.status === 'PROCESSED'
-                  ? '✅'
-                  : incident.status === 'COMPENSATING_PENDING'
-                  ? '⏳'
-                  : '💳'}
-              </span>
+              {incident.status === 'PROCESSED' ? (
+                <svg className="w-5 h-5 text-emerald-600 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              ) : incident.status === 'COMPENSATING_PENDING' ? (
+                <svg className="w-5 h-5 text-purple-600 stroke-current fill-none stroke-2 animate-spin" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              ) : (
+                <svg className="w-5 h-5 text-slate-400 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V7a2 2 0 00-2-2H6a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+              )}
               <h3 className="font-bold text-xs uppercase tracking-wide">
                 3. Liquidación y Cierre
               </h3>
@@ -280,7 +296,9 @@ export default function ClientIncidentDetailPage({ params }: PageProps) {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 font-mono underline bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100"
                 >
-                  <span>🔗</span>
+                  <svg className="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                  </svg>
                   <span>Ver enlace de evidencia</span>
                   <span>↗</span>
                 </a>
