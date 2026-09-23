@@ -88,6 +88,24 @@ export class IdentitySeedService {
       );
     }
 
+    const roles = [
+      ['CLIENT', 'Cliente omnicanal', 'Compra y consulta por los canales de venta'],
+      ['CALL_CENTER', 'Agente de atención telefónica', 'Atiende clientes mediante el canal telefónico'],
+      ['INVENTORY', 'Operador de inventario', 'Consulta disponibilidad y registra movimientos de inventario'],
+      ['LOGISTICS', 'Operador logístico', 'Prepara, despacha y entrega pedidos'],
+      ['FINANCE', 'Finanzas y auditoría', 'Consulta conciliación, facturación y evidencia financiera'],
+      ['ADMIN', 'Administrador técnico', 'Administra configuración técnica y simuladores'],
+    ];
+
+    for (const [id, name, desc] of roles) {
+      await this.dataSource.query(
+        `INSERT INTO "identity"."roles" ("id", "name", "description")
+         VALUES ($1, $2, $3)
+         ON CONFLICT ("id") DO NOTHING;`,
+        [id, name, desc],
+      );
+    }
+
     for (const account of ACCOUNTS) {
       await this.ensureAccount(account, password);
     }
