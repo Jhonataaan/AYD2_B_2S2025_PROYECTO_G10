@@ -60,11 +60,28 @@ No ejecutar `docker compose down -v` salvo que se quiera borrar completamente la
 
 ## Pendientes de despliegue y recuperacion
 
-- TODO: agregar scripts reproducibles de backup y restore de PostgreSQL, con una prueba de restauracion documentada.
 - TODO: definir y aplicar limites de CPU/memoria despues de medir el consumo de API, worker y simuladores.
 - TODO: ampliar las pruebas de recuperacion para worker y PostgreSQL, incluyendo persistencia y reinicio controlado.
 - TODO: validar rutas directas del frontend y errores `/api/*` sin convertir respuestas JSON en HTML.
 - La alta disponibilidad fisica requiere varios hosts, una entrada redundante y PostgreSQL en espera; no se simula dentro de este Compose de un solo host.
+
+### Backup y restauracion local
+
+Crear un backup SQL desde cualquier directorio:
+
+```powershell
+.\scripts\backup-postgres.ps1
+```
+
+El archivo se guarda en `Fase2/backups/`, una ruta ignorada por Git. Para restaurarlo,
+se debe indicar el archivo y confirmar explícitamente la operación:
+
+```powershell
+.\scripts\restore-postgres.ps1 -BackupPath .\backups\postgres-AAAAmmdd-HHmmss.sql -ConfirmRestore
+```
+
+La restauración reemplaza objetos existentes mediante `--clean --if-exists`. Para
+una prueba aislada se puede usar otra base vacía pasando `-Database` y `-User`.
 
 ## Desarrollo fuera de Docker
 
