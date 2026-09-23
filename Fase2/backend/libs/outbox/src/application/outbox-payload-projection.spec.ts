@@ -1,9 +1,11 @@
 import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.js';
 import { ORDER_STATUS_NOTIFICATION_JOB_TYPE } from '@sgo/contracts/notifications/notification.port.js';
+import { PAYMENT_RECONCILIATION_JOB_TYPE } from '@sgo/contracts/payments/payment-reconciliation.contracts.js';
 import { describe, expect, it } from 'vitest';
 import { projectOutboxPayload } from './outbox-payload-projection.js';
 
 const orderId = '5b4680e3-4f17-4c19-a6c0-701f4f16d2be';
+const paymentId = '0b5c4a89-4c2d-4a90-9d15-9e6b2c9b4405';
 
 describe('projectOutboxPayload', () => {
   it('proyecta solo los campos aprobados de cambios de estado', () => {
@@ -47,6 +49,20 @@ describe('projectOutboxPayload', () => {
         1,
         'ORDER',
         orderId,
+        payload,
+      ),
+    ).toEqual(payload);
+  });
+
+  it('proyecta únicamente los identificadores del trabajo de conciliación', () => {
+    const payload = { paymentId, orderId };
+
+    expect(
+      projectOutboxPayload(
+        PAYMENT_RECONCILIATION_JOB_TYPE,
+        1,
+        'PAYMENT',
+        paymentId,
         payload,
       ),
     ).toEqual(payload);
@@ -141,6 +157,24 @@ describe('projectOutboxPayload', () => {
           previousStatus: 'PENDING_PAYMENT',
           newStatus: 'PAID',
         },
+      ),
+    ).toBeNull();
+    expect(
+      projectOutboxPayload(
+        PAYMENT_RECONCILIATION_JOB_TYPE,
+        1,
+        'PAYMENT',
+        paymentId,
+        { paymentId, orderId, paymentToken: 'no-exponer' },
+      ),
+    ).toBeNull();
+    expect(
+      projectOutboxPayload(
+        PAYMENT_RECONCILIATION_JOB_TYPE,
+        1,
+        'ORDER',
+        paymentId,
+        { paymentId, orderId },
       ),
     ).toBeNull();
   });

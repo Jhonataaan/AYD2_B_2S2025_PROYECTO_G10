@@ -89,10 +89,11 @@ El listado y el historial de intentos nunca incluyen `payload`. El detalle técn
 
 - **`notifications.order-status.v1`, versión `1`, agregado `ORDER`:** acepta exactamente `statusHistoryId`, `orderId`, `userId`, `orderNumber`, `previousStatus` y `newStatus`. La respuesta omite `userId` y muestra `statusHistoryId`, `orderId`, `orderNumber`, `previousStatus` y `newStatus`.
 - **`orders.order-placed.v1`, versión `1`, agregado `ORDER`:** acepta exactamente `orderId`, `orderNumber`, `occurredAt` y `total`; `total` contiene exactamente `amountMinor` y `currency`. La respuesta proyecta únicamente esos campos validados.
+- **`payments.charge-reconciliation.v1`, versión `1`, agregado `PAYMENT`:** acepta exactamente `paymentId` y `orderId`. La respuesta proyecta únicamente esos identificadores validados.
 
-Para ambos contratos se exige un `aggregateId` UUID igual a `payload.orderId`; también se validan los formatos de UUID, número de orden y campos propios de cada contrato (estados permitidos, timestamp ISO, monto entero no negativo y moneda de tres letras mayúsculas). Cualquier clave extra, dato malformado, tipo o versión no soportados, o agregado incompatible hace que el detalle devuelva `payload: null`. Nunca se usa el payload crudo como fallback.
+Para los contratos de orden se exige un `aggregateId` UUID igual a `payload.orderId`; para conciliación se exige que coincida con `payload.paymentId`. También se validan los formatos de UUID, número de orden y campos propios de cada contrato (estados permitidos, timestamp ISO, monto entero no negativo y moneda de tres letras mayúsculas). Cualquier clave extra, dato malformado, tipo o versión no soportados, o agregado incompatible hace que el detalle devuelva `payload: null`. Nunca se usa el payload crudo como fallback.
 
-La proyección allowlisted **no** registra handlers ni implica que el worker procese todos los tipos visibles en el detalle. El worker sí tiene handler para `notifications.order-status.v1`; Checkout publica `orders.order-placed.v1`, pero aún no existe handler para ese tipo y sus trabajos permanecen en `PENDING` hasta que el consumidor real se implemente y registre.
+La proyección allowlisted **no** registra handlers ni implica que el worker procese todos los tipos visibles en el detalle. El worker tiene handlers para `notifications.order-status.v1` y `payments.charge-reconciliation.v1`; Checkout publica `orders.order-placed.v1`, pero aún no existe handler para ese tipo y sus trabajos permanecen en `PENDING` hasta que el consumidor real se implemente y registre.
 
 ## Pruebas
 

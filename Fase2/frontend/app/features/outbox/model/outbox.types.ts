@@ -57,6 +57,10 @@ export type SafeOutboxPayload =
         amountMinor: number;
         currency: string;
       };
+    }
+  | {
+      paymentId: string;
+      orderId: string;
     };
 
 export interface OutboxJobsPage {

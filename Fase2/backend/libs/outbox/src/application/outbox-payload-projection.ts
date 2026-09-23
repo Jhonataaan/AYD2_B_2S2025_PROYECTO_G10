@@ -1,5 +1,6 @@
 import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.js';
 import { ORDER_STATUS_NOTIFICATION_JOB_TYPE } from '@sgo/contracts/notifications/notification.port.js';
+import { PAYMENT_RECONCILIATION_JOB_TYPE } from '@sgo/contracts/payments/payment-reconciliation.contracts.js';
 import type { OrderStatus } from '@sgo/contracts/orders/order.contracts.js';
 
 const ORDER_STATUS_VALUES = [
@@ -39,9 +40,15 @@ export interface SafeOrderPlacedPayload {
   };
 }
 
+export interface SafePaymentReconciliationPayload {
+  paymentId: string;
+  orderId: string;
+}
+
 export type SafeOutboxPayload =
   | SafeOrderStatusPayload
-  | SafeOrderPlacedPayload;
+  | SafeOrderPlacedPayload
+  | SafePaymentReconciliationPayload;
 
 export function projectOutboxPayload(
   jobType: string,
@@ -50,17 +57,27 @@ export function projectOutboxPayload(
   aggregateId: string,
   payload: unknown,
 ): SafeOutboxPayload | null {
-  if (aggregateType !== 'ORDER' || !isUuid(aggregateId)) return null;
+  if (!isUuid(aggregateId)) return null;
 
   if (
     jobType === ORDER_STATUS_NOTIFICATION_JOB_TYPE &&
     payloadVersion === 1
   ) {
+    if (aggregateType !== 'ORDER') return null;
     return projectOrderStatusPayload(aggregateId, payload);
   }
 
   if (jobType === ORDER_PLACED_JOB_TYPE && payloadVersion === 1) {
+    if (aggregateType !== 'ORDER') return null;
     return projectOrderPlacedPayload(aggregateId, payload);
+  }
+
+  if (
+    jobType === PAYMENT_RECONCILIATION_JOB_TYPE &&
+    payloadVersion === 1
+  ) {
+    if (aggregateType !== 'PAYMENT') return null;
+    return projectPaymentReconciliationPayload(aggregateId, payload);
   }
 
   return null;
@@ -129,6 +146,25 @@ function projectOrderPlacedPayload(
       amountMinor: payload.total.amountMinor,
       currency: payload.total.currency,
     },
+  };
+}
+
+function projectPaymentReconciliationPayload(
+  aggregateId: string,
+  payload: unknown,
+): SafePaymentReconciliationPayload | null {
+  if (
+    !hasExactKeys(payload, ['paymentId', 'orderId']) ||
+    !isUuid(payload.paymentId) ||
+    payload.paymentId !== aggregateId ||
+    !isUuid(payload.orderId)
+  ) {
+    return null;
+  }
+
+  return {
+    paymentId: payload.paymentId,
+    orderId: payload.orderId,
   };
 }
 
