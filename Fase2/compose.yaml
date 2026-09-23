@@ -51,6 +51,8 @@ x-simulator-service: &simulator-service
     - internal
   cpus: ${SIMULATOR_CPU_LIMIT:-0.5}
   mem_limit: ${SIMULATOR_MEMORY_LIMIT:-256m}
+  init: true
+  stop_grace_period: 15s
   healthcheck:
     test:
       [
