@@ -14,7 +14,8 @@
     { "path": "../../libs/outbox/tsconfig.lib.json" },
     { "path": "../../libs/payments/tsconfig.lib.json" },
     { "path": "../../libs/platform/tsconfig.lib.json" },
-    { "path": "../../libs/reservations/tsconfig.lib.json" }
+    { "path": "../../libs/reservations/tsconfig.lib.json" },
+    { "path": "../../libs/pos-integration/tsconfig.lib.json" }
   ],
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "test", "**/*spec.ts"]

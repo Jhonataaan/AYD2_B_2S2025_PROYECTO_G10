@@ -71,6 +71,12 @@
       "@sgo/outbox/*": [
         "./libs/outbox/src/*"
       ],
+      "@sgo/pos-integration": [
+        "./libs/pos-integration/src/index.ts"
+      ],
+      "@sgo/pos-integration/*": [
+        "./libs/pos-integration/src/*"
+      ],
       "@sgo/security": [
         "./libs/security/src/index.ts"
       ],

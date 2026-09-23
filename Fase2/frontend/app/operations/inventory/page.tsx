@@ -59,6 +59,12 @@ function InventoryBalancesPanel() {
               Ver reservas
             </Link>
             <Link
+              href="/operations/inventory/pos-deliveries"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              Entregas POS
+            </Link>
+            <Link
               href="/operations/inventory/movements/new"
               className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-slate-800"
             >

@@ -199,7 +199,7 @@ reservationsDescribe(
 
       const before = await balanceOf(skuAvailableId);
 
-      const [consumeResult, sweepResult] = await Promise.allSettled([
+      const [consumeResult] = await Promise.allSettled([
         store.consumeReservation(reservation.id),
         store.expireDueReservations(50),
       ]);
@@ -222,7 +222,7 @@ reservationsDescribe(
     }, 15_000);
 
     it('reinicio del worker: dos barridos consecutivos sobre la misma reserva vencida no ajustan el stock dos veces', async () => {
-      const reservation = await store.createReservation({
+      await store.createReservation({
         customerId,
         channel: 'WEB',
         cartId: null,
