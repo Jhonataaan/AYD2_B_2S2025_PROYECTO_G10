@@ -14,7 +14,7 @@ docker compose up --build -d
 docker compose ps -a
 ```
 
-El arranque correcto muestra `postgres`, `api`, `web`, `nginx` y los seis simuladores como `healthy`; `worker` como `Up`; y `migrate` como `Exited (0)`. Este último estado es correcto: las migraciones terminaron y el proceso se cerró.
+El arranque correcto muestra `postgres`, `api`, `api-2`, `web`, `nginx` y los seis simuladores como `healthy`; `worker` como `Up`; y `migrate` como `Exited (0)`. Este último estado es correcto: las migraciones terminaron y el proceso se cerró.
 
 ## Direcciones
 
@@ -29,6 +29,8 @@ El arranque correcto muestra `postgres`, `api`, `web`, `nginx` y los seis simula
 
 Nginx es la entrada HTTP pública. Los puertos internos `3000` de API y web no se exponen directamente.
 
+`api` y `api-2` son dos replicas stateless del mismo backend. Nginx distribuye las peticiones entre ambas y deja de utilizar temporalmente una replica que no responde. Esta redundancia se limita al nivel de contenedor dentro del mismo host; no representa alta disponibilidad fisica ante la caida del servidor.
+
 ## Operación
 
 ```powershell
@@ -39,6 +41,12 @@ docker compose ps -a
 docker compose logs -f api
 docker compose logs -f worker
 docker compose logs -f web
+docker compose logs -f api-2
+
+# Simular la caida de una replica de API; Nginx debe continuar respondiendo
+docker compose stop api
+curl.exe http://localhost:8080/api/health/live
+docker compose start api
 
 # Simular la caída y recuperación de PayKlik
 docker compose stop payklik
@@ -49,6 +57,14 @@ docker compose down
 ```
 
 No ejecutar `docker compose down -v` salvo que se quiera borrar completamente la base de datos local.
+
+## Pendientes de despliegue y recuperacion
+
+- TODO: agregar scripts reproducibles de backup y restore de PostgreSQL, con una prueba de restauracion documentada.
+- TODO: definir y aplicar limites de CPU/memoria despues de medir el consumo de API, worker y simuladores.
+- TODO: ampliar las pruebas de recuperacion para worker y PostgreSQL, incluyendo persistencia y reinicio controlado.
+- TODO: validar rutas directas del frontend y errores `/api/*` sin convertir respuestas JSON en HTML.
+- La alta disponibilidad fisica requiere varios hosts, una entrada redundante y PostgreSQL en espera; no se simula dentro de este Compose de un solo host.
 
 ## Desarrollo fuera de Docker
 

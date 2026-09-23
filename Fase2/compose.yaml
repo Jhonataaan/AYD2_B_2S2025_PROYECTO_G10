@@ -34,6 +34,8 @@ x-backend-service: &backend-service
   environment: *backend-environment
   networks:
     - internal
+  init: true
+  stop_grace_period: 30s
   restart: unless-stopped
 
 x-simulator-service: &simulator-service
@@ -160,6 +162,22 @@ services:
       timeout: 3s
       retries: 5
 
+  api-2:
+    <<: *backend-service
+    command: ['node', 'dist/apps/api/main.js']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget -qO- http://127.0.0.1:3000/health/live >/dev/null || exit 1',
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   worker:
     <<: *backend-service
     command: ['node', 'dist/apps/worker/main.js']
@@ -193,6 +211,8 @@ services:
       - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
       api:
+        condition: service_healthy
+      api-2:
         condition: service_healthy
       web:
         condition: service_healthy
