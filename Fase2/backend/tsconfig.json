@@ -82,7 +82,13 @@
       ],
       "@sgo/security/*": [
         "./libs/security/src/*"
-      ]
+      ],
+      "@sgo/erp-export": [
+        "./libs/erp-export/src/index.ts"
+      ],
+      "@sgo/erp-export/*": [
+        "./libs/erp-export/src/*"
+      ],
     }
   },
   "include": [

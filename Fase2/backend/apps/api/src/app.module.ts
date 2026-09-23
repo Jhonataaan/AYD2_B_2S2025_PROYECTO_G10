@@ -26,6 +26,8 @@ import { SatSimulatorAdminModule } from './admin/sat-simulator/sat-simulator-adm
 import { BillingModule } from './billing/billing.module.js';
 import { ErpSimulatorAdminModule } from './admin/erp-simulator/erp-simulator-admin.module.js';
 
+import { ErpExportApiModule } from './erp-export/erp-export-api.module.js';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -63,6 +65,7 @@ import { ErpSimulatorAdminModule } from './admin/erp-simulator/erp-simulator-adm
     LogisticsModule,
     LogiexpressSimulatorAdminModule,
     ErpSimulatorAdminModule,
+    ErpExportApiModule,
   ],
 })
 export class AppModule {}
