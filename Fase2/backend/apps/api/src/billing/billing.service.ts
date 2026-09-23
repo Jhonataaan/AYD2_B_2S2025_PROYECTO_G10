@@ -208,7 +208,7 @@ export class BillingService {
             aggregateType: 'INVOICE',
             aggregateId: invoice.id,
             payloadVersion: 1,
-            payload,
+            payload: { ...payload },
             deduplicationKey: `invoice-retry:${invoice.id}:${Date.now()}`,
             correlationId: `retry-by-${actorId}`,
         });
