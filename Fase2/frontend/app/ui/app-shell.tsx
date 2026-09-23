@@ -18,6 +18,7 @@ const ALL_NAVIGATION: NavItem[] = [
   { href: '/account/notifications', label: 'Notificaciones', roles: ['CLIENT'] },
   { href: '/support/customers', label: 'Atención de clientes', roles: ['CALL_CENTER', 'ADMIN'] },
   { href: '/support/orders', label: 'Órdenes (Soporte)', roles: ['CALL_CENTER', 'ADMIN'] },
+  { href: '/support/incidents', label: 'Incidencias', roles: ['CALL_CENTER', 'ADMIN'] },
   { href: '/operations/inventory', label: 'Inventario / Logística', roles: ['INVENTORY', 'LOGISTICS', 'ADMIN'] },
   { href: '/operations/invoices', label: 'Facturación Electrónica', roles: ['FINANCE', 'ADMIN'] },
   { href: '/operations/erp/batches', label: 'Exportación ERP', roles: ['FINANCE', 'ADMIN'] },

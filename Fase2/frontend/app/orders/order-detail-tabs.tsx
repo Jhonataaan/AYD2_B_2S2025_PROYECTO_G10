@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import type { OrderDto, OrderItemDto } from './types';
 import { OrderTimeline } from './order-timeline';
+import { OrderIncidentsTab } from './order-incidents-tab';
 import { useSession } from '../features/auth';
 import { NotificationHistoryCard } from '../features/notifications';
 import { PaymentSummaryCard } from '../features/payments';
@@ -227,27 +228,7 @@ export function OrderDetailTabs({ order, isSupportView = false }: OrderDetailTab
         )}
 
         {activeTab === 'incidencias' && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-lg bg-purple-50/60 border border-purple-100 flex items-start gap-3">
-              <div>
-                <h4 className="text-sm font-semibold text-purple-950">
-                  Gestión de Incidencias y Devoluciones (Contenedor reservado)
-                </h4>
-                <p className="text-xs text-purple-800 mt-1">
-                  Panel para registrar solicitudes de cambio, devolución o reembolso manteniendo la trazabilidad con la venta original.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-5 border border-slate-200 rounded-lg bg-slate-50/50 text-center py-8">
-              <p className="text-sm text-slate-600 font-medium">
-                No hay incidencias registradas para esta orden.
-              </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Las solicitudes de devolución quedan vinculadas automáticamente al número de factura y orden.
-              </p>
-            </div>
-          </div>
+          <OrderIncidentsTab order={order} isSupportView={isSupportView} />
         )}
 
         {activeTab === 'notificaciones' && canViewNotificationHistory && (

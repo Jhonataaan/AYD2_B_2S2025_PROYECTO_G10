@@ -24,4 +24,5 @@ export * from './pos-simulator/pos-simulator.contracts.js';
 export * from './pos-simulator/pos-delivery.contracts.js';
 export * from './orders/order.contracts.js';
 export * from './orders/checkout.contracts.js';
-export * from './fiscal/index.js'
+export * from './incidents/incident.contracts.js';
+export * from './fiscal/index.js';

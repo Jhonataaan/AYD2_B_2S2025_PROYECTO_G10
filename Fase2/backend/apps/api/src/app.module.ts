@@ -27,6 +27,7 @@ import { BillingModule } from './billing/billing.module.js';
 import { ErpSimulatorAdminModule } from './admin/erp-simulator/erp-simulator-admin.module.js';
 
 import { ErpExportApiModule } from './erp-export/erp-export-api.module.js';
+import { IncidentsModule } from './incidents/incidents.module.js';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { ErpExportApiModule } from './erp-export/erp-export-api.module.js';
     LogiexpressSimulatorAdminModule,
     ErpSimulatorAdminModule,
     ErpExportApiModule,
+    IncidentsModule,
   ],
 })
 export class AppModule {}
