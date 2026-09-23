@@ -45,12 +45,15 @@ disponibilidad, escenarios y aceptación/fallo sin afirmar entrega al destinatar
 
 ## TODOs de integración pendientes
 
-- `TODO`: conectar el resultado final `APPROVED` del flujo
-  de pagos con `OrdersService.transitionOrderStatus()`; no generar avisos al
+- El resultado final `APPROVED` del flujo de pagos ya llama a
+  `OrdersService.transitionOrderStatus()` y ese caso de uso publica el evento
+  de notificación dentro de la misma transacción. No se generan avisos al
   crear la orden ni ante pagos rechazados o con resultado indeterminado.
 - `TODO`: incorporar los eventos de incidencia cuando el módulo de
   negocio que los produce publique su contrato y evento Outbox.
-- `TODO`: agregar una prueba integral API/PostgreSQL/worker/Messaging
-  cuando exista un disparador productivo para el cambio de estado.
+- La prueba integral reproducible de cambio de estado se ejecuta en
+  `backend/apps/api/test/notifications-messaging.e2e-spec.ts` cuando se
+  habilita `RUN_MESSAGING_INTEGRATION_E2E=true`; cubre API, PostgreSQL, worker,
+  deduplicación y el simulador Messaging.
 - `TODO`: precisar si se requieren métricas específicas por canal; el
   panel Outbox actual ya expone contadores genéricos de trabajos y backlog.
