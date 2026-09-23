@@ -64,3 +64,15 @@ disponibilidad, escenarios y aceptación/fallo sin afirmar entrega al destinatar
   encuentra en `backend/apps/api/test/notifications-api.e2e-spec.ts`.
 - `TODO`: precisar si se requieren métricas específicas por canal; el
   panel Outbox actual ya expone contadores genéricos de trabajos y backlog.
+
+### Mapa de responsables y desbloqueos
+
+| Pendiente | Quién debe resolverlo | Qué necesitamos para retirarlo |
+| --- | --- | --- |
+| Eventos de incidencias, cambios y devoluciones | Equipo del ticket **SGO2-15** (`To Do`) | Contrato del evento de negocio y publicación Outbox idempotente al aprobar una compensación. |
+| Incidencias del despacho y seguimiento | Equipo del ticket **SGO2-16** (`In Progress`) | Confirmar si el estado `INCIDENT` publica un evento consumible por Notifications y definir su payload/versionado. |
+| Métricas específicas por canal | Producto/observabilidad, pendiente de definición | Acordar nombres, etiquetas y umbrales; no bloquear el flujo actual ni inventar métricas en este ticket. |
+
+Mientras esos contratos no estén disponibles, SGO2-29 no agrega handlers ni
+`jobType` ficticios: los TODOs anteriores son la lista explícita de trabajo
+pendiente y el ticket se mantiene en `Test/QA`.
