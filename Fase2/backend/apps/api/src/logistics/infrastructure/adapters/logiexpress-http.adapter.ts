@@ -175,7 +175,7 @@ export class LogiExpressHttpAdapter implements LogisticsProviderPort {
   }
 
   validateWebhook(
-    rawBody: string | Buffer,
+    rawBody: string | Buffer | Record<string, unknown>,
     signature: string,
     _timestamp?: string,
   ): boolean {
@@ -183,8 +183,57 @@ export class LogiExpressHttpAdapter implements LogisticsProviderPort {
       return false;
     }
 
+    // 1. Intentar validar usando la estructura canónica emitida por LogiExpress
+    let parsed: any = null;
+    if (typeof rawBody === 'object' && rawBody !== null && !Buffer.isBuffer(rawBody)) {
+      parsed = rawBody;
+    } else {
+      try {
+        parsed = JSON.parse(
+          typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8'),
+        );
+      } catch {
+        parsed = null;
+      }
+    }
+
+    if (parsed && typeof parsed === 'object') {
+      const canonicalPayload: Record<string, unknown> = {
+        eventId: parsed.eventId,
+        eventType: parsed.eventType || 'shipment.status_updated',
+        shipmentId: parsed.shipmentId,
+        trackingId: parsed.trackingId,
+        orderId: parsed.orderId,
+        status: parsed.status,
+        timestamp: parsed.timestamp,
+      };
+      if (parsed.reason !== undefined && parsed.reason !== null) {
+        canonicalPayload.reason = parsed.reason;
+      }
+
+      const canonicalStr = JSON.stringify(canonicalPayload);
+      const expectedCanonical = createHmac('sha256', this.webhookSecret)
+        .update(canonicalStr)
+        .digest('hex');
+
+      if (
+        expectedCanonical.length === signature.length &&
+        timingSafeEqual(
+          Buffer.from(expectedCanonical, 'utf8'),
+          Buffer.from(signature, 'utf8'),
+        )
+      ) {
+        return true;
+      }
+    }
+
+    // 2. Validación de respaldo contra el string crudo
     const payloadStr =
-      typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
+      typeof rawBody === 'string'
+        ? rawBody
+        : Buffer.isBuffer(rawBody)
+        ? rawBody.toString('utf8')
+        : JSON.stringify(rawBody);
 
     const expectedSignature = createHmac('sha256', this.webhookSecret)
       .update(payloadStr)

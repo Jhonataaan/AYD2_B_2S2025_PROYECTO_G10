@@ -102,12 +102,33 @@ export class LogiexpressSimulatorProxyService {
     );
   }
 
-  emitWebhook(input: {
+  async emitWebhook(input: {
     trackingId?: string;
     status?: LogiExpressShipmentStatus;
     reason?: string;
   }): Promise<LogiExpressWebhookEventDto> {
-    return this.request('POST', '/__admin/webhooks/emit', input);
+    const webhook = await this.request<LogiExpressWebhookEventDto>(
+      'POST',
+      '/__admin/webhooks/emit',
+      input,
+    );
+
+    // Forward the emitted webhook to SGO's internal webhook handler so that tracking and shipment status update
+    try {
+      const port = process.env.PORT || 3000;
+      await fetch(`http://127.0.0.1:${port}/shipments/webhooks/logiexpress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-logiexpress-signature': webhook.signature,
+        },
+        body: JSON.stringify(webhook),
+      });
+    } catch {
+      // Best-effort forward in demo/simulator environment
+    }
+
+    return webhook;
   }
 
   async createDemoShipment(): Promise<any> {

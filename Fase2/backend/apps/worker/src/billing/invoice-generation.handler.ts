@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { randomUUID } from 'crypto';
 import {
   INVOICE_GENERATION_JOB_TYPE,
   type FiscalDocumentRequest,
   type FiscalDocumentResult,
   type InvoiceGenerationJobPayload,
+  type ShipmentDispatchJobPayload,
 } from '@sgo/contracts';
 import {
   OutboxJobError,
@@ -106,11 +108,11 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
           ],
         );
 
-        // Desbloquear la orden: PENDING_FISCAL -> CONFIRMED
+        // Desbloquear la orden: PENDING_FISCAL o PAID -> CONFIRMED
         await manager.query(
           `UPDATE "orders"."orders"
               SET "status" = 'CONFIRMED', "updated_at" = now()
-            WHERE "id" = $1 AND "status" = 'PENDING_FISCAL'`,
+            WHERE "id" = $1 AND "status" IN ('PENDING_FISCAL', 'PAID')`,
           [payload.orderId],
         );
 
@@ -118,13 +120,123 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
             `INSERT INTO "orders"."order_status_history" (
                "id", "order_id", "previous_status", "new_status", "actor_id",
                "actor_role", "reason", "correlation_id"
-             ) VALUES (gen_random_uuid(), $1, 'PENDING_FISCAL', 'CONFIRMED', 'SYSTEM', 'SYSTEM', $2, $3)`,
+             ) VALUES (gen_random_uuid(), $1, 'PAID', 'CONFIRMED', 'SYSTEM', 'SYSTEM', $2, $3)`,
             [
               payload.orderId,
               `Factura fiscal certificada (${result.series}-${result.documentNumber}). Orden lista para preparación y despacho.`,
               job.correlationId ?? payload.idempotencyKey ?? payload.orderId,
             ],
         );
+
+        // Crear automáticamente el despacho para la orden confirmada si no existe
+        const existingShipments = await manager.query(
+          `SELECT "id" FROM "logistics"."shipments" WHERE "order_id" = $1 LIMIT 1`,
+          [payload.orderId],
+        );
+
+        if (existingShipments.length === 0) {
+          const deliveryRows = await manager.query(
+            `SELECT "method", "address_line", "city", "department",
+                    "recipient_name", "phone", "store_location_id"
+               FROM "orders"."order_deliveries"
+              WHERE "order_id" = $1 LIMIT 1`,
+            [payload.orderId],
+          );
+          const del = deliveryRows[0];
+          const isPickup = del?.method === 'STORE_PICKUP';
+          const originLocationId = isPickup ? (del?.store_location_id || 'STORE-01') : 'DC-01';
+          const recipientName = del?.recipient_name || payload.customerName || 'Cliente SGO';
+          const address = isPickup
+            ? `Recogida en tienda: ${originLocationId}`
+            : `${del?.address_line || ''}, ${del?.city || ''}, ${del?.department || ''}`.trim();
+          const phone = del?.phone || '50200000000';
+          const shipmentId = randomUUID();
+
+          await manager.query(
+            `INSERT INTO "logistics"."shipments" (
+               "id", "order_id", "origin_location_id", "method", "status",
+               "recipient_name", "shipping_address", "phone", "metadata", "created_at", "updated_at"
+             ) VALUES ($1, $2, $3, $4, 'GUIDE_PENDING', $5, $6, $7, $8, now(), now())`,
+            [
+              shipmentId,
+              payload.orderId,
+              originLocationId,
+              isPickup ? 'PICKUP' : 'DELIVERY',
+              recipientName,
+              address,
+              phone,
+              JSON.stringify({ triggeredBy: 'INVOICE_CERTIFIED', invoiceId: payload.invoiceId }),
+            ],
+          );
+
+          // Copiar ítems de la orden a shipment_items
+          const orderItems = await manager.query(
+            `SELECT "id", "sku_id", "sku" AS "sku_code", "quantity"
+               FROM "orders"."order_items"
+              WHERE "order_id" = $1`,
+            [payload.orderId],
+          );
+          for (const item of orderItems) {
+            await manager.query(
+              `INSERT INTO "logistics"."shipment_items" (
+                 "id", "shipment_id", "order_item_id", "sku_id", "sku_code", "quantity", "created_at"
+               ) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now())`,
+              [shipmentId, item.id, item.sku_id, item.sku_code, item.quantity],
+            );
+          }
+
+          // Evento inicial
+          await manager.query(
+            `INSERT INTO "logistics"."tracking_events" (
+               "id", "shipment_id", "event_id", "status", "location", "description", "timestamp", "created_at"
+             ) VALUES (gen_random_uuid(), $1, $2, 'GUIDE_PENDING', $3, $4, now(), now())`,
+            [
+              shipmentId,
+              `EVT-INIT-${shipmentId}`,
+              originLocationId,
+              isPickup
+                ? `Orden confirmada y lista para recogida en ${originLocationId}.`
+                : `Orden certificada fiscalmente. Despacho asignado a ${originLocationId}. Emitiendo guía LogiExpress.`,
+            ],
+          );
+
+          if (!isPickup) {
+            const dispatchPayload: ShipmentDispatchJobPayload = {
+              shipmentId,
+              orderId: payload.orderId,
+              originLocationId,
+              recipientName,
+              address,
+              phone,
+              idempotencyKey: `SHIP-${shipmentId}`,
+              correlationId: job.correlationId ?? payload.orderId,
+            };
+
+            await manager.query(
+              `INSERT INTO "integration"."outbox_jobs" (
+                 "job_type", "aggregate_type", "aggregate_id", "payload_version",
+                 "payload", "deduplication_key", "correlation_id"
+               ) VALUES (
+                 'SHIPMENT_DISPATCH', 'SHIPMENT', $1, 1,
+                 $2::jsonb, $3, $4
+               ) ON CONFLICT ("job_type", "deduplication_key") DO NOTHING`,
+              [
+                shipmentId,
+                JSON.stringify(dispatchPayload),
+                `shipment-dispatch:${shipmentId}`,
+                job.correlationId ?? payload.orderId,
+              ],
+            );
+          } else {
+            const pickupCode = `PICKUP-${payload.orderId.substring(0, 8).toUpperCase()}`;
+            await manager.query(
+              `UPDATE "logistics"."shipments"
+                  SET "tracking_number" = $1, "status" = 'PREPARING', "updated_at" = now()
+                WHERE "id" = $2`,
+              [pickupCode, shipmentId],
+            );
+          }
+        }
 
 
       });

@@ -199,14 +199,25 @@ export default function OrdersPage() {
               return (
                 <div
                   key={order.id}
-                  className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/60 transition"
+                  className={`p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition ${
+                    order.shipmentStatus === 'INCIDENT'
+                      ? 'border-l-4 border-l-rose-500 bg-rose-50/40'
+                      : 'hover:bg-slate-50/60'
+                  }`}
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2.5 flex-wrap">
                       <span className="font-mono font-bold text-slate-900 text-sm">
                         {order.orderNumber}
                       </span>
-                      <OrderStatusBadge status={order.status} size="sm" />
+                      {order.shipmentStatus === 'INCIDENT' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-900 border border-rose-300 shadow-sm">
+                          <span className="h-2 w-2 rounded-full bg-rose-600 animate-pulse" />
+                          <span>Pagada con Incidencia de Entrega</span>
+                        </span>
+                      ) : (
+                        <OrderStatusBadge status={order.status} size="sm" />
+                      )}
                       <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
                         Canal: {order.channel}
                       </span>
@@ -218,6 +229,14 @@ export default function OrdersPage() {
                         {order.itemsCount} {order.itemsCount === 1 ? 'artículo' : 'artículos'}
                       </span>
                     </div>
+                    {order.shipmentStatus === 'INCIDENT' && (
+                      <div className="mt-2 rounded-xl bg-rose-100/70 border border-rose-200 p-2.5 text-xs text-rose-900 flex items-start gap-2">
+                        <div>
+                          <span className="font-bold block text-rose-950">Inconveniente reportado en el despacho</span>
+                          <span className="text-rose-700">El transportista LogiExpress reportó una incidencia al emitir o entregar la guía. Pulsa en revisar para consultar el motivo.</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
@@ -230,9 +249,13 @@ export default function OrdersPage() {
 
                     <Link
                       href={`/orders/${order.id}`}
-                      className="px-3.5 py-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition"
+                      className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition ${
+                        order.shipmentStatus === 'INCIDENT'
+                          ? 'bg-rose-700 hover:bg-rose-800 text-white shadow-sm'
+                          : 'text-blue-600 bg-blue-50 hover:bg-blue-100'
+                      }`}
                     >
-                      Ver detalle →
+                      {order.shipmentStatus === 'INCIDENT' ? 'Revisar Incidencia →' : 'Ver detalle →'}
                     </Link>
                   </div>
                 </div>
