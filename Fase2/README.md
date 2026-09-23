@@ -60,10 +60,19 @@ No ejecutar `docker compose down -v` salvo que se quiera borrar completamente la
 
 ## Pendientes de despliegue y recuperacion
 
-- TODO: definir y aplicar limites de CPU/memoria despues de medir el consumo de API, worker y simuladores.
-- TODO: ampliar las pruebas de recuperacion para worker y PostgreSQL, incluyendo persistencia y reinicio controlado.
 - TODO: validar rutas directas del frontend y errores `/api/*` sin convertir respuestas JSON en HTML.
 - La alta disponibilidad fisica requiere varios hosts, una entrada redundante y PostgreSQL en espera; no se simula dentro de este Compose de un solo host.
+
+Compose aplica limites configurables de CPU y memoria a backend, simuladores,
+PostgreSQL, web y Nginx. Los valores iniciales estan en `.env.example` y deben
+ajustarse con mediciones del host antes de un entorno de carga.
+
+Para repetir la prueba de recuperación de worker, PostgreSQL y readiness de la
+API después de levantar el stack:
+
+```powershell
+.\scripts\verify-recovery.ps1
+```
 
 ### Backup y restauracion local
 
