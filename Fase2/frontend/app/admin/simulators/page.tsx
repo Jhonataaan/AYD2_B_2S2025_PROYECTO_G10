@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import Link from 'next/link';
 import React from 'react';
@@ -30,7 +30,12 @@ const SIMULATORS: SimulatorCard[] = [
     desc: 'Facturación FEL asíncrona (CUI + Serie)',
     href: '/admin/simulators/sat',
   },
-  { name: 'ERP AS/400', status: 'Activo', desc: 'Sincronización batch cada 30 min (CSV/XML)' },
+  {
+    name: 'ERP AS/400',
+    status: 'Activo',
+    desc: 'Sincronización batch cada 30 min (CSV/XML)',
+    href: '/admin/simulators/erp',
+  },
   {
     name: 'POS (32 Tiendas)',
     status: 'Activo',
