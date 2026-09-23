@@ -6,6 +6,7 @@ import { OutboxWorkerModule } from './outbox/outbox-worker.module.js';
 import { PaymentsWorkerModule } from './payments/payments-worker.module.js';
 import { BillingWorkerModule } from './billing/billing-worker.module.js';
 import { ReservationsWorkerModule } from './reservations/reservations-worker.module.js';
+import { PosIntegrationWorkerModule } from './pos-integration/pos-integration-worker.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { ReservationsWorkerModule } from './reservations/reservations-worker.mod
     PaymentsWorkerModule,
     BillingWorkerModule,
     ReservationsWorkerModule,
+    PosIntegrationWorkerModule,
   ],
 })
 export class WorkerModule {}

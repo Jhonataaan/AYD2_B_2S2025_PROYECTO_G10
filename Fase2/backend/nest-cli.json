@@ -109,6 +109,15 @@
         "tsConfigPath": "libs/outbox/tsconfig.lib.json"
       }
     },
+    "pos-integration": {
+      "type": "library",
+      "root": "libs/pos-integration",
+      "entryFile": "index",
+      "sourceRoot": "libs/pos-integration/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/pos-integration/tsconfig.lib.json"
+      }
+    },
     "security": {
       "type": "library",
       "root": "libs/security",
