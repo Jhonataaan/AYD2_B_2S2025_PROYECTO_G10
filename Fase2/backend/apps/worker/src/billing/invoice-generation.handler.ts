@@ -115,15 +115,18 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
         );
 
         await manager.query(
-          `INSERT INTO "orders"."order_status_history" (
-             "id", "order_id", "previous_status", "new_status", "actor_id",
-             "actor_role", "reason"
-           ) VALUES (gen_random_uuid(), $1, 'PENDING_FISCAL', 'CONFIRMED', 'SYSTEM', 'SYSTEM', $2)`,
-          [
-            payload.orderId,
-            `Factura fiscal certificada (${result.series}-${result.documentNumber}). Orden lista para preparación y despacho.`,
-          ],
+            `INSERT INTO "orders"."order_status_history" (
+               "id", "order_id", "previous_status", "new_status", "actor_id",
+               "actor_role", "reason", "correlation_id"
+             ) VALUES (gen_random_uuid(), $1, 'PENDING_FISCAL', 'CONFIRMED', 'SYSTEM', 'SYSTEM', $2, $3)`,
+            [
+              payload.orderId,
+              `Factura fiscal certificada (${result.series}-${result.documentNumber}). Orden lista para preparación y despacho.`,
+              job.correlationId ?? payload.idempotencyKey ?? payload.orderId,
+            ],
         );
+
+
       });
     } else if (result.status === 'REJECTED') {
       this.logger.warn(`Factura ${payload.invoiceId} RECHAZADA: ${result.reason}`);

@@ -9,6 +9,7 @@ import { apiClient } from '@/app/shared/http/api-client';
 import axios from 'axios';
 import { OrderStatusBadge } from '../order-status-badge';
 import { OrderDetailTabs } from '../order-detail-tabs';
+import { InvoiceCard } from './invoice-card';
 
 interface PageProps {
   params: Promise<{ orderId: string }>;
@@ -143,6 +144,10 @@ export default function OrderDetailPage({ params }: PageProps) {
         </div>
       </div>
 
+      {/* Seccion Fiscal DTE (SAT Simulator) */}
+      <InvoiceCard orderId={order.id} orderStatus={order.status} />
+
+      {/* Pestanias y detalles de la orden */}
       <OrderDetailTabs order={order} />
     </div>
   );
