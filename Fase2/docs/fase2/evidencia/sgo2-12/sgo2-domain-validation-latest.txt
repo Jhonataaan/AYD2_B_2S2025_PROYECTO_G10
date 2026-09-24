@@ -1,5 +1,5 @@
 sgo2-domain-validation
-inicio: 2026-09-24T00:22:25.387Z  fin: 2026-09-24T00:26:47.518Z
+inicio: 2026-09-24T00:35:25.257Z  fin: 2026-09-24T00:39:45.290Z
 base: http://localhost:8080/api
 
 RESUMEN: VERDE — 65/65 verificaciones en 7 escenarios; cero sobreventa, cero saldos negativos, cero duplicados lógicos POS.
@@ -12,7 +12,7 @@ código de salida: 0 (dominio sano)
    [PASS] ningún saldo negativo (available >= 0 en toda ubicación)
    [PASS] reservation_items ACTIVE suman exactamente 10 en 10 reservas distintas
    [PASS] todas las aceptadas quedaron en la única ubicación con stock
-   nota: SKU aislado SGO212-E1-EE34A6A7: 10 unidades solo en STORE-05; 100 POST /reservations concurrentes de 1 unidad.
+   nota: SKU aislado SGO212-E1-7E91AC26: 10 unidades solo en STORE-05; 100 POST /reservations concurrentes de 1 unidad.
 
 == E2 · Expiración y consumo simultáneos
    [PASS] cada reserva terminó en un único estado terminal (ninguna ACTIVE)
@@ -37,7 +37,7 @@ código de salida: 0 (dominio sano)
    [PASS] exactamente una entrega lógica por tienda (32 registros, ninguno duplicado)
    [PASS] las 31 tiendas sanas reciben el evento con ACK real del simulador
    [PASS] STORE-17 queda en reintento/DEAD_LETTER, nunca SUCCESS mientras está caída
-   nota: 32 movimientos INBOUND concurrentes (uno por tienda) en 1692 ms.
+   nota: 32 movimientos INBOUND concurrentes (uno por tienda) en 1403 ms.
    nota: STORE-17 restaurada a SUCCESS al terminar.
 
 == E5 · Reenvío del mismo eventId
@@ -60,10 +60,10 @@ código de salida: 0 (dominio sano)
    [PASS] el fallo queda auditado en el envío (metadata FAILED con el motivo)
    [PASS] un fulfill() fallido no toca el stock (physical 5, reserved 2)
    [PASS] el job de despacho termina (no queda reintentándose por el fallo de inventario)
-   nota: venta de 3 unidades (reserva CONSUMED) sobre 10 en DC-01 → {"physical":10,"reserved":3}; envío 371c4b76-2b23-4ced-ac23-1329a4eaf666 en GUIDE_PENDING.
-   nota: POST /shipments/:id/retry → job SHIPMENT_DISPATCH → worker → LogiExpress → envío PREPARING; inventoryFulfillment={"at":"2026-09-24T00:25:45.862Z","status":"FULFILLED","movementIds":["111097be-06aa-4a30-9698-bcbb3306abd7"],"reservationId":"7b8cae16-9706-4e1e-92d8-bf1e75ab67b0"}
+   nota: venta de 3 unidades (reserva CONSUMED) sobre 10 en DC-01 → {"physical":10,"reserved":3}; envío ff0ab7fc-fdea-43a4-9aa4-e54708097636 en GUIDE_PENDING.
+   nota: POST /shipments/:id/retry → job SHIPMENT_DISPATCH → worker → LogiExpress → envío PREPARING; inventoryFulfillment={"at":"2026-09-24T00:38:42.881Z","status":"FULFILLED","movementIds":["1fc583a0-03ee-460f-982e-501b558cac03"],"reservationId":"f5640d22-7dfa-4970-8c32-40adb430bdf4"}
    nota: re-despacho: POST /retry 200, job DEAD_LETTER
-   nota: reserva ACTIVE (no consumida) → envío PREPARING; inventoryFulfillment={"at":"2026-09-24T00:26:26.555Z","error":"Solo una reserva CONSUMED puede despacharse; estado actual ACTIVE (RESERVATION_NOT_CONSUMED).","status":"FAILED","reservationId":"8e714cec-0d0b-4806-afa3-fefc6a74ac42"}; job SUCCESS
+   nota: reserva ACTIVE (no consumida) → envío PREPARING; inventoryFulfillment={"at":"2026-09-24T00:39:24.683Z","error":"Solo una reserva CONSUMED puede despacharse; estado actual ACTIVE (RESERVATION_NOT_CONSUMED).","status":"FAILED","reservationId":"db4bd732-704d-4adf-a45b-3b21ede15a88"}; job SUCCESS
 
 == E6 · Consulta frontend/API después de cada escenario
    [PASS] [E1] GET /inventory/:sku responde 200

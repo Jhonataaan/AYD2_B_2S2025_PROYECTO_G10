@@ -1,7 +1,7 @@
 {
   "report": "sgo2-cross-module-findings",
-  "startedAt": "2026-09-24T00:26:58.188Z",
-  "finishedAt": "2026-09-24T00:30:05.333Z",
+  "startedAt": "2026-09-24T00:39:45.595Z",
+  "finishedAt": "2026-09-24T00:42:50.492Z",
   "meta": {
     "baseUrl": "http://localhost:8080/api",
     "suite": "SGO2-12 reporte de hallazgos cruzados (known issues)",
@@ -20,7 +20,7 @@
   "summary": {
     "exitCode": 10,
     "exitMeaning": "hallazgos conocidos de otros módulos reproducidos (esperado hoy); mi dominio OK",
-    "headline": "ROJO ESPERADO — 17 verificaciones reproducen known issues (GAP, L1, D1, D6, D3, D7, D2, D4, D5); fulfill() de mi dominio OK (6/6).",
+    "headline": "ROJO ESPERADO — 16 verificaciones reproducen known issues (GAP, L1, D1, D6, D3, D7, D2, D4, D5); fulfill() de mi dominio OK (6/6).",
     "reproducedByFinding": {
       "GAP": [
         "GAP: recogida en tienda (PICKUP): los flujos que la pasan a PREPARING invocan fulfill()"
@@ -30,8 +30,8 @@
         "L1: el envío con guía emitida no vuelve a GUIDE_PENDING"
       ],
       "D1": [
-        "7a: SGO212-7A2-B503C03B reingresa +1 en DC-01 (5 → 6)",
-        "7a: SGO212-7A3-285AFC14 reingresa +1 en DC-01 (5 → 6)",
+        "7a: SGO212-7A2-E58DA2BE reingresa +1 en DC-01 (5 → 6)",
+        "7a: SGO212-7A3-901DA921 reingresa +1 en DC-01 (5 → 6)",
         "7a: inventoryMovementId registra 3 movimientos distintos"
       ],
       "D6": [
@@ -39,8 +39,7 @@
       ],
       "D3": [
         "7b: una devolución de 1 unidad reingresa exactamente 1 aunque se procese en paralelo",
-        "7b: solo una de las llamadas concurrentes gana la transición a PROCESSED",
-        "7b: no se aceptan más unidades devueltas que las compradas (máx. 1 devolución de 1 unidad)"
+        "7b: solo una de las llamadas concurrentes gana la transición a PROCESSED"
       ],
       "D7": [
         "7b: crear devoluciones concurrentes nunca responde 500"
@@ -209,7 +208,7 @@
         "Con el despacho conectado, los dos chequeos siguientes quedan como informativos: describen qué pasa si alguien registra a mano el OUTBOUND de un envío (hoy duplicaría el descuento que ya hace fulfill()).",
         "Con el workaround manual cada venta se descuenta DOS veces de available (physical -N y reserved sigue +N): con volumen, available tiende a cero y se rechazan reservas con stock real."
       ],
-      "startedAt": "2026-09-24T00:27:05.625Z"
+      "startedAt": "2026-09-24T00:39:53.243Z"
     },
     {
       "id": "L1",
@@ -230,7 +229,7 @@
           "pass": false,
           "kind": "known-issue",
           "expected": "PREPARING",
-          "actual": "GUIDE_PENDING con tracking LOGI-569889",
+          "actual": "GUIDE_PENDING con tracking LOGI-423947",
           "ref": "L1"
         },
         {
@@ -250,11 +249,11 @@
         }
       ],
       "notes": [
-        "primer despacho: {\"http\":200,\"job\":{\"status\":\"SUCCESS\",\"last_error_sanitized\":\"\"},\"shipment\":{\"status\":\"PREPARING\",\"tracking_number\":\"LOGI-569889\",\"err\":\"\"}}",
-        "re-despacho (LogiExpress responde la misma guía, es idempotente): {\"http\":200,\"job\":{\"status\":\"DEAD_LETTER\",\"last_error_sanitized\":\"PROVIDER_TIMEOUT\"},\"shipment\":{\"status\":\"GUIDE_PENDING\",\"tracking_number\":\"LOGI-569889\",\"err\":\"duplicate key value violates unique constraint \\\"uq_tracking_events_event_id\\\"\"}}",
+        "primer despacho: {\"http\":200,\"job\":{\"status\":\"SUCCESS\",\"last_error_sanitized\":\"\"},\"shipment\":{\"status\":\"PREPARING\",\"tracking_number\":\"LOGI-423947\",\"err\":\"\"}}",
+        "re-despacho (LogiExpress responde la misma guía, es idempotente): {\"http\":200,\"job\":{\"status\":\"DEAD_LETTER\",\"last_error_sanitized\":\"PROVIDER_TIMEOUT\"},\"shipment\":{\"status\":\"GUIDE_PENDING\",\"tracking_number\":\"LOGI-423947\",\"err\":\"duplicate key value violates unique constraint \\\"uq_tracking_events_event_id\\\"\"}}",
         "Riesgo para inventario: si el worker cae entre el commit de la guía y fulfill(), el reintento del job muere aquí antes de llegar a fulfill() y esa orden queda sin OUTBOUND (reprocesable con POST /reservations/:id/fulfill; queda visible porque falta metadata.inventoryFulfillment)."
       ],
-      "startedAt": "2026-09-24T00:27:45.450Z"
+      "startedAt": "2026-09-24T00:40:33.265Z"
     },
     {
       "id": "7a",
@@ -263,7 +262,7 @@
       "ref": "D1 — incidents.service.ts processIncident: mismo Idempotency-Key para todos los ítems → solo se reingresa el primero",
       "checks": [
         {
-          "name": "SGO212-7A1-1B9CEB21 reingresa +1 en DC-01 (5 → 6)",
+          "name": "SGO212-7A1-E9692826 reingresa +1 en DC-01 (5 → 6)",
           "pass": true,
           "kind": "known-issue",
           "expected": 6,
@@ -271,7 +270,7 @@
           "ref": "D1"
         },
         {
-          "name": "SGO212-7A2-B503C03B reingresa +1 en DC-01 (5 → 6)",
+          "name": "SGO212-7A2-E58DA2BE reingresa +1 en DC-01 (5 → 6)",
           "pass": false,
           "kind": "known-issue",
           "expected": 6,
@@ -279,7 +278,7 @@
           "ref": "D1"
         },
         {
-          "name": "SGO212-7A3-285AFC14 reingresa +1 en DC-01 (5 → 6)",
+          "name": "SGO212-7A3-901DA921 reingresa +1 en DC-01 (5 → 6)",
           "pass": false,
           "kind": "known-issue",
           "expected": 6,
@@ -312,9 +311,9 @@
         }
       ],
       "notes": [
-        "incidencia INC-2026-00020: HTTP 500; en BD queda status=APPROVED, inventory_movement_id=NULL"
+        "incidencia INC-2026-00026: HTTP 500; en BD queda status=APPROVED, inventory_movement_id=NULL"
       ],
-      "startedAt": "2026-09-24T00:28:20.146Z"
+      "startedAt": "2026-09-24T00:41:07.322Z"
     },
     {
       "id": "7b",
@@ -349,22 +348,22 @@
           "pass": false,
           "kind": "known-issue",
           "expected": "201 o 4xx",
-          "actual": "[500,500,201,400,201] (duplicate key incidents_incident_number_key)",
+          "actual": "[201,500,500,500,500] (duplicate key incidents_incident_number_key)",
           "ref": "D7"
         },
         {
           "name": "no se aceptan más unidades devueltas que las compradas (máx. 1 devolución de 1 unidad)",
-          "pass": false,
+          "pass": true,
           "kind": "known-issue",
           "expected": "<= 1",
-          "actual": "2 devoluciones aceptadas: [500,500,201,400,201]",
+          "actual": "1 devoluciones aceptadas: [201,500,500,500,500]",
           "ref": "D3"
         }
       ],
       "notes": [
         "5 POST /incidents/:id/process concurrentes (Idempotency-Key distintas): [200,200,200,200,200]"
       ],
-      "startedAt": "2026-09-24T00:28:48.763Z"
+      "startedAt": "2026-09-24T00:41:35.590Z"
     },
     {
       "id": "7c",
@@ -393,7 +392,7 @@
         "3 intentos de process sobre la misma devolución (el operador reintenta tras el 500): [{\"status\":500,\"physicalFirstSku\":6},{\"status\":500,\"physicalFirstSku\":7},{\"status\":500,\"physicalFirstSku\":8}]; estado en BD: APPROVED",
         "Mecánica: incidents.service.ts:490-531 aplica createMovement ítem por ítem ANTES de la transacción que persiste status/inventory_movement_id; cualquier fallo posterior (aquí D6) deja el reingreso aplicado y sin registrar, y el reintento con otra Idempotency-Key lo repite."
       ],
-      "startedAt": "2026-09-24T00:29:08.144Z"
+      "startedAt": "2026-09-24T00:41:53.600Z"
     },
     {
       "id": "7d",
@@ -446,11 +445,11 @@
         }
       ],
       "notes": [
-        "venta de 2 unidades en STORE-20 (reserva 26f89078-5aa6-4777-bd61-6c408e83d63c CONSUMED); orden en estado PAID, nunca despachada. Saldo: {\"physical\":5,\"reserved\":2}",
+        "venta de 2 unidades en STORE-20 (reserva 25265acd-af86-41c9-ae87-d9dc24933d46 CONSUMED); orden en estado PAID, nunca despachada. Saldo: {\"physical\":5,\"reserved\":2}",
         "procesada sin locationId (estado PROCESSED); saldos: {\"DC-01\":{\"physical\":2,\"reserved\":0},\"STORE-20\":{\"physical\":5,\"reserved\":2}}",
         "Misma familia que el hallazgo SGO2-9 de cancelación: ningún flujo posventa libera ni despacha la reserva CONSUMED; sus unidades quedan en reserved indefinidamente."
       ],
-      "startedAt": "2026-09-24T00:29:47.707Z"
+      "startedAt": "2026-09-24T00:42:32.387Z"
     }
   ]
 }

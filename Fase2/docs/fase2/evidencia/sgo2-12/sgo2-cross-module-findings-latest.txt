@@ -1,8 +1,8 @@
 sgo2-cross-module-findings
-inicio: 2026-09-24T00:26:58.188Z  fin: 2026-09-24T00:30:05.333Z
+inicio: 2026-09-24T00:39:45.595Z  fin: 2026-09-24T00:42:50.492Z
 base: http://localhost:8080/api
 
-RESUMEN: ROJO ESPERADO — 17 verificaciones reproducen known issues (GAP, L1, D1, D6, D3, D7, D2, D4, D5); fulfill() de mi dominio OK (6/6).
+RESUMEN: ROJO ESPERADO — 16 verificaciones reproducen known issues (GAP, L1, D1, D6, D3, D7, D2, D4, D5); fulfill() de mi dominio OK (6/6).
 código de salida: 10 (hallazgos conocidos de otros módulos reproducidos (esperado hoy); mi dominio OK)
 
 == GAP · Vacío de OUTBOUND al despachar + capacidad fulfill()  [dueño: Logística (conectar) / Javier (capacidad fulfill)]
@@ -29,25 +29,25 @@ código de salida: 10 (hallazgos conocidos de otros módulos reproducidos (esper
    [KNOWN-ISSUE] re-ejecutar el despacho de un envío con guía termina bien (no DEAD_LETTER) (L1)
           esperado: SUCCESS | real: DEAD_LETTER (PROVIDER_TIMEOUT); lastDispatchError: duplicate key value violates unique constraint "uq_tracking_events_event_id"
    [KNOWN-ISSUE] el envío con guía emitida no vuelve a GUIDE_PENDING (L1)
-          esperado: PREPARING | real: GUIDE_PENDING con tracking LOGI-569889
+          esperado: PREPARING | real: GUIDE_PENDING con tracking LOGI-423947
    [PASS] [mi dominio] aun así el inventario se descontó una sola vez (physical 4, reserved 0)
-   nota: primer despacho: {"http":200,"job":{"status":"SUCCESS","last_error_sanitized":""},"shipment":{"status":"PREPARING","tracking_number":"LOGI-569889","err":""}}
-   nota: re-despacho (LogiExpress responde la misma guía, es idempotente): {"http":200,"job":{"status":"DEAD_LETTER","last_error_sanitized":"PROVIDER_TIMEOUT"},"shipment":{"status":"GUIDE_PENDING","tracking_number":"LOGI-569889","err":"duplicate key value violates unique constraint \"uq_tracking_events_event_id\""}}
+   nota: primer despacho: {"http":200,"job":{"status":"SUCCESS","last_error_sanitized":""},"shipment":{"status":"PREPARING","tracking_number":"LOGI-423947","err":""}}
+   nota: re-despacho (LogiExpress responde la misma guía, es idempotente): {"http":200,"job":{"status":"DEAD_LETTER","last_error_sanitized":"PROVIDER_TIMEOUT"},"shipment":{"status":"GUIDE_PENDING","tracking_number":"LOGI-423947","err":"duplicate key value violates unique constraint \"uq_tracking_events_event_id\""}}
    nota: Riesgo para inventario: si el worker cae entre el commit de la guía y fulfill(), el reintento del job muere aquí antes de llegar a fulfill() y esa orden queda sin OUTBOUND (reprocesable con POST /reservations/:id/fulfill; queda visible porque falta metadata.inventoryFulfillment).
 
 == 7a · Devolución de 3 SKUs distintos: los 3 deben reingresar  [dueño: Incidencias/devoluciones]
    referencia: D1 — incidents.service.ts processIncident: mismo Idempotency-Key para todos los ítems → solo se reingresa el primero
-   [PASS] SGO212-7A1-1B9CEB21 reingresa +1 en DC-01 (5 → 6) (D1)
-   [KNOWN-ISSUE] SGO212-7A2-B503C03B reingresa +1 en DC-01 (5 → 6) (D1)
+   [PASS] SGO212-7A1-E9692826 reingresa +1 en DC-01 (5 → 6) (D1)
+   [KNOWN-ISSUE] SGO212-7A2-E58DA2BE reingresa +1 en DC-01 (5 → 6) (D1)
           esperado: 6 | real: 5
-   [KNOWN-ISSUE] SGO212-7A3-285AFC14 reingresa +1 en DC-01 (5 → 6) (D1)
+   [KNOWN-ISSUE] SGO212-7A3-901DA921 reingresa +1 en DC-01 (5 → 6) (D1)
           esperado: 6 | real: 5
    [KNOWN-ISSUE] procesar una devolución de 3 ítems responde 2xx (no 500) (D6)
           esperado: 2xx | real: 500 Internal Server Error (value too long for type character varying(100) en updateStatus)
    [KNOWN-ISSUE] inventoryMovementId registra 3 movimientos distintos (D1)
           esperado: 3 ids distintos | real: []
    [PASS] la incidencia no se marca PROCESSED si faltó reingresar ítems (D1)
-   nota: incidencia INC-2026-00020: HTTP 500; en BD queda status=APPROVED, inventory_movement_id=NULL
+   nota: incidencia INC-2026-00026: HTTP 500; en BD queda status=APPROVED, inventory_movement_id=NULL
 
 == 7b · Procesar la misma devolución en paralelo / devolver el mismo ítem en paralelo  [dueño: Incidencias/devoluciones]
    referencia: D3 — incidents.service.ts processIncident/createIncident: check-then-act sin lock → doble reingreso / devolución excedida
@@ -56,9 +56,8 @@ código de salida: 10 (hallazgos conocidos de otros módulos reproducidos (esper
    [KNOWN-ISSUE] solo una de las llamadas concurrentes gana la transición a PROCESSED (D3)
           esperado: 1 éxito | real: [200,200,200,200,200]
    [KNOWN-ISSUE] crear devoluciones concurrentes nunca responde 500 (D7)
-          esperado: 201 o 4xx | real: [500,500,201,400,201] (duplicate key incidents_incident_number_key)
-   [KNOWN-ISSUE] no se aceptan más unidades devueltas que las compradas (máx. 1 devolución de 1 unidad) (D3)
-          esperado: <= 1 | real: 2 devoluciones aceptadas: [500,500,201,400,201]
+          esperado: 201 o 4xx | real: [201,500,500,500,500] (duplicate key incidents_incident_number_key)
+   [PASS] no se aceptan más unidades devueltas que las compradas (máx. 1 devolución de 1 unidad) (D3)
    nota: 5 POST /incidents/:id/process concurrentes (Idempotency-Key distintas): [200,200,200,200,200]
 
 == 7c · Fallo después de reingresar + reintento no debe reingresar dos veces  [dueño: Incidencias/devoluciones]
@@ -80,6 +79,6 @@ código de salida: 10 (hallazgos conocidos de otros módulos reproducidos (esper
           esperado: sin saldo en DC-01 | real: {"physical":2,"reserved":0}
    [KNOWN-ISSUE] reserved == unidades comprometidas de órdenes vigentes (la orden devuelta no retiene stock: 0) (D4)
           esperado: 0 | real: 2
-   nota: venta de 2 unidades en STORE-20 (reserva 26f89078-5aa6-4777-bd61-6c408e83d63c CONSUMED); orden en estado PAID, nunca despachada. Saldo: {"physical":5,"reserved":2}
+   nota: venta de 2 unidades en STORE-20 (reserva 25265acd-af86-41c9-ae87-d9dc24933d46 CONSUMED); orden en estado PAID, nunca despachada. Saldo: {"physical":5,"reserved":2}
    nota: procesada sin locationId (estado PROCESSED); saldos: {"DC-01":{"physical":2,"reserved":0},"STORE-20":{"physical":5,"reserved":2}}
    nota: Misma familia que el hallazgo SGO2-9 de cancelación: ningún flujo posventa libera ni despacha la reserva CONSUMED; sus unidades quedan en reserved indefinidamente.
