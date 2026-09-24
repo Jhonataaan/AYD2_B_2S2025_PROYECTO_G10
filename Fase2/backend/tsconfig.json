@@ -1,0 +1,101 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "noEmitOnError": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2023",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "types": [
+      "vitest/globals",
+      "node"
+    ],
+    "paths": {
+      "@sgo/contracts": [
+        "./libs/contracts/src/index.ts"
+      ],
+      "@sgo/contracts/*": [
+        "./libs/contracts/src/*"
+      ],
+      "@sgo/database": [
+        "./libs/database/src/index.ts"
+      ],
+      "@sgo/database/*": [
+        "./libs/database/src/*"
+      ],
+      "@sgo/identity": [
+        "./libs/identity/src/index.ts"
+      ],
+      "@sgo/identity/*": [
+        "./libs/identity/src/*"
+      ],
+      "@sgo/notifications": [
+        "./libs/notifications/src/index.ts"
+      ],
+      "@sgo/notifications/*": [
+        "./libs/notifications/src/*"
+      ],
+      "@sgo/payments": [
+        "./libs/payments/src/index.ts"
+      ],
+      "@sgo/payments/*": [
+        "./libs/payments/src/*"
+      ],
+      "@sgo/platform": [
+        "./libs/platform/src/index.ts"
+      ],
+      "@sgo/platform/*": [
+        "./libs/platform/src/*"
+      ],
+      "@sgo/reservations": [
+        "./libs/reservations/src/index.ts"
+      ],
+      "@sgo/reservations/*": [
+        "./libs/reservations/src/*"
+      ],
+      "@sgo/outbox": [
+        "./libs/outbox/src/index.ts"
+      ],
+      "@sgo/outbox/*": [
+        "./libs/outbox/src/*"
+      ],
+      "@sgo/pos-integration": [
+        "./libs/pos-integration/src/index.ts"
+      ],
+      "@sgo/pos-integration/*": [
+        "./libs/pos-integration/src/*"
+      ],
+      "@sgo/security": [
+        "./libs/security/src/index.ts"
+      ],
+      "@sgo/security/*": [
+        "./libs/security/src/*"
+      ],
+      "@sgo/erp-export": [
+        "./libs/erp-export/src/index.ts"
+      ],
+      "@sgo/erp-export/*": [
+        "./libs/erp-export/src/*"
+      ],
+    }
+  },
+  "include": [
+    "apps/**/*.ts",
+    "libs/**/*.ts",
+    "vitest.config.ts",
+    "vitest.config.e2e.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

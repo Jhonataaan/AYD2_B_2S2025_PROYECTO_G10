@@ -9,6 +9,7 @@ Thumbs.db
 *.tmp
 *.bak
 *.swp
+*.log
 
 # Directorios de trabajo local
 tmp/
@@ -19,3 +20,8 @@ __pycache__/
 *.pyc
 .venv/
 node_modules/
+.env
+.env.local
+
+# Respaldos locales de PostgreSQL
+Fase2/backups/

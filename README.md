@@ -36,6 +36,32 @@ Proyecto **SGO-Logic — Fase 1** de Análisis y Diseño de Sistemas 2, Grupo 10
 - [Presentación en PDF](docs/presentacion.pdf)
 - [Presentación en Canva](https://canva.link/41b929752fbbb53)
 
+## Credenciales locales de demostración
+
+El seed de identidad crea o verifica estas cuentas cuando se ejecuta el servicio
+`identity-seed`. Todas usan la contraseña local de demostración configurada en
+`AUTH_SEED_PASSWORD`; para el entorno del curso se puede usar `123456`:
+
+| Correo | Contraseña local | Rol |
+|---|---|---|
+| `cliente@megastore.com` | `123456` | Cliente |
+| `atencion@megastore.com` | `123456` | Atención telefónica |
+| `inventario@megastore.com` | `123456` | Inventario |
+| `logistica@megastore.com` | `123456` | Logística |
+| `finanzas@megastore.com` | `123456` | Finanzas |
+| `admin@megastore.com` | `123456` | Administración |
+
+Para generarlas en Docker:
+
+```powershell
+$env:AUTH_SEED_PASSWORD = "123456"
+docker compose --profile tools run --rm -e AUTH_SEED_PASSWORD identity-seed
+Remove-Item Env:AUTH_SEED_PASSWORD
+```
+
+Estas credenciales son únicamente para desarrollo local. No deben reutilizarse
+en producción.
+
 ## Organización de artefactos
 
 - El contenido técnico del DDA está en `docs/informe.md`.

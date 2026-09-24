@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "rootDir": "./src",
+    "outDir": "../../dist/libs/notifications"
+  },
+  "references": [
+    { "path": "../contracts/tsconfig.lib.json" },
+    { "path": "../outbox/tsconfig.lib.json" }
+  ],
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "test", "**/*spec.ts"]
+}
