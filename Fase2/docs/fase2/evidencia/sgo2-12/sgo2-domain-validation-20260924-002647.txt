@@ -1,0 +1,97 @@
+sgo2-domain-validation
+inicio: 2026-09-24T00:22:25.387Z  fin: 2026-09-24T00:26:47.518Z
+base: http://localhost:8080/api
+
+RESUMEN: VERDE — 65/65 verificaciones en 7 escenarios; cero sobreventa, cero saldos negativos, cero duplicados lógicos POS.
+código de salida: 0 (dominio sano)
+
+== E1 · 100 clientes compiten por 10 unidades
+   [PASS] exactamente 10 reservas aceptadas (una por unidad)
+   [PASS] las 90 restantes se rechazan con 409 INSUFFICIENT_STOCK
+   [PASS] cero sobreventa: reserved == 10 == physical
+   [PASS] ningún saldo negativo (available >= 0 en toda ubicación)
+   [PASS] reservation_items ACTIVE suman exactamente 10 en 10 reservas distintas
+   [PASS] todas las aceptadas quedaron en la única ubicación con stock
+   nota: SKU aislado SGO212-E1-EE34A6A7: 10 unidades solo en STORE-05; 100 POST /reservations concurrentes de 1 unidad.
+
+== E2 · Expiración y consumo simultáneos
+   [PASS] cada reserva terminó en un único estado terminal (ninguna ACTIVE)
+   [PASS] nunca hay dos ganadores: consume OK ⇔ estado final CONSUMED, y consume/release no ganan ambos
+   [PASS] solo respuestas 200 o 409 (sin 5xx bajo la carrera)
+   [PASS] reserved == unidades CONSUMED (lo liberado/expirado se devolvió exactamente una vez)
+   [PASS] physical intacto (20) y sin saldos negativos
+   nota: 12 reservas de 1 unidad con expires_at = now()+2s; por cada una se disparan 2 consume + 1 release concurrentes, escalonados para cruzar el vencimiento.
+   nota: resultado de la carrera: {"CONSUMED":6,"EXPIRED":6}
+
+== E3 · Reinicio del worker con reservas vencidas
+   [PASS] con el worker caído siguen ACTIVE y reserved == 5 (nadie las expiró a medias)
+   [PASS] tras reiniciar, el worker expira las 5 reservas vencidas
+   [PASS] el stock reservado se devolvió exactamente una vez (reserved 0, physical 5)
+   [PASS] release repetido sobre reservas ya EXPIRED es no-op (200) y reserved no queda negativo
+   nota: worker detenido; 5 reservas creadas y vencidas hace 1 minuto.
+   nota: worker reiniciado; esperando su barrido (intervalo por defecto 15 s).
+
+== E4 · Eventos a 32 tiendas con una desconectada (STORE-17 OFFLINE)
+   [PASS] los 32 movimientos se registran (201), incluida la tienda caída: la venta no se bloquea
+   [PASS] el movimiento en STORE-17 no espera al POS caído (< 3 s)
+   [PASS] exactamente una entrega lógica por tienda (32 registros, ninguno duplicado)
+   [PASS] las 31 tiendas sanas reciben el evento con ACK real del simulador
+   [PASS] STORE-17 queda en reintento/DEAD_LETTER, nunca SUCCESS mientras está caída
+   nota: 32 movimientos INBOUND concurrentes (uno por tienda) en 1692 ms.
+   nota: STORE-17 restaurada a SUCCESS al terminar.
+
+== E5 · Reenvío del mismo eventId
+   [PASS] las 10 solicitudes responden OK con el mismo movimiento
+   [PASS] el reenvío tardío devuelve el mismo movimiento (no crea otro)
+   [PASS] un solo movimiento, una sola entrega POS y un solo job Outbox para el evento
+   [PASS] el stock sube exactamente 1 (no 10 ni 11)
+   [PASS] la entrega llegó al simulador (SUCCESS)
+   [PASS] el POS Simulator registra el eventId exactamente una vez (cero duplicados lógicos)
+   nota: 10 POST /inventory/movements concurrentes con la misma Idempotency-Key (mismo evento de origen).
+
+== E7 · Despacho real vía shipment-dispatch.handler → fulfill() (OUTBOUND)
+   [PASS] el despacho real emite la guía y el envío pasa a PREPARING
+   [PASS] el handler descontó la reserva de ESA orden (metadata FULFILLED)
+   [PASS] como resultado del despacho: physical 10→7 y reserved 3→0 (available 7)
+   [PASS] un único OUTBOUND de -3 atribuido al actor de sistema worker:shipment-dispatch
+   [PASS] re-despachar la misma orden nunca descuenta dos veces (sigue 7/0 con un solo OUTBOUND)
+   [PASS] fulfill() repetido sobre la reserva ya despachada por el handler: 200 alreadyFulfilled, mismo movimiento, sin descuento
+   [PASS] si fulfill() falla, el despacho NO se bloquea (guía emitida, PREPARING)
+   [PASS] el fallo queda auditado en el envío (metadata FAILED con el motivo)
+   [PASS] un fulfill() fallido no toca el stock (physical 5, reserved 2)
+   [PASS] el job de despacho termina (no queda reintentándose por el fallo de inventario)
+   nota: venta de 3 unidades (reserva CONSUMED) sobre 10 en DC-01 → {"physical":10,"reserved":3}; envío 371c4b76-2b23-4ced-ac23-1329a4eaf666 en GUIDE_PENDING.
+   nota: POST /shipments/:id/retry → job SHIPMENT_DISPATCH → worker → LogiExpress → envío PREPARING; inventoryFulfillment={"at":"2026-09-24T00:25:45.862Z","status":"FULFILLED","movementIds":["111097be-06aa-4a30-9698-bcbb3306abd7"],"reservationId":"7b8cae16-9706-4e1e-92d8-bf1e75ab67b0"}
+   nota: re-despacho: POST /retry 200, job DEAD_LETTER
+   nota: reserva ACTIVE (no consumida) → envío PREPARING; inventoryFulfillment={"at":"2026-09-24T00:26:26.555Z","error":"Solo una reserva CONSUMED puede despacharse; estado actual ACTIVE (RESERVATION_NOT_CONSUMED).","status":"FAILED","reservationId":"8e714cec-0d0b-4806-afa3-fefc6a74ac42"}; job SUCCESS
+
+== E6 · Consulta frontend/API después de cada escenario
+   [PASS] [E1] GET /inventory/:sku responde 200
+   [PASS] [E1] disponibilidad por ubicación en pantalla == Postgres
+   [PASS] [E1] totales en pantalla == Postgres
+   [PASS] [E1] estados de reservas en pantalla == Postgres
+   [PASS] [E2] GET /inventory/:sku responde 200
+   [PASS] [E2] disponibilidad por ubicación en pantalla == Postgres
+   [PASS] [E2] totales en pantalla == Postgres
+   [PASS] [E2] estados de reservas en pantalla == Postgres
+   [PASS] [E3] GET /inventory/:sku responde 200
+   [PASS] [E3] disponibilidad por ubicación en pantalla == Postgres
+   [PASS] [E3] totales en pantalla == Postgres
+   [PASS] [E3] estados de reservas en pantalla == Postgres
+   [PASS] [E4] GET /inventory/:sku responde 200
+   [PASS] [E4] disponibilidad por ubicación en pantalla == Postgres
+   [PASS] [E4] totales en pantalla == Postgres
+   [PASS] [E4] estados de reservas en pantalla == Postgres
+   [PASS] [E4] estado de entregas POS en pantalla == Postgres/Outbox
+   [PASS] [E5] GET /inventory/:sku responde 200
+   [PASS] [E5] disponibilidad por ubicación en pantalla == Postgres
+   [PASS] [E5] totales en pantalla == Postgres
+   [PASS] [E5] estados de reservas en pantalla == Postgres
+   [PASS] [E5] estado de entregas POS en pantalla == Postgres/Outbox
+   [PASS] [E7] GET /inventory/:sku responde 200
+   [PASS] [E7] disponibilidad por ubicación en pantalla == Postgres
+   [PASS] [E7] totales en pantalla == Postgres
+   [PASS] [E7] estados de reservas en pantalla == Postgres
+   [PASS] pantalla /operations/inventory se sirve (HTTP 200)
+   [PASS] pantalla /operations/inventory/reservations se sirve (HTTP 200)
+   [PASS] pantalla /operations/inventory/pos-deliveries se sirve (HTTP 200)

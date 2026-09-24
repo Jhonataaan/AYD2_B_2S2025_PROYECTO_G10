@@ -1,0 +1,456 @@
+{
+  "report": "sgo2-cross-module-findings",
+  "startedAt": "2026-09-24T00:26:58.188Z",
+  "finishedAt": "2026-09-24T00:30:05.333Z",
+  "meta": {
+    "baseUrl": "http://localhost:8080/api",
+    "suite": "SGO2-12 reporte de hallazgos cruzados (known issues)",
+    "findings": {
+      "GAP": "GAP-OUTBOUND — despachos que no generan OUTBOUND (DELIVERY conectado en SGO2-12; PICKUP pendiente)",
+      "D1": "D1 — incidents.service.ts processIncident: mismo Idempotency-Key para todos los ítems → solo se reingresa el primero",
+      "D2": "D2 — incidents.service.ts processIncident: el reingreso ocurre antes de persistir el estado; si algo falla después, el reintento vuelve a sumar",
+      "D3": "D3 — incidents.service.ts processIncident/createIncident: check-then-act sin lock → doble reingreso / devolución excedida",
+      "D4": "D4 — incidents.service.ts: RETURN aceptado sobre órdenes no despachadas y reingreso a DC-01 por defecto",
+      "D5": "D5 — incident.contracts.ts ProcessIncidentDto: locationId exige @IsUUID() pero las ubicaciones son códigos (DC-01, STORE-20) → no se puede elegir dónde reingresa",
+      "D6": "D6 — support.incidents.inventory_movement_id es VARCHAR(100): con 3+ ítems los ids unidos no caben → 500 DESPUÉS de reingresar",
+      "D7": "D7 — incidents generateNextIncidentNumber no es seguro en concurrencia → 500 duplicate key incidents_incident_number_key",
+      "L1": "L1 — shipment-dispatch.handler.ts: re-ejecutar el despacho de un envío que ya tiene guía choca con uq_tracking_events_event_id, se clasifica como PROVIDER_TIMEOUT y termina en DEAD_LETTER"
+    }
+  },
+  "summary": {
+    "exitCode": 10,
+    "exitMeaning": "hallazgos conocidos de otros módulos reproducidos (esperado hoy); mi dominio OK",
+    "headline": "ROJO ESPERADO — 17 verificaciones reproducen known issues (GAP, L1, D1, D6, D3, D7, D2, D4, D5); fulfill() de mi dominio OK (6/6).",
+    "reproducedByFinding": {
+      "GAP": [
+        "GAP: recogida en tienda (PICKUP): los flujos que la pasan a PREPARING invocan fulfill()"
+      ],
+      "L1": [
+        "L1: re-ejecutar el despacho de un envío con guía termina bien (no DEAD_LETTER)",
+        "L1: el envío con guía emitida no vuelve a GUIDE_PENDING"
+      ],
+      "D1": [
+        "7a: SGO212-7A2-B503C03B reingresa +1 en DC-01 (5 → 6)",
+        "7a: SGO212-7A3-285AFC14 reingresa +1 en DC-01 (5 → 6)",
+        "7a: inventoryMovementId registra 3 movimientos distintos"
+      ],
+      "D6": [
+        "7a: procesar una devolución de 3 ítems responde 2xx (no 500)"
+      ],
+      "D3": [
+        "7b: una devolución de 1 unidad reingresa exactamente 1 aunque se procese en paralelo",
+        "7b: solo una de las llamadas concurrentes gana la transición a PROCESSED",
+        "7b: no se aceptan más unidades devueltas que las compradas (máx. 1 devolución de 1 unidad)"
+      ],
+      "D7": [
+        "7b: crear devoluciones concurrentes nunca responde 500"
+      ],
+      "D2": [
+        "7c: reintentar no vuelve a reingresar: cada SKU devuelto suma exactamente +1"
+      ],
+      "D4": [
+        "7d: una orden que nunca salió (PAID) no admite RETURN (debería ser cancelación)",
+        "7d: physical total no cambia: la mercadería nunca salió, no hay nada que reingresar (5)",
+        "7d: si hubiera reingreso, vuelve a la ubicación de origen (STORE-20), no a DC-01 por defecto",
+        "7d: reserved == unidades comprometidas de órdenes vigentes (la orden devuelta no retiene stock: 0)"
+      ],
+      "D5": [
+        "7d: se puede indicar la ubicación de reingreso (locationId: \"STORE-20\")"
+      ]
+    },
+    "latent": [],
+    "myDomainFailures": []
+  },
+  "scenarios": [
+    {
+      "id": "GAP",
+      "title": "Vacío de OUTBOUND al despachar + capacidad fulfill()",
+      "owner": "Logística (conectar) / Javier (capacidad fulfill)",
+      "ref": "GAP-OUTBOUND — despachos que no generan OUTBOUND (DELIVERY conectado en SGO2-12; PICKUP pendiente)",
+      "checks": [
+        {
+          "name": "al pagar (antes de despachar) cada venta sube reserved y physical no baja — correcto por diseño",
+          "pass": true,
+          "kind": "info",
+          "expected": {
+            "physical": 10,
+            "reserved": 3
+          },
+          "actual": {
+            "physical": 10,
+            "reserved": 3,
+            "minAvailable": 7,
+            "minReserved": 3
+          }
+        },
+        {
+          "name": "despacho DELIVERY: shipment-dispatch.handler.ts invoca fulfill() al emitir la guía",
+          "pass": true,
+          "kind": "known-issue",
+          "expected": "referencia a InventoryFulfillmentPort",
+          "actual": {
+            "file": "backend/apps/worker/src/logistics/shipment-dispatch.handler.ts",
+            "wired": true
+          },
+          "ref": "GAP"
+        },
+        {
+          "name": "recogida en tienda (PICKUP): los flujos que la pasan a PREPARING invocan fulfill()",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "shipments.service.ts e invoice-generation.handler.ts referencian InventoryFulfillmentPort",
+          "actual": [
+            {
+              "file": "backend/apps/api/src/logistics/application/shipments.service.ts",
+              "wired": false
+            },
+            {
+              "file": "backend/apps/worker/src/billing/invoice-generation.handler.ts",
+              "wired": false
+            }
+          ],
+          "ref": "GAP"
+        },
+        {
+          "name": "conteo físico real tras despachar TODO lo vendido se puede registrar (physical 4 → 0)",
+          "pass": false,
+          "kind": "info",
+          "expected": "201",
+          "actual": "409 Stock físico insuficiente para completar el movimiento (INSUFFICIENT_PHYSICAL_STOCK). (physical < reserved queda prohibido: reserved nunca bajó)",
+          "ref": "GAP"
+        },
+        {
+          "name": "registrar a mano el OUTBOUND del despacho deja available correcto (10 - 3 vendidas = 7)",
+          "pass": false,
+          "kind": "info",
+          "expected": {
+            "available": 7
+          },
+          "actual": {
+            "status": 201,
+            "physical": 7,
+            "reserved": 3,
+            "available": 4
+          },
+          "ref": "GAP"
+        },
+        {
+          "name": "[mi dominio] fulfill() despacha las 3 ventas: physical 10→7, reserved 3→0, available 7",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 7,
+            "reserved": 0
+          },
+          "actual": {
+            "statuses": [
+              200,
+              200,
+              200
+            ],
+            "physical": 7,
+            "reserved": 0,
+            "minAvailable": 7,
+            "minReserved": 0
+          }
+        },
+        {
+          "name": "[mi dominio] fulfill() repetido es idempotente (alreadyFulfilled, sin doble descuento)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 7,
+            "reserved": 0
+          },
+          "actual": {
+            "physical": 7,
+            "reserved": 0,
+            "minAvailable": 7,
+            "minReserved": 0
+          }
+        },
+        {
+          "name": "[mi dominio] cada despacho deja un movimiento OUTBOUND auditable (3 movimientos, -3 en total)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "n": 3,
+            "q": -3
+          },
+          "actual": {
+            "n": "3",
+            "q": "-3"
+          }
+        },
+        {
+          "name": "[mi dominio] fulfill() rechaza una reserva ACTIVE (RESERVATION_NOT_CONSUMED) sin tocar stock",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 409,
+          "actual": 409
+        },
+        {
+          "name": "[mi dominio] despacho desde STORE-21 publica un único evento OUTBOUND al POS y llega (SUCCESS)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "1 entrega SUCCESS",
+          "actual": {
+            "status": 200,
+            "delivery": [
+              {
+                "status": "SUCCESS"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        "3 ventas de 1 unidad (reserve + consume, igual que checkout) sobre 10 unidades en DC-01: {\"physical\":10,\"reserved\":3}.",
+        "Con el despacho conectado, los dos chequeos siguientes quedan como informativos: describen qué pasa si alguien registra a mano el OUTBOUND de un envío (hoy duplicaría el descuento que ya hace fulfill()).",
+        "Con el workaround manual cada venta se descuenta DOS veces de available (physical -N y reserved sigue +N): con volumen, available tiende a cero y se rechazan reservas con stock real."
+      ],
+      "startedAt": "2026-09-24T00:27:05.625Z"
+    },
+    {
+      "id": "L1",
+      "title": "Re-despacho de un envío que ya tiene guía (reintento del job / POST /retry)",
+      "owner": "Logística",
+      "ref": "L1 — shipment-dispatch.handler.ts: re-ejecutar el despacho de un envío que ya tiene guía choca con uq_tracking_events_event_id, se clasifica como PROVIDER_TIMEOUT y termina en DEAD_LETTER",
+      "checks": [
+        {
+          "name": "re-ejecutar el despacho de un envío con guía termina bien (no DEAD_LETTER)",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "SUCCESS",
+          "actual": "DEAD_LETTER (PROVIDER_TIMEOUT); lastDispatchError: duplicate key value violates unique constraint \"uq_tracking_events_event_id\"",
+          "ref": "L1"
+        },
+        {
+          "name": "el envío con guía emitida no vuelve a GUIDE_PENDING",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "PREPARING",
+          "actual": "GUIDE_PENDING con tracking LOGI-569889",
+          "ref": "L1"
+        },
+        {
+          "name": "[mi dominio] aun así el inventario se descontó una sola vez (physical 4, reserved 0)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 4,
+            "reserved": 0
+          },
+          "actual": {
+            "physical": 4,
+            "reserved": 0,
+            "minAvailable": 4,
+            "minReserved": 0
+          }
+        }
+      ],
+      "notes": [
+        "primer despacho: {\"http\":200,\"job\":{\"status\":\"SUCCESS\",\"last_error_sanitized\":\"\"},\"shipment\":{\"status\":\"PREPARING\",\"tracking_number\":\"LOGI-569889\",\"err\":\"\"}}",
+        "re-despacho (LogiExpress responde la misma guía, es idempotente): {\"http\":200,\"job\":{\"status\":\"DEAD_LETTER\",\"last_error_sanitized\":\"PROVIDER_TIMEOUT\"},\"shipment\":{\"status\":\"GUIDE_PENDING\",\"tracking_number\":\"LOGI-569889\",\"err\":\"duplicate key value violates unique constraint \\\"uq_tracking_events_event_id\\\"\"}}",
+        "Riesgo para inventario: si el worker cae entre el commit de la guía y fulfill(), el reintento del job muere aquí antes de llegar a fulfill() y esa orden queda sin OUTBOUND (reprocesable con POST /reservations/:id/fulfill; queda visible porque falta metadata.inventoryFulfillment)."
+      ],
+      "startedAt": "2026-09-24T00:27:45.450Z"
+    },
+    {
+      "id": "7a",
+      "title": "Devolución de 3 SKUs distintos: los 3 deben reingresar",
+      "owner": "Incidencias/devoluciones",
+      "ref": "D1 — incidents.service.ts processIncident: mismo Idempotency-Key para todos los ítems → solo se reingresa el primero",
+      "checks": [
+        {
+          "name": "SGO212-7A1-1B9CEB21 reingresa +1 en DC-01 (5 → 6)",
+          "pass": true,
+          "kind": "known-issue",
+          "expected": 6,
+          "actual": 6,
+          "ref": "D1"
+        },
+        {
+          "name": "SGO212-7A2-B503C03B reingresa +1 en DC-01 (5 → 6)",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": 6,
+          "actual": 5,
+          "ref": "D1"
+        },
+        {
+          "name": "SGO212-7A3-285AFC14 reingresa +1 en DC-01 (5 → 6)",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": 6,
+          "actual": 5,
+          "ref": "D1"
+        },
+        {
+          "name": "procesar una devolución de 3 ítems responde 2xx (no 500)",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "2xx",
+          "actual": "500 Internal Server Error (value too long for type character varying(100) en updateStatus)",
+          "ref": "D6"
+        },
+        {
+          "name": "inventoryMovementId registra 3 movimientos distintos",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "3 ids distintos",
+          "actual": [],
+          "ref": "D1"
+        },
+        {
+          "name": "la incidencia no se marca PROCESSED si faltó reingresar ítems",
+          "pass": true,
+          "kind": "known-issue",
+          "expected": "no PROCESSED con reingreso incompleto",
+          "actual": 500,
+          "ref": "D1"
+        }
+      ],
+      "notes": [
+        "incidencia INC-2026-00020: HTTP 500; en BD queda status=APPROVED, inventory_movement_id=NULL"
+      ],
+      "startedAt": "2026-09-24T00:28:20.146Z"
+    },
+    {
+      "id": "7b",
+      "title": "Procesar la misma devolución en paralelo / devolver el mismo ítem en paralelo",
+      "owner": "Incidencias/devoluciones",
+      "ref": "D3 — incidents.service.ts processIncident/createIncident: check-then-act sin lock → doble reingreso / devolución excedida",
+      "checks": [
+        {
+          "name": "una devolución de 1 unidad reingresa exactamente 1 aunque se procese en paralelo",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": 1,
+          "actual": 5,
+          "ref": "D3"
+        },
+        {
+          "name": "solo una de las llamadas concurrentes gana la transición a PROCESSED",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "1 éxito",
+          "actual": [
+            200,
+            200,
+            200,
+            200,
+            200
+          ],
+          "ref": "D3"
+        },
+        {
+          "name": "crear devoluciones concurrentes nunca responde 500",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "201 o 4xx",
+          "actual": "[500,500,201,400,201] (duplicate key incidents_incident_number_key)",
+          "ref": "D7"
+        },
+        {
+          "name": "no se aceptan más unidades devueltas que las compradas (máx. 1 devolución de 1 unidad)",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "<= 1",
+          "actual": "2 devoluciones aceptadas: [500,500,201,400,201]",
+          "ref": "D3"
+        }
+      ],
+      "notes": [
+        "5 POST /incidents/:id/process concurrentes (Idempotency-Key distintas): [200,200,200,200,200]"
+      ],
+      "startedAt": "2026-09-24T00:28:48.763Z"
+    },
+    {
+      "id": "7c",
+      "title": "Fallo después de reingresar + reintento no debe reingresar dos veces",
+      "owner": "Incidencias/devoluciones",
+      "ref": "D2 — incidents.service.ts processIncident: el reingreso ocurre antes de persistir el estado; si algo falla después, el reintento vuelve a sumar",
+      "checks": [
+        {
+          "name": "reintentar no vuelve a reingresar: cada SKU devuelto suma exactamente +1",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": {
+            "7C1": 1,
+            "7C2": 1,
+            "7C3": 1
+          },
+          "actual": {
+            "7C1": 3,
+            "7C2": 0,
+            "7C3": 0
+          },
+          "ref": "D2"
+        }
+      ],
+      "notes": [
+        "3 intentos de process sobre la misma devolución (el operador reintenta tras el 500): [{\"status\":500,\"physicalFirstSku\":6},{\"status\":500,\"physicalFirstSku\":7},{\"status\":500,\"physicalFirstSku\":8}]; estado en BD: APPROVED",
+        "Mecánica: incidents.service.ts:490-531 aplica createMovement ítem por ítem ANTES de la transacción que persiste status/inventory_movement_id; cualquier fallo posterior (aquí D6) deja el reingreso aplicado y sin registrar, y el reintento con otra Idempotency-Key lo repite."
+      ],
+      "startedAt": "2026-09-24T00:29:08.144Z"
+    },
+    {
+      "id": "7d",
+      "title": "Invariante global después de vender y devolver una orden NO despachada",
+      "owner": "Incidencias/devoluciones",
+      "ref": "D4 — incidents.service.ts: RETURN aceptado sobre órdenes no despachadas y reingreso a DC-01 por defecto",
+      "checks": [
+        {
+          "name": "una orden que nunca salió (PAID) no admite RETURN (debería ser cancelación)",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "rechazo 4xx",
+          "actual": 201,
+          "ref": "D4"
+        },
+        {
+          "name": "se puede indicar la ubicación de reingreso (locationId: \"STORE-20\")",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "2xx",
+          "actual": "400 [\"locationId must be a UUID\"]",
+          "ref": "D5"
+        },
+        {
+          "name": "physical total no cambia: la mercadería nunca salió, no hay nada que reingresar (5)",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": 5,
+          "actual": 7,
+          "ref": "D4"
+        },
+        {
+          "name": "si hubiera reingreso, vuelve a la ubicación de origen (STORE-20), no a DC-01 por defecto",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": "sin saldo en DC-01",
+          "actual": {
+            "physical": 2,
+            "reserved": 0
+          },
+          "ref": "D4"
+        },
+        {
+          "name": "reserved == unidades comprometidas de órdenes vigentes (la orden devuelta no retiene stock: 0)",
+          "pass": false,
+          "kind": "known-issue",
+          "expected": 0,
+          "actual": 2,
+          "ref": "D4"
+        }
+      ],
+      "notes": [
+        "venta de 2 unidades en STORE-20 (reserva 26f89078-5aa6-4777-bd61-6c408e83d63c CONSUMED); orden en estado PAID, nunca despachada. Saldo: {\"physical\":5,\"reserved\":2}",
+        "procesada sin locationId (estado PROCESSED); saldos: {\"DC-01\":{\"physical\":2,\"reserved\":0},\"STORE-20\":{\"physical\":5,\"reserved\":2}}",
+        "Misma familia que el hallazgo SGO2-9 de cancelación: ningún flujo posventa libera ni despacha la reserva CONSUMED; sus unidades quedan en reserved indefinidamente."
+      ],
+      "startedAt": "2026-09-24T00:29:47.707Z"
+    }
+  ]
+}

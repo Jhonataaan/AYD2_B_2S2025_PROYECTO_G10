@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { DataSource, type QueryRunner } from 'typeorm';
+import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 import type { ReservationStatus } from '@sgo/contracts';
 
 const UNIQUE_VIOLATION = '23505';
@@ -59,6 +59,30 @@ export interface ListReservationsQuery {
 export interface PaginatedReservationRecords {
   data: ReservationRecord[];
   meta: { page: number; limit: number; total: number; totalPages: number };
+}
+
+/** Exactamente uno de los dos actores: un usuario o un proceso del sistema. */
+export interface FulfillReservationParams {
+  actorId?: string;
+  actorSystem?: string;
+  correlationId: string;
+}
+
+export interface FulfilledMovement {
+  skuId: string;
+  skuCode: string;
+  locationId: string;
+  locationType: 'DC' | 'STORE';
+  quantity: number;
+  movementId: string;
+  physicalAfter: number;
+  reservedAfter: number;
+}
+
+export interface FulfillReservationResult {
+  reservationId: string;
+  alreadyFulfilled: boolean;
+  items: FulfilledMovement[];
 }
 
 interface ReservationRow {
@@ -412,6 +436,172 @@ export class ReservationsStore {
     const record = await this.getReservation(id);
     if (!record) throw new NotFoundException('La reserva no existe.');
     return record;
+  }
+
+  /**
+   * Salida física (OUTBOUND) de una reserva CONSUMED: descuenta physical y
+   * reserved a la vez en la ubicación asignada a cada ítem, y deja un
+   * movimiento auditable en inventory_movements. Idempotente por ítem vía
+   * `inventory_movements.idempotency_key` (`reservation-fulfill:<id>:<sku>`),
+   * sin columna nueva en reservations. `onMovement` corre dentro de la misma
+   * transacción (p. ej. para encolar el evento POS de una tienda).
+   */
+  async fulfillReservation(
+    id: string,
+    params: FulfillReservationParams,
+    onMovement?: (
+      manager: EntityManager,
+      movement: FulfilledMovement,
+    ) => Promise<void>,
+  ): Promise<FulfillReservationResult> {
+    if (!params.actorId && !params.actorSystem) {
+      throw new BadRequestException(
+        'Se requiere un actor (usuario o sistema) para despachar inventario.',
+      );
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    const fulfilled: FulfilledMovement[] = [];
+    let alreadyFulfilled = true;
+
+    try {
+      // Mismo orden de locking que consume/release: primero la fila de la
+      // reserva, luego los saldos ascendente por sku_id.
+      const [row]: ReservationRow[] = await queryRunner.query(
+        `SELECT * FROM "inventory"."reservations" WHERE "id" = $1 FOR UPDATE;`,
+        [id],
+      );
+      if (!row) {
+        throw new NotFoundException('La reserva no existe.');
+      }
+      if (row.status !== 'CONSUMED') {
+        throw new ConflictException(
+          `Solo una reserva CONSUMED puede despacharse; estado actual ${row.status} (RESERVATION_NOT_CONSUMED).`,
+        );
+      }
+
+      const items: Array<{
+        sku_id: string;
+        sku_code: string;
+        location_id: string;
+        location_type: 'DC' | 'STORE';
+        quantity: number;
+      }> = await queryRunner.query(
+        `SELECT ri."sku_id", s."code" AS sku_code, ri."location_id",
+                l."type" AS location_type, ri."quantity"
+         FROM "inventory"."reservation_items" ri
+         INNER JOIN "catalog"."skus" s ON s."id" = ri."sku_id"
+         INNER JOIN "inventory"."locations" l ON l."id" = ri."location_id"
+         WHERE ri."reservation_id" = $1
+         ORDER BY ri."sku_id" ASC;`,
+        [id],
+      );
+
+      for (const item of items) {
+        const idempotencyKey = `reservation-fulfill:${id}:${item.sku_id}`;
+        const [previous]: Array<{
+          id: string;
+          physical_after: number;
+          reserved_after: number;
+        }> = await queryRunner.query(
+          `SELECT "id", "physical_after", "reserved_after"
+           FROM "inventory"."inventory_movements"
+           WHERE "idempotency_key" = $1 LIMIT 1;`,
+          [idempotencyKey],
+        );
+        if (previous) {
+          fulfilled.push({
+            skuId: item.sku_id,
+            skuCode: item.sku_code,
+            locationId: item.location_id,
+            locationType: item.location_type,
+            quantity: item.quantity,
+            movementId: previous.id,
+            physicalAfter: previous.physical_after,
+            reservedAfter: previous.reserved_after,
+          });
+          continue;
+        }
+        alreadyFulfilled = false;
+
+        const [balance]: Array<{ physical: number; reserved: number }> =
+          await queryRunner.query(
+            `SELECT "physical", "reserved" FROM "inventory"."inventory_balances"
+             WHERE "sku_id" = $1 AND "location_id" = $2
+             FOR UPDATE;`,
+            [item.sku_id, item.location_id],
+          );
+        if (
+          !balance ||
+          balance.reserved < item.quantity ||
+          balance.physical < item.quantity
+        ) {
+          throw new ConflictException(
+            `El saldo de ${item.sku_code} en ${item.location_id} no cubre la reserva a despachar (FULFILLMENT_BALANCE_MISMATCH).`,
+          );
+        }
+
+        const physicalAfter = balance.physical - item.quantity;
+        const reservedAfter = balance.reserved - item.quantity;
+
+        await queryRunner.query(
+          `UPDATE "inventory"."inventory_balances"
+           SET "physical" = $1, "reserved" = $2, "updated_at" = now()
+           WHERE "sku_id" = $3 AND "location_id" = $4;`,
+          [physicalAfter, reservedAfter, item.sku_id, item.location_id],
+        );
+
+        const [movement]: Array<{ id: string }> = await queryRunner.query(
+          `INSERT INTO "inventory"."inventory_movements" (
+             "sku_id", "location_id", "type", "quantity", "reason",
+             "actor_user_id", "actor_system", "correlation_id", "idempotency_key",
+             "physical_after", "reserved_after"
+           ) VALUES ($1, $2, 'OUTBOUND', $3, $4, $5, $6, $7, $8, $9, $10)
+           RETURNING "id";`,
+          [
+            item.sku_id,
+            item.location_id,
+            -item.quantity,
+            `Despacho de reserva ${id}`,
+            params.actorId ?? null,
+            params.actorSystem ?? null,
+            params.correlationId,
+            idempotencyKey,
+            physicalAfter,
+            reservedAfter,
+          ],
+        );
+
+        const record: FulfilledMovement = {
+          skuId: item.sku_id,
+          skuCode: item.sku_code,
+          locationId: item.location_id,
+          locationType: item.location_type,
+          quantity: item.quantity,
+          movementId: movement.id,
+          physicalAfter,
+          reservedAfter,
+        };
+        if (onMovement) {
+          await onMovement(queryRunner.manager, record);
+        }
+        fulfilled.push(record);
+      }
+
+      await queryRunner.commitTransaction();
+    } catch (error) {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+
+    return { reservationId: id, alreadyFulfilled, items: fulfilled };
   }
 
   /** Barrido idempotente del worker: expira reservas ACTIVE vencidas en lotes cortos. */

@@ -22,6 +22,7 @@ import { CreatePosDeliveryTables1789004200000 } from './1789004200000-create-pos
 import { CreateErpExportTables1789004300000 } from './1789004300000-create-erp-export-tables.js';
 import { CreateIncidentTables1789004400000 } from './1789004400000-create-incident-tables.js';
 import { CreateShipmentTables1789004400000 } from './1789004400000-create-shipment-tables.js';
+import { AllowSystemInventoryMovements1789004500000 } from './1789004500000-allow-system-inventory-movements.js';
 
 export const MODULE_MIGRATIONS = [
   CreateModuleSchemas1789002602325,
@@ -47,6 +48,7 @@ export const MODULE_MIGRATIONS = [
   CreateErpExportTables1789004300000,
   CreateIncidentTables1789004400000,
   CreateShipmentTables1789004400000,
+  AllowSystemInventoryMovements1789004500000,
 ];
 
 export {
@@ -73,4 +75,5 @@ export {
   CreateErpExportTables1789004300000,
   CreateIncidentTables1789004400000,
   CreateShipmentTables1789004400000,
+  AllowSystemInventoryMovements1789004500000,
 };

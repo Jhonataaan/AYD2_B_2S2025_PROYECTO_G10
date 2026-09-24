@@ -157,3 +157,125 @@ Es una columna vertical de secciones fijas (balance, historial de movimientos), 
 
 1. Igual que con reservas, valga la pena verificar si algún otro flujo nuevo del equipo también usa `user.customerId` donde correspondía `user.id` (o viceversa) — no aplica directamente a este ticket (no hay concepto de cliente aquí), pero lo dejo como recordatorio recurrente tras el bug de la sesión anterior.
 2. `POST /stores/:storeId/events` no requiere autenticación del lado del simulador (es un actor externo simulado) — confirmar que la red interna de Docker (`internal`, sin exponer el puerto del simulador al host salvo por el proxy) sigue siendo el único control de acceso, como ya es el caso para PayKlik/SAT/LogiExpress.
+
+## 9. Reconocimiento y hallazgos — sesión SGO2-12 (2026-09-23)
+
+Rama `feature/sgo2-validar-concurrencia`, igual a `origin/develop` (`17a04fb`), que ya trae el lote de logística/envíos (`shipments`, `shipment-origin-resolver.service.ts`) y el de incidencias/devoluciones (`incidents`). Todo lo de esta sección se verificó leyendo el código **y** reproduciéndolo contra el stack real de `docker compose` (2 réplicas de API detrás de nginx, worker, POS Simulator, Postgres 17). La evidencia está en `docs/fase2/evidencia/sgo2-12/`.
+
+### 9.0 Prioridad de los hallazgos
+
+| # | Hallazgo | Dueño | Severidad | Estado |
+|---|---|---|---|---|
+| 1 | **GAP-OUTBOUND: nadie genera el OUTBOUND al despachar** | Logística (conectar) · Javier (capacidad) | **CRÍTICO · URGENTE** | **DELIVERY conectado** (§9.5, con aprobación del equipo). **PICKUP sigue abierto** |
+| 2 | D1 + D6 + D2: una devolución de 3+ ítems reingresa solo el 1.º, responde 500 y cada reintento vuelve a sumarlo | Incidencias | Crítico | Reportar, no corregido |
+| 3 | D3: `process` concurrente reingresa N veces | Incidencias | Alto | Reportar, no corregido |
+| 4 | D4: RETURN sobre órdenes no despachadas infla `physical` y deja `reserved` retenido | Incidencias | Alto | Reportar, no corregido |
+| 5 | D5: `locationId` exige UUID (no se puede elegir dónde reingresa) | Incidencias | Medio | Reportar, no corregido |
+| 6 | D7: número de incidencia no seguro en concurrencia → 500 | Incidencias | Medio | Reportar, no corregido |
+| 7 | Reservas fantasma al cancelar una orden pagada (§6 punto 7, SGO2-9) | Órdenes/Pagos | Alto | Ya anotado; **por debajo** del GAP |
+| 8 | H1/H2: el resolver de origen de envío lee inventario fuera de transacción y no se amarra a la ubicación de la reserva | Logística | Medio | Reportar, no corregido |
+| 9 | L1: re-despachar un envío que ya tiene guía termina en DEAD_LETTER (duplicate key en `tracking_events` clasificado como `PROVIDER_TIMEOUT`) | Logística | Medio (alto para inventario, ver §9.5) | Reportar, no corregido |
+
+El GAP va por encima de la cancelación porque afecta **cada venta exitosa**, no solo las canceladas.
+
+### 9.1 CRÍTICO / URGENTE — GAP-OUTBOUND: ninguna venta descuenta `physical` nunca
+
+**Decisión confirmada (H3):** `consume()` se queda como está. "Reservado" significa comprometido pero no despachado. El descuento físico real (OUTBOUND) corresponde al **despacho**, no al pago/checkout.
+
+**El vacío:** busqué en `apps/` y `libs/` y ningún flujo convierte una reserva `CONSUMED` en OUTBOUND. `shipments.service.ts` crea el envío y `shipment-dispatch.handler.ts` emite la guía con LogiExpress, pero ninguno toca `inventory_balances`. `InventoryService.createMovement()` solo se invoca desde el panel o la API manual.
+
+**Efecto acumulativo, medido contra el stack real** (`report-cross-module-findings.mjs`, escenario GAP):
+
+1. Cada venta hace `reserved += q` y `physical` no cambia. Con el volumen, `reserved` crece sin límite y `physical` deja de representar lo que hay en bodega: el panel `/operations/inventory` muestra unidades que ya salieron.
+2. En el caso puro, `available = physical - reserved` sigue saliendo numéricamente bien, porque ambos están inflados por la misma cantidad. **El colapso de `available` hacia cero ocurre en cuanto alguien intenta reconciliar el stock real**, que es exactamente lo que haría inventario o logística durante la demo al ver números raros:
+   - **Registrar a mano el OUTBOUND del despacho** (la única herramienta disponible hoy): baja `physical` y `reserved` sigue igual, así que cada venta se descuenta **dos veces** de `available`. Medido: 10 unidades, 3 vendidas y despachadas, OUTBOUND manual de 3 → `available = 4` en vez de 7. Con suficientes ventas de prueba, `available` llega a 0 y se rechazan reservas (`INSUFFICIENT_STOCK`) aunque haya stock real.
+   - **Ajustar al conteo físico real cuando se despachó todo lo vendido:** es imposible. `createMovement` rechaza con `409 INSUFFICIENT_PHYSICAL_STOCK` porque `physical < reserved` está prohibido y `reserved` nunca bajó. Medido: 4 unidades, 4 vendidas, ajuste −4 → 409.
+3. Los eventos POS de SGO2-11 nunca reciben la salida física de una venta despachada desde tienda. El POS de cada tienda sigue viendo el stock previo a la venta.
+
+**Riesgo de demo:** con decenas de ventas de prueba, `reserved` y `physical` inflados se ven en el panel. El primer "arreglo manual" hunde `available` y bloquea nuevas compras.
+
+**Lo que hice en mi módulo (sin conectarlo a logística):**
+
+- **Puerto nuevo** `InventoryFulfillmentPort.fulfill(reservationId, context)`, en `backend/libs/contracts/src/inventory/inventory-fulfillment.port.ts` (token `INVENTORY_FULFILLMENT_PORT`). Es separado de `InventoryReservationPort` a propósito: ese puerto está congelado para Órdenes/checkout (con fakes), y agregarle un método rompería a sus implementadores.
+- **Lógica** en `ReservationsStore.fulfillReservation()` (`backend/libs/reservations/src/reservations.store.ts`), con el mismo locking que `consume`/`release`: primero `SELECT ... FOR UPDATE` de la fila de la reserva, luego `FOR UPDATE` de cada saldo en orden ascendente por `sku_id`. En una sola transacción hace `physical -= q` **y** `reserved -= q` en la ubicación que asignó la reserva, e inserta un movimiento `OUTBOUND` auditable (actor, correlationId, `physical_after`/`reserved_after`). Solo acepta reservas `CONSUMED` (`409 RESERVATION_NOT_CONSUMED` en otro caso). Es idempotente por ítem con `inventory_movements.idempotency_key = reservation-fulfill:<reservationId>:<skuId>` (UNIQUE ya existente), **sin migración nueva**. Llamarla de nuevo devuelve `alreadyFulfilled: true` sin descontar otra vez.
+- **Adaptador** `InventoryFulfillmentAdapter` (`backend/apps/api/src/reservations/infrastructure/adapters/inventory-fulfillment.adapter.ts`), registrado y exportado por `ReservationsModule`. Si el ítem sale de una `STORE-XX`, encola el evento POS OUTBOUND (Outbox + `pos_deliveries`) dentro de la misma transacción, con el mismo criterio que `createMovement`.
+- **Endpoint** `POST /reservations/:id/fulfill` (roles `INVENTORY`, `LOGISTICS`, `ADMIN`) para operación manual y pruebas.
+- **Integración:** hecha en SGO2-12 con aprobación explícita del equipo; ver §9.5.
+
+### 9.2 Incidencias/devoluciones — bugs de otro compañero (no tocados)
+
+Todos se reprodujeron contra el stack real con órdenes fixture insertadas en `orders.*`. No hay datos de otros usuarios involucrados. Ninguno libera ni despacha la reserva `CONSUMED` de la orden devuelta; ese es el primo del hallazgo SGO2-9 de cancelación.
+
+**D1 — Solo se reingresa el primer ítem de una devolución multi-ítem.**
+- Dónde: `apps/api/src/incidents/application/incidents.service.ts:501-519` y `apps/api/src/inventory/application/inventory.service.ts:230-235`.
+- Mecánica: el loop llama `createMovement()` por cada ítem con el **mismo** `context` y el mismo `Idempotency-Key`. `createMovement` busca primero un movimiento con esa llave; desde el segundo ítem encuentra el del primero y lo devuelve sin tocar stock.
+- Reproducción (7a): devolución de 3 SKUs × 1 unidad → SKU1 5→6, SKU2 5→5, SKU3 5→5.
+- Sugerencia (no aplicada): derivar una llave por ítem, por ejemplo `${key}:${orderItemId}`.
+
+**D6 — `inventory_movement_id VARCHAR(100)` no cabe con 3+ ítems → 500 después de reingresar.**
+- Dónde: `libs/database/src/migrations/1789004400000-create-incident-tables.ts:21` y `incidents.service.ts:521-523`.
+- Mecánica: se guarda `movementIds.join(',')`. Tres UUID con dos comas son 110 caracteres, y `updateStatus` falla con `value too long for type character varying(100)`. Pasa también con 3 ids distintos, así que no desaparece al corregir D1.
+- Reproducción (7a): `POST /incidents/:id/process` → 500. La incidencia queda `APPROVED`, con el stock del ítem 1 ya aplicado e `inventory_movement_id` NULL.
+
+**D2 — El reingreso ocurre antes de persistir el estado; cada reintento lo repite.**
+- Dónde: `incidents.service.ts:490-531` (reingreso, fuera de transacción) frente a `:538-577` (transacción que guarda status e `inventoryMovementId`).
+- Mecánica: si cualquier cosa falla después de reingresar (hoy siempre D6 con 3+ ítems), el stock queda sumado y sin registrar. El operador reintenta con otra `Idempotency-Key` y se vuelve a sumar.
+- Reproducción (7c): 3 intentos de `process` sobre la misma devolución → SKU1 5→6→7→8 (tres respuestas 500).
+- Sugerencia (no aplicada): llave determinista por incidencia e ítem, y reingreso dentro de la misma transacción que el cambio de estado.
+
+**D3 — Check-then-act sin lock en `processIncident` y `createIncident`.**
+- Dónde: `incidents.service.ts:432-445` (estado leído con `findById` sin `FOR UPDATE`) y `:169-175` (`getReturnedQuantityForOrderItem` sin lock).
+- Reproducción (7b): 5 `process` concurrentes sobre una devolución de 1 unidad → los 5 responden 200 y el stock sube **+5**. En la creación, varias devoluciones simultáneas del mismo ítem (cantidad comprada 1) pueden pasar la validación; en algunas corridas se aceptaron 2. En otras lo tapa D7, porque esas solicitudes mueren con 500.
+- Sugerencia (no aplicada): `SELECT ... FOR UPDATE` de la incidencia (o `UPDATE ... WHERE status IN (...) RETURNING`) antes de compensar, y lock de la orden al validar cantidades.
+
+**D4 — RETURN aceptado sobre órdenes no despachadas; reingreso a `DC-01` por defecto; `reserved` queda retenido.**
+- Dónde: `incidents.service.ts:89-95` (`PAID`/`CONFIRMED`/`PREPARING` son elegibles para RETURN) y `:499` (`dto.locationId || 'DC-01'`).
+- Reproducción (7d): venta de 2 unidades en STORE-20 (reserva `CONSUMED`) y orden `PAID` nunca despachada. El RETURN se acepta (201) y se procesa. Resultado: `physical` total 5→7 (la mercadería nunca salió), las 2 unidades aparecen en `DC-01` (otra ubicación), y `reserved` en STORE-20 sigue en 2 para siempre.
+- Nota: una orden no despachada debería ir por cancelación y `release()` de su reserva, no por devolución.
+
+**D5 — `ProcessIncidentDto.locationId` exige `@IsUUID()`, pero las ubicaciones son códigos.**
+- Dónde: `libs/contracts/src/incidents/incident.contracts.ts:108`.
+- Reproducción (7d): `process` con `{ locationId: 'STORE-20' }` → `400 locationId must be a UUID`. No hay forma de elegir dónde reingresa; siempre cae en `DC-01`, lo que agrava D4.
+
+**D7 — `generateNextIncidentNumber` no es seguro en concurrencia.**
+- Dónde: `apps/api/src/incidents/infrastructure/persistence/incidents.repository.ts:37-45` (`COUNT(*) + 1` fuera de la transacción del INSERT).
+- Reproducción (7b): 5 creaciones simultáneas → 4 responden `500 duplicate key incidents_incident_number_key`.
+- Sugerencia (no aplicada): secuencia de Postgres o reintento ante el `23505`.
+
+### 9.3 Logística — `shipment-origin-resolver.service.ts` (no tocado)
+
+- **H1:** `resolveOrigin()` lee `inventory_balances` con `this.dataSource.query()`, otra conexión del pool fuera de la transacción del envío (`shipment-origin-resolver.service.ts:117-122`, invocado desde `shipments.service.ts:141`). **No interfiere** con el `FOR UPDATE` de reservas/inventario: en PostgreSQL una lectura MVCC no bloquea ni espera a un `FOR UPDATE`. El riesgo es otro: decide sobre una foto que puede cambiar en el momento, sin bloquear ni comprometer nada. Dos envíos simultáneos pueden elegir el mismo origen con el mismo stock.
+- **H2:** el origen elegido no se amarra a la ubicación de la reserva (`reservation_items.location_id`). Por el GAP, las unidades de la propia orden cuentan como `reserved`, así que el resolver puede elegir otra ubicación distinta de donde están comprometidas. Si logística conecta `fulfill()`, este queda como el punto a coordinar: `fulfill()` descuenta en la ubicación de la reserva, no en la que eligió el resolver.
+
+### 9.4 Suites de validación SGO2-12
+
+| Comando (desde `Fase2/`, con `docker compose up -d --build`) | Qué valida | Salida |
+|---|---|---|
+| `node scripts/validate-sgo2-domain.mjs` | Escenarios 1-6, **solo mi dominio** | `0` dominio sano · `1` invariante rota · `2` infraestructura |
+| `node scripts/report-cross-module-findings.mjs` | GAP + 7a-7d (D1-D7) | `10` known issues reproducidos (esperado hoy) · `0` todos corregidos · `1` falló `fulfill()` (regresión mía) · `2` infraestructura |
+
+Evidencia: `docs/fase2/evidencia/sgo2-12/<reporte>-<timestamp>.{json,txt}` más la copia `<reporte>-latest.{json,txt}`, lista para bitácora/DDA. Ambos scripts crean un SKU aislado por escenario (sin tocar el catálogo real) y restauran el worker y los escenarios del POS Simulator al terminar.
+
+### 9.5 Conexión de `fulfill()` al despacho real (SGO2-12, aprobada por el equipo)
+
+**Dónde:** `backend/apps/worker/src/logistics/shipment-dispatch.handler.ts`, rama `result.status === 'CREATED'`, **justo después** de que se confirma la transacción que pasa el envío a `PREPARING` y registra el tracking event. Es una llamada a un método privado nuevo, `fulfillDispatchedInventory(payload)`. Más allá de eso, el handler solo cambia en un parámetro del constructor (`@Inject(INVENTORY_FULFILLMENT_PORT)`). `logistics-worker.module.ts` importa `InventoryFulfillmentModule`. No se reestructuró nada más del handler.
+
+**Por qué en proceso y no por HTTP:** el handler corre en el worker, el mismo monorepo y la misma base de datos que la API. Llamar al puerto en proceso:
+- evita darle al worker credenciales o un JWT de servicio que hoy no existen;
+- no añade un salto de red con sus propios timeouts;
+- deja el OUTBOUND con el mismo locking y la misma transacción que cualquier otra operación de reservas.
+
+Para que el worker pudiera usarlo, el adaptador se movió de `apps/api` a `libs/reservations` (`InventoryFulfillmentAdapter` e `InventoryFulfillmentModule`). La API lo reutiliza para `POST /reservations/:id/fulfill`.
+
+**Actor del movimiento:** el worker no tiene usuario. La migración `1789004500000-allow-system-inventory-movements.ts` hace nullable `inventory_movements.actor_user_id`, agrega `actor_system` y un CHECK que exige uno de los dos. El OUTBOUND del despacho queda con `actor_system = 'worker:shipment-dispatch'`. Descarté crear un usuario "sistema" en `identity`, que es de otro módulo.
+
+**Manejo de fallos (nunca rompe ni bloquea el despacho):** la guía ya se emitió cuando se llama `fulfill()`, así que un fallo de inventario no relanza ni reintenta el job. El resultado queda auditado en `logistics.shipments.metadata.inventoryFulfillment`, el mismo mecanismo `jsonb_set` que el handler ya usa para `lastDispatchError`, más un log `error`. Los valores posibles de `status` son `FULFILLED`, `ALREADY_FULFILLED`, `SKIPPED_NO_RESERVATION` y `FAILED`, este último con `error` y `reservationId`. Un `FAILED` se reprocesa a mano con `POST /reservations/:id/fulfill`.
+
+**Idempotencia (respuesta al reintento):** `fulfillReservation()` **no** introduce un estado `FULFILLED`. `reservations.status` tiene un CHECK con `ACTIVE/CONSUMED/RELEASED/EXPIRED` y la reserva sigue en `CONSUMED`. La marca de "ya despachada" es la existencia de un movimiento con `inventory_movements.idempotency_key = 'reservation-fulfill:<reservationId>:<skuId>'`, columna con UNIQUE desde SGO2-8. Por eso no hizo falta migración para la idempotencia (la migración de §9.5 es solo por el actor de sistema). Todo corre bajo `SELECT ... FOR UPDATE` de la fila de la reserva, así que dos llamadas concurrentes se serializan y la segunda ya ve el movimiento. **Una segunda llamada es un no-op controlado, no un error:** responde 200 `alreadyFulfilled: true` con los mismos `movementId`, sin descontar de nuevo. El handler lo registra como `ALREADY_FULFILLED`.
+
+**Lo que sigue abierto:**
+- **PICKUP:** las órdenes de recogida en tienda no pasan por este handler. Pasan a `PREPARING` directo en `shipments.service.ts` y en `invoice-generation.handler.ts`, que no invocan `fulfill()`, así que siguen sin OUTBOUND. Queda para coordinar con logística y facturación.
+- **L1 (logística):** si el job de despacho se re-ejecuta para un envío que ya tiene guía (por reintento tras caída o `POST /shipments/:id/retry` tras una incidencia), LogiExpress devuelve la misma guía (es idempotente). El `INSERT` de `EVT-GUIDE-<extId>` choca con `uq_tracking_events_event_id`, el `catch` general lo trata como timeout (`PROVIDER_TIMEOUT`) y tras 5 intentos queda en DEAD_LETTER con el envío en `GUIDE_PENDING`. Para inventario, el riesgo es este: si el worker cae entre el commit de la guía y `fulfill()`, el reintento nunca llega a `fulfill()`. Queda detectable (envío sin `metadata.inventoryFulfillment`) y reprocesable con `POST /reservations/:id/fulfill`.
+- **H2:** `fulfill()` descuenta en la ubicación de la **reserva**, que puede no coincidir con el `origin_location_id` que eligió el resolver del envío.
+
+**Validación:** E7 de `validate-sgo2-domain.mjs` recorre el flujo real: `POST /shipments/:id/retry` (API) → job `SHIPMENT_DISPATCH` en el Outbox → dispatcher del worker → handler → LogiExpress Simulator → `fulfill()`. Verifica que `physical` y `reserved` bajen como resultado de ese flujo, que un re-despacho no descuente dos veces y que un `fulfill()` fallido no bloquee el despacho y quede auditado. El caso L1 queda como known issue en `report-cross-module-findings.mjs`.

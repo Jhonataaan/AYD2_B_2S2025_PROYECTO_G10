@@ -1,0 +1,1229 @@
+{
+  "report": "sgo2-domain-validation",
+  "startedAt": "2026-09-24T00:22:25.387Z",
+  "finishedAt": "2026-09-24T00:26:47.518Z",
+  "meta": {
+    "baseUrl": "http://localhost:8080/api",
+    "suite": "SGO2-12 suite principal (dominio inventario/reservas/POS)"
+  },
+  "summary": {
+    "exitCode": 0,
+    "exitMeaning": "dominio sano",
+    "headline": "VERDE — 65/65 verificaciones en 7 escenarios; cero sobreventa, cero saldos negativos, cero duplicados lógicos POS.",
+    "failed": []
+  },
+  "scenarios": [
+    {
+      "id": "E1",
+      "title": "100 clientes compiten por 10 unidades",
+      "checks": [
+        {
+          "name": "exactamente 10 reservas aceptadas (una por unidad)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 10,
+          "actual": 10
+        },
+        {
+          "name": "las 90 restantes se rechazan con 409 INSUFFICIENT_STOCK",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "90 x 409 INSUFFICIENT_STOCK",
+          "actual": {
+            "rejected": 90,
+            "otherErrors": []
+          }
+        },
+        {
+          "name": "cero sobreventa: reserved == 10 == physical",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 10,
+            "reserved": 10
+          },
+          "actual": {
+            "physical": 10,
+            "reserved": 10,
+            "minAvailable": 0,
+            "minReserved": 10
+          }
+        },
+        {
+          "name": "ningún saldo negativo (available >= 0 en toda ubicación)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": ">= 0",
+          "actual": {
+            "physical": 10,
+            "reserved": 10,
+            "minAvailable": 0,
+            "minReserved": 10
+          }
+        },
+        {
+          "name": "reservation_items ACTIVE suman exactamente 10 en 10 reservas distintas",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "q": 10,
+            "n": 10
+          },
+          "actual": {
+            "q": "10",
+            "n": "10"
+          }
+        },
+        {
+          "name": "todas las aceptadas quedaron en la única ubicación con stock",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "STORE-05"
+        }
+      ],
+      "notes": [
+        "SKU aislado SGO212-E1-EE34A6A7: 10 unidades solo en STORE-05; 100 POST /reservations concurrentes de 1 unidad."
+      ],
+      "startedAt": "2026-09-24T00:22:33.077Z"
+    },
+    {
+      "id": "E2",
+      "title": "Expiración y consumo simultáneos",
+      "checks": [
+        {
+          "name": "cada reserva terminó en un único estado terminal (ninguna ACTIVE)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "CONSUMED|RELEASED|EXPIRED",
+          "actual": {
+            "5d6d0194-8936-4713-b350-abf76997c6ed": "CONSUMED",
+            "caf296a8-60da-4be2-8b56-ba0ae41c4c75": "CONSUMED",
+            "d8966abf-a2a9-471e-9a48-652d885c8159": "CONSUMED",
+            "fbfa924d-b42a-42fa-9b90-79e5855c56a8": "CONSUMED",
+            "be52b7ea-e05d-49af-99a2-e8dc0e71f756": "CONSUMED",
+            "d360058b-49a7-4149-872f-b94bfbd5151f": "CONSUMED",
+            "963efef6-b1c1-45e8-822f-c81b2adabbac": "EXPIRED",
+            "6c525e23-71ca-4809-be69-b668315f892b": "EXPIRED",
+            "9bd8f3e0-3ebf-4744-916d-82fca8f13bf0": "EXPIRED",
+            "453031c8-f5d6-4aeb-be0c-12fd3cd4af0d": "EXPIRED",
+            "f2833d15-ac1e-4154-863f-bed47e2bd2e7": "EXPIRED",
+            "903999a1-1e75-4174-8da0-8a9a15ec6aef": "EXPIRED"
+          }
+        },
+        {
+          "name": "nunca hay dos ganadores: consume OK ⇔ estado final CONSUMED, y consume/release no ganan ambos",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 0,
+          "actual": []
+        },
+        {
+          "name": "solo respuestas 200 o 409 (sin 5xx bajo la carrera)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "200|409",
+          "actual": []
+        },
+        {
+          "name": "reserved == unidades CONSUMED (lo liberado/expirado se devolvió exactamente una vez)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 6,
+          "actual": 6
+        },
+        {
+          "name": "physical intacto (20) y sin saldos negativos",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 20
+          },
+          "actual": {
+            "physical": 20,
+            "reserved": 6,
+            "minAvailable": 14,
+            "minReserved": 6
+          }
+        }
+      ],
+      "notes": [
+        "12 reservas de 1 unidad con expires_at = now()+2s; por cada una se disparan 2 consume + 1 release concurrentes, escalonados para cruzar el vencimiento.",
+        "resultado de la carrera: {\"CONSUMED\":6,\"EXPIRED\":6}"
+      ],
+      "startedAt": "2026-09-24T00:22:56.245Z"
+    },
+    {
+      "id": "E3",
+      "title": "Reinicio del worker con reservas vencidas",
+      "checks": [
+        {
+          "name": "con el worker caído siguen ACTIVE y reserved == 5 (nadie las expiró a medias)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "ACTIVE x5, reserved 5",
+          "actual": {
+            "whileDown": [
+              {
+                "status": "ACTIVE",
+                "n": "5"
+              }
+            ],
+            "reserved": 5
+          }
+        },
+        {
+          "name": "tras reiniciar, el worker expira las 5 reservas vencidas",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "EXPIRED x5",
+          "actual": [
+            {
+              "status": "EXPIRED",
+              "n": "5"
+            }
+          ]
+        },
+        {
+          "name": "el stock reservado se devolvió exactamente una vez (reserved 0, physical 5)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 5,
+            "reserved": 0
+          },
+          "actual": {
+            "physical": 5,
+            "reserved": 0,
+            "minAvailable": 5,
+            "minReserved": 0
+          }
+        },
+        {
+          "name": "release repetido sobre reservas ya EXPIRED es no-op (200) y reserved no queda negativo",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "releases": "200 x5",
+            "reserved": 0
+          },
+          "actual": {
+            "releases": [
+              200,
+              200,
+              200,
+              200,
+              200
+            ],
+            "reserved": 0
+          }
+        }
+      ],
+      "notes": [
+        "worker detenido; 5 reservas creadas y vencidas hace 1 minuto.",
+        "worker reiniciado; esperando su barrido (intervalo por defecto 15 s)."
+      ],
+      "startedAt": "2026-09-24T00:23:24.268Z"
+    },
+    {
+      "id": "E4",
+      "title": "Eventos a 32 tiendas con una desconectada (STORE-17 OFFLINE)",
+      "checks": [
+        {
+          "name": "los 32 movimientos se registran (201), incluida la tienda caída: la venta no se bloquea",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "201 x32",
+          "actual": []
+        },
+        {
+          "name": "el movimiento en STORE-17 no espera al POS caído (< 3 s)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "< 3000 ms",
+          "actual": "1242 ms"
+        },
+        {
+          "name": "exactamente una entrega lógica por tienda (32 registros, ninguno duplicado)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "32 x 1",
+          "actual": {
+            "STORE-08": 1,
+            "STORE-23": 1,
+            "STORE-04": 1,
+            "STORE-20": 1,
+            "STORE-19": 1,
+            "STORE-31": 1,
+            "STORE-07": 1,
+            "STORE-01": 1,
+            "STORE-28": 1,
+            "STORE-02": 1,
+            "STORE-10": 1,
+            "STORE-17": 1,
+            "STORE-03": 1,
+            "STORE-22": 1,
+            "STORE-25": 1,
+            "STORE-05": 1,
+            "STORE-26": 1,
+            "STORE-18": 1,
+            "STORE-32": 1,
+            "STORE-09": 1,
+            "STORE-15": 1,
+            "STORE-27": 1,
+            "STORE-11": 1,
+            "STORE-12": 1,
+            "STORE-29": 1,
+            "STORE-13": 1,
+            "STORE-24": 1,
+            "STORE-14": 1,
+            "STORE-30": 1,
+            "STORE-21": 1,
+            "STORE-06": 1,
+            "STORE-16": 1
+          }
+        },
+        {
+          "name": "las 31 tiendas sanas reciben el evento con ACK real del simulador",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "31 x SUCCESS/ack",
+          "actual": []
+        },
+        {
+          "name": "STORE-17 queda en reintento/DEAD_LETTER, nunca SUCCESS mientras está caída",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "RETRY_SCHEDULED|PENDING|PROCESSING|DEAD_LETTER",
+          "actual": [
+            {
+              "store_id": "STORE-17",
+              "status": "RETRY_SCHEDULED",
+              "ack": "f"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "32 movimientos INBOUND concurrentes (uno por tienda) en 1692 ms.",
+        "STORE-17 restaurada a SUCCESS al terminar."
+      ],
+      "startedAt": "2026-09-24T00:24:38.074Z"
+    },
+    {
+      "id": "E5",
+      "title": "Reenvío del mismo eventId",
+      "checks": [
+        {
+          "name": "las 10 solicitudes responden OK con el mismo movimiento",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "1 movimiento",
+          "actual": {
+            "statuses": [
+              201,
+              201,
+              201,
+              201,
+              201,
+              201,
+              201,
+              201,
+              201,
+              201
+            ],
+            "distinct": [
+              "354716a9-b66f-43c2-8616-754ac95885f1"
+            ]
+          }
+        },
+        {
+          "name": "el reenvío tardío devuelve el mismo movimiento (no crea otro)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "354716a9-b66f-43c2-8616-754ac95885f1",
+          "actual": "354716a9-b66f-43c2-8616-754ac95885f1"
+        },
+        {
+          "name": "un solo movimiento, una sola entrega POS y un solo job Outbox para el evento",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "1/1/1",
+          "actual": {
+            "movements": "1",
+            "deliveries": "1",
+            "jobs": "1"
+          }
+        },
+        {
+          "name": "el stock sube exactamente 1 (no 10 ni 11)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "name": "la entrega llegó al simulador (SUCCESS)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "SUCCESS",
+          "actual": "SUCCESS"
+        },
+        {
+          "name": "el POS Simulator registra el eventId exactamente una vez (cero duplicados lógicos)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 1,
+          "actual": 1
+        }
+      ],
+      "notes": [
+        "10 POST /inventory/movements concurrentes con la misma Idempotency-Key (mismo evento de origen)."
+      ],
+      "startedAt": "2026-09-24T00:25:01.595Z"
+    },
+    {
+      "id": "E7",
+      "title": "Despacho real vía shipment-dispatch.handler → fulfill() (OUTBOUND)",
+      "checks": [
+        {
+          "name": "el despacho real emite la guía y el envío pasa a PREPARING",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "PREPARING",
+          "actual": "PREPARING"
+        },
+        {
+          "name": "el handler descontó la reserva de ESA orden (metadata FULFILLED)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "status": "FULFILLED",
+            "reservationId": "7b8cae16-9706-4e1e-92d8-bf1e75ab67b0"
+          },
+          "actual": {
+            "at": "2026-09-24T00:25:45.862Z",
+            "status": "FULFILLED",
+            "movementIds": [
+              "111097be-06aa-4a30-9698-bcbb3306abd7"
+            ],
+            "reservationId": "7b8cae16-9706-4e1e-92d8-bf1e75ab67b0"
+          }
+        },
+        {
+          "name": "como resultado del despacho: physical 10→7 y reserved 3→0 (available 7)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 7,
+            "reserved": 0
+          },
+          "actual": {
+            "physical": 7,
+            "reserved": 0,
+            "minAvailable": 7,
+            "minReserved": 0
+          }
+        },
+        {
+          "name": "un único OUTBOUND de -3 atribuido al actor de sistema worker:shipment-dispatch",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "1 x -3 worker:shipment-dispatch",
+          "actual": [
+            {
+              "quantity": "-3",
+              "actor_user_id": "",
+              "actor_system": "worker:shipment-dispatch"
+            }
+          ]
+        },
+        {
+          "name": "re-despachar la misma orden nunca descuenta dos veces (sigue 7/0 con un solo OUTBOUND)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 7,
+            "reserved": 0,
+            "outbound": 1
+          },
+          "actual": {
+            "physical": 7,
+            "reserved": 0,
+            "minAvailable": 7,
+            "minReserved": 0,
+            "outbound": "1"
+          }
+        },
+        {
+          "name": "fulfill() repetido sobre la reserva ya despachada por el handler: 200 alreadyFulfilled, mismo movimiento, sin descuento",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "status": 200,
+            "alreadyFulfilled": true,
+            "movementId": "111097be-06aa-4a30-9698-bcbb3306abd7"
+          },
+          "actual": {
+            "status": 200,
+            "body": {
+              "reservationId": "7b8cae16-9706-4e1e-92d8-bf1e75ab67b0",
+              "alreadyFulfilled": true,
+              "items": [
+                {
+                  "skuId": "7acdcb1a-a7a2-43fc-b217-6683bb7293b7",
+                  "skuCode": "SGO212-E7-7ACDCB1A",
+                  "locationId": "DC-01",
+                  "quantity": 3,
+                  "movementId": "111097be-06aa-4a30-9698-bcbb3306abd7",
+                  "physicalAfter": 7,
+                  "reservedAfter": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "si fulfill() falla, el despacho NO se bloquea (guía emitida, PREPARING)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "PREPARING",
+          "actual": "PREPARING"
+        },
+        {
+          "name": "el fallo queda auditado en el envío (metadata FAILED con el motivo)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "FAILED / RESERVATION_NOT_CONSUMED",
+          "actual": {
+            "at": "2026-09-24T00:26:26.555Z",
+            "error": "Solo una reserva CONSUMED puede despacharse; estado actual ACTIVE (RESERVATION_NOT_CONSUMED).",
+            "status": "FAILED",
+            "reservationId": "8e714cec-0d0b-4806-afa3-fefc6a74ac42"
+          }
+        },
+        {
+          "name": "un fulfill() fallido no toca el stock (physical 5, reserved 2)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 5,
+            "reserved": 2
+          },
+          "actual": {
+            "physical": 5,
+            "reserved": 2,
+            "minAvailable": 3,
+            "minReserved": 2
+          }
+        },
+        {
+          "name": "el job de despacho termina (no queda reintentándose por el fallo de inventario)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": "terminal",
+          "actual": "SUCCESS"
+        }
+      ],
+      "notes": [
+        "venta de 3 unidades (reserva CONSUMED) sobre 10 en DC-01 → {\"physical\":10,\"reserved\":3}; envío 371c4b76-2b23-4ced-ac23-1329a4eaf666 en GUIDE_PENDING.",
+        "POST /shipments/:id/retry → job SHIPMENT_DISPATCH → worker → LogiExpress → envío PREPARING; inventoryFulfillment={\"at\":\"2026-09-24T00:25:45.862Z\",\"status\":\"FULFILLED\",\"movementIds\":[\"111097be-06aa-4a30-9698-bcbb3306abd7\"],\"reservationId\":\"7b8cae16-9706-4e1e-92d8-bf1e75ab67b0\"}",
+        "re-despacho: POST /retry 200, job DEAD_LETTER",
+        "reserva ACTIVE (no consumida) → envío PREPARING; inventoryFulfillment={\"at\":\"2026-09-24T00:26:26.555Z\",\"error\":\"Solo una reserva CONSUMED puede despacharse; estado actual ACTIVE (RESERVATION_NOT_CONSUMED).\",\"status\":\"FAILED\",\"reservationId\":\"8e714cec-0d0b-4806-afa3-fefc6a74ac42\"}; job SUCCESS"
+      ],
+      "startedAt": "2026-09-24T00:25:33.992Z"
+    },
+    {
+      "id": "E6",
+      "title": "Consulta frontend/API después de cada escenario",
+      "checks": [
+        {
+          "name": "[E1] GET /inventory/:sku responde 200",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 200,
+          "actual": 200
+        },
+        {
+          "name": "[E1] disponibilidad por ubicación en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "STORE-05": {
+              "physical": 10,
+              "reserved": 10,
+              "available": 0
+            }
+          },
+          "actual": {
+            "STORE-05": {
+              "physical": 10,
+              "reserved": 10,
+              "available": 0
+            }
+          }
+        },
+        {
+          "name": "[E1] totales en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 10,
+            "reserved": 10
+          }
+        },
+        {
+          "name": "[E1] estados de reservas en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "ACTIVE": 10
+          },
+          "actual": {
+            "ACTIVE": 10
+          }
+        },
+        {
+          "name": "[E2] GET /inventory/:sku responde 200",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 200,
+          "actual": 200
+        },
+        {
+          "name": "[E2] disponibilidad por ubicación en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "DC-01": {
+              "physical": 20,
+              "reserved": 6,
+              "available": 14
+            }
+          },
+          "actual": {
+            "DC-01": {
+              "physical": 20,
+              "reserved": 6,
+              "available": 14
+            }
+          }
+        },
+        {
+          "name": "[E2] totales en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 20,
+            "reserved": 6
+          }
+        },
+        {
+          "name": "[E2] estados de reservas en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "CONSUMED": 6,
+            "EXPIRED": 6
+          },
+          "actual": {
+            "EXPIRED": 6,
+            "CONSUMED": 6
+          }
+        },
+        {
+          "name": "[E3] GET /inventory/:sku responde 200",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 200,
+          "actual": 200
+        },
+        {
+          "name": "[E3] disponibilidad por ubicación en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "DC-02": {
+              "physical": 5,
+              "reserved": 0,
+              "available": 5
+            }
+          },
+          "actual": {
+            "DC-02": {
+              "physical": 5,
+              "reserved": 0,
+              "available": 5
+            }
+          }
+        },
+        {
+          "name": "[E3] totales en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 5,
+            "reserved": 0
+          }
+        },
+        {
+          "name": "[E3] estados de reservas en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "EXPIRED": 5
+          },
+          "actual": {
+            "EXPIRED": 5
+          }
+        },
+        {
+          "name": "[E4] GET /inventory/:sku responde 200",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 200,
+          "actual": 200
+        },
+        {
+          "name": "[E4] disponibilidad por ubicación en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "STORE-01": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-02": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-03": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-04": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-05": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-06": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-07": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-08": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-09": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-10": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-11": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-12": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-13": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-14": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-15": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-16": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-17": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-18": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-19": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-20": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-21": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-22": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-23": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-24": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-25": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-26": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-27": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-28": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-29": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-30": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-31": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-32": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            }
+          },
+          "actual": {
+            "STORE-01": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-02": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-03": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-04": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-05": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-06": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-07": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-08": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-09": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-10": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-11": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-12": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-13": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-14": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-15": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-16": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-17": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-18": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-19": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-20": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-21": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-22": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-23": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-24": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-25": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-26": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-27": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-28": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-29": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-30": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-31": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            },
+            "STORE-32": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            }
+          }
+        },
+        {
+          "name": "[E4] totales en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 32,
+            "reserved": 0
+          }
+        },
+        {
+          "name": "[E4] estados de reservas en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {},
+          "actual": {}
+        },
+        {
+          "name": "[E4] estado de entregas POS en pantalla == Postgres/Outbox",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "STORE-08": "SUCCESS",
+            "STORE-23": "SUCCESS",
+            "STORE-04": "SUCCESS",
+            "STORE-20": "SUCCESS",
+            "STORE-19": "SUCCESS",
+            "STORE-31": "SUCCESS",
+            "STORE-07": "SUCCESS",
+            "STORE-01": "SUCCESS",
+            "STORE-28": "SUCCESS",
+            "STORE-02": "SUCCESS",
+            "STORE-10": "SUCCESS",
+            "STORE-17": "DEAD_LETTER",
+            "STORE-03": "SUCCESS",
+            "STORE-22": "SUCCESS",
+            "STORE-25": "SUCCESS",
+            "STORE-05": "SUCCESS",
+            "STORE-26": "SUCCESS",
+            "STORE-18": "SUCCESS",
+            "STORE-32": "SUCCESS",
+            "STORE-09": "SUCCESS",
+            "STORE-15": "SUCCESS",
+            "STORE-27": "SUCCESS",
+            "STORE-11": "SUCCESS",
+            "STORE-12": "SUCCESS",
+            "STORE-29": "SUCCESS",
+            "STORE-13": "SUCCESS",
+            "STORE-24": "SUCCESS",
+            "STORE-14": "SUCCESS",
+            "STORE-30": "SUCCESS",
+            "STORE-21": "SUCCESS",
+            "STORE-06": "SUCCESS",
+            "STORE-16": "SUCCESS"
+          },
+          "actual": {
+            "STORE-32": "SUCCESS",
+            "STORE-14": "SUCCESS",
+            "STORE-20": "SUCCESS",
+            "STORE-23": "SUCCESS",
+            "STORE-16": "SUCCESS",
+            "STORE-29": "SUCCESS",
+            "STORE-31": "SUCCESS",
+            "STORE-24": "SUCCESS",
+            "STORE-21": "SUCCESS",
+            "STORE-18": "SUCCESS",
+            "STORE-27": "SUCCESS",
+            "STORE-17": "DEAD_LETTER",
+            "STORE-15": "SUCCESS",
+            "STORE-22": "SUCCESS",
+            "STORE-25": "SUCCESS",
+            "STORE-12": "SUCCESS",
+            "STORE-26": "SUCCESS",
+            "STORE-28": "SUCCESS",
+            "STORE-10": "SUCCESS",
+            "STORE-07": "SUCCESS",
+            "STORE-19": "SUCCESS",
+            "STORE-08": "SUCCESS",
+            "STORE-04": "SUCCESS",
+            "STORE-13": "SUCCESS",
+            "STORE-30": "SUCCESS",
+            "STORE-06": "SUCCESS",
+            "STORE-01": "SUCCESS",
+            "STORE-11": "SUCCESS",
+            "STORE-09": "SUCCESS",
+            "STORE-02": "SUCCESS",
+            "STORE-03": "SUCCESS",
+            "STORE-05": "SUCCESS"
+          }
+        },
+        {
+          "name": "[E5] GET /inventory/:sku responde 200",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 200,
+          "actual": 200
+        },
+        {
+          "name": "[E5] disponibilidad por ubicación en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "STORE-09": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            }
+          },
+          "actual": {
+            "STORE-09": {
+              "physical": 1,
+              "reserved": 0,
+              "available": 1
+            }
+          }
+        },
+        {
+          "name": "[E5] totales en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 1,
+            "reserved": 0
+          }
+        },
+        {
+          "name": "[E5] estados de reservas en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {},
+          "actual": {}
+        },
+        {
+          "name": "[E5] estado de entregas POS en pantalla == Postgres/Outbox",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "STORE-09": "SUCCESS"
+          },
+          "actual": {
+            "STORE-09": "SUCCESS"
+          }
+        },
+        {
+          "name": "[E7] GET /inventory/:sku responde 200",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 200,
+          "actual": 200
+        },
+        {
+          "name": "[E7] disponibilidad por ubicación en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "DC-01": {
+              "physical": 7,
+              "reserved": 0,
+              "available": 7
+            }
+          },
+          "actual": {
+            "DC-01": {
+              "physical": 7,
+              "reserved": 0,
+              "available": 7
+            }
+          }
+        },
+        {
+          "name": "[E7] totales en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "physical": 7,
+            "reserved": 0
+          }
+        },
+        {
+          "name": "[E7] estados de reservas en pantalla == Postgres",
+          "pass": true,
+          "kind": "invariant",
+          "expected": {
+            "CONSUMED": 1
+          },
+          "actual": {
+            "CONSUMED": 1
+          }
+        },
+        {
+          "name": "pantalla /operations/inventory se sirve (HTTP 200)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 200,
+          "actual": 200
+        },
+        {
+          "name": "pantalla /operations/inventory/reservations se sirve (HTTP 200)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 200,
+          "actual": 200
+        },
+        {
+          "name": "pantalla /operations/inventory/pos-deliveries se sirve (HTTP 200)",
+          "pass": true,
+          "kind": "invariant",
+          "expected": 200,
+          "actual": 200
+        }
+      ],
+      "notes": [],
+      "startedAt": "2026-09-24T00:22:29.627Z"
+    }
+  ]
+}

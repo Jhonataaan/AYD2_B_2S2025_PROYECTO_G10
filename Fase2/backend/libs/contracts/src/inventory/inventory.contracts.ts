@@ -68,7 +68,10 @@ export interface InventoryMovementDto {
   /** Delta firmado ya aplicado a `physical` (negativo para OUTBOUND). */
   quantity: number;
   reason: string;
-  actorId: string;
+  /** Usuario que registró el movimiento; null si lo originó un proceso del sistema. */
+  actorId: string | null;
+  /** Actor de sistema (p. ej. 'worker:shipment-dispatch') cuando no hay usuario. */
+  actorSystem: string | null;
   correlationId: string;
   idempotencyKey: string;
   physicalAfter: number;
