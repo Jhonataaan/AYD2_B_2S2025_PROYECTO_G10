@@ -6,9 +6,9 @@ import type { CartUseCases } from '../src/cart/application/ports/cart-use-cases.
 import { OrdersService } from '../src/orders/application/orders.service.js';
 import { OutboxJobDispatcher } from '../../worker/src/outbox/outbox-job-dispatcher.service.js';
 import type { OutboxWorkerOptions } from '../../worker/src/outbox/outbox-worker.options.js';
-import {
-  OrderStatusNotificationHandler,
-} from '../../worker/src/notifications/order-status-notification.handler.js';
+import { OrderStatusNotificationHandler } from '../../worker/src/notifications/order-status-notification.handler.js';
+import { NotificationDeliveryService } from '../../worker/src/notifications/notification-delivery.service.js';
+import { IncidentStatusNotificationHandler } from '../../worker/src/notifications/incident-status-notification.handler.js';
 import { MessagingHttpAdapter } from '../../worker/src/notifications/messaging-http.adapter.js';
 import { createDatabaseOptions } from '@sgo/database';
 import {
@@ -36,8 +36,7 @@ const integrationDescribe =
     ? describe
     : describe.skip;
 
-const MESSAGING_URL =
-  process.env.MESSAGING_BASE_URL ?? 'http://messaging:3000';
+const MESSAGING_URL = process.env.MESSAGING_BASE_URL ?? 'http://messaging:3000';
 
 const workerOptions: OutboxWorkerOptions = {
   pollIntervalMs: 1_000,
@@ -61,6 +60,7 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
   const userId = randomUUID();
   const customerId = randomUUID();
   const orderIds: string[] = [];
+  const incidentIds: string[] = [];
 
   beforeAll(async () => {
     if (
@@ -104,7 +104,10 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
     // Aísla este escenario de trabajos de notificación que dejen otras suites.
     await dataSource.query(
       `DELETE FROM "integration"."outbox_jobs"
-       WHERE "job_type" = 'notifications.order-status.v1'`,
+       WHERE "job_type" IN (
+         'notifications.order-status.v1',
+         'notifications.incident-status.v1'
+       )`,
     );
 
     const cartUseCases = {
@@ -119,7 +122,7 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
         return fallback;
       },
     } as unknown as ConfigService;
-    const handler = new OrderStatusNotificationHandler(
+    const notificationDelivery = new NotificationDeliveryService(
       new NotificationDeliveryStore(
         dataSource,
         dataSource.getRepository(NotificationPreferenceEntity),
@@ -131,8 +134,12 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
       new MessagingHttpAdapter(config),
       workerOptions,
     );
+    const handler = new OrderStatusNotificationHandler(notificationDelivery);
     const registry = new OutboxHandlerRegistry();
     registry.register(handler);
+    registry.register(
+      new IncidentStatusNotificationHandler(notificationDelivery),
+    );
     dispatcher = new OutboxJobDispatcher(
       new OutboxWorkerStore(dataSource),
       registry,
@@ -180,6 +187,17 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
     return jobs[0];
   };
 
+  const findIncidentJob = async (incidentId: string) => {
+    const jobs = (await dataSource.query(
+      `SELECT "id", "status" FROM "integration"."outbox_jobs"
+       WHERE "aggregate_id" = $1
+         AND "job_type" = 'notifications.incident-status.v1'`,
+      [incidentId],
+    )) as Array<{ id: string; status: string }>;
+    expect(jobs).toHaveLength(1);
+    return jobs[0];
+  };
+
   const makeRetryReady = async (jobId: string): Promise<void> => {
     await dataSource.query(
       `UPDATE "integration"."outbox_jobs"
@@ -205,7 +223,7 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
       await dataSource.query(
         `DELETE FROM "integration"."outbox_jobs"
          WHERE "aggregate_id" = ANY($1::text[])`,
-        [orderIds],
+        [[...orderIds, ...incidentIds]],
       );
       await dataSource.query(
         `DELETE FROM "orders"."orders" WHERE "id" = ANY($1::uuid[])`,
@@ -216,10 +234,9 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
       `DELETE FROM "identity"."customers" WHERE "id" = $1`,
       [customerId],
     );
-    await dataSource.query(
-      `DELETE FROM "identity"."users" WHERE "id" = $1`,
-      [userId],
-    );
+    await dataSource.query(`DELETE FROM "identity"."users" WHERE "id" = $1`, [
+      userId,
+    ]);
     await dataSource.destroy();
   });
 
@@ -279,6 +296,66 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
     expect(JSON.stringify(providerHistory.data[0])).not.toContain(
       'notificaciones-',
     );
+  });
+
+  it('procesa una notificación de incidencia por Outbox y evita duplicados', async () => {
+    const fixture = await createConfirmedOrder();
+    const incidentId = randomUUID();
+    incidentIds.push(incidentId);
+    const incidentNumber = `INC-NOTIFY-${incidentId.slice(0, 8)}`;
+    const correlationId = randomUUID();
+
+    await dataSource.transaction(async (manager) => {
+      await new OutboxService().enqueue(manager, {
+        jobType: 'notifications.incident-status.v1',
+        aggregateType: 'INCIDENT',
+        aggregateId: incidentId,
+        payloadVersion: 1,
+        deduplicationKey: `notification-incident-${incidentId}-REPORTED`,
+        correlationId,
+        payload: {
+          incidentId,
+          userId,
+          orderId: fixture.orderId,
+          incidentNumber,
+          type: 'RETURN',
+          status: 'REPORTED',
+        },
+      });
+    });
+
+    const job = await findIncidentJob(incidentId);
+    await expect(dispatcher.processBatch()).resolves.toBe(1);
+    await expect(dispatcher.processBatch()).resolves.toBe(0);
+
+    const [history] = (await dataSource.query(
+      `SELECT "status", "attempt_count", "event_type", "order_id"
+       FROM "notifications"."notification_history"
+       WHERE "order_id" = $1`,
+      [fixture.orderId],
+    )) as Array<Record<string, unknown>>;
+    expect(history).toMatchObject({
+      status: 'SENT',
+      attempt_count: 1,
+      event_type: 'INCIDENT_REPORTED',
+      order_id: fixture.orderId,
+    });
+
+    const providerResponse = await fetch(
+      `${MESSAGING_URL}/messages?channel=EMAIL`,
+    );
+    expect(providerResponse.ok).toBe(true);
+    const providerHistory = (await providerResponse.json()) as {
+      data: Array<Record<string, unknown>>;
+      meta: { total: number };
+    };
+    expect(providerHistory.meta.total).toBe(1);
+    expect(providerHistory.data[0]).toMatchObject({
+      channel: 'EMAIL',
+      status: 'SENT',
+      attempts: 1,
+      idempotencyKey: `notification:${job.id}:EMAIL`,
+    });
   });
 
   const assertFailureRecovery = async (

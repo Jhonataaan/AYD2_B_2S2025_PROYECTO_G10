@@ -14,6 +14,8 @@ import {
   NotificationOutboxHandlerRegistrar,
   OrderStatusNotificationHandler,
 } from './order-status-notification.handler.js';
+import { NotificationDeliveryService } from './notification-delivery.service.js';
+import { IncidentStatusNotificationHandler } from './incident-status-notification.handler.js';
 import type { OutboxHandlerRegistry } from '@sgo/outbox';
 
 const payload: OrderStatusNotificationPayload = {
@@ -83,12 +85,13 @@ function makeHandler(overrides?: {
       .fn()
       .mockResolvedValue(overrides?.contact ?? contact),
   };
-  const handler = new OrderStatusNotificationHandler(
+  const deliveryService = new NotificationDeliveryService(
     store as unknown as NotificationDeliveryStore,
     identityContactReader as unknown as IdentityContactReader,
     notificationPort as unknown as NotificationPort,
     options,
   );
+  const handler = new OrderStatusNotificationHandler(deliveryService);
 
   return { handler, store, notificationPort };
 }
@@ -157,7 +160,9 @@ describe('OrderStatusNotificationHandler', () => {
     expect(send).toHaveBeenNthCalledWith(
       4,
       expect.objectContaining({ channel: 'EMAIL' }),
-      expect.objectContaining({ idempotencyKey: `notification:${job.id}:EMAIL` }),
+      expect.objectContaining({
+        idempotencyKey: `notification:${job.id}:EMAIL`,
+      }),
     );
     expect(store.markSent).toHaveBeenCalledTimes(3);
   });
@@ -228,14 +233,20 @@ describe('OrderStatusNotificationHandler', () => {
       jobType: 'notifications.order-status.v1',
       handle: vi.fn(),
     };
+    const incidentHandler = {
+      jobType: 'notifications.incident-status.v1',
+      handle: vi.fn(),
+    };
     const registry = { register: vi.fn() };
     const registrar = new NotificationOutboxHandlerRegistrar(
       registry as unknown as OutboxHandlerRegistry,
       handler as unknown as OrderStatusNotificationHandler,
+      incidentHandler as unknown as IncidentStatusNotificationHandler,
     );
 
     registrar.onModuleInit();
 
-    expect(registry.register).toHaveBeenCalledWith(handler);
+    expect(registry.register).toHaveBeenNthCalledWith(1, handler);
+    expect(registry.register).toHaveBeenNthCalledWith(2, incidentHandler);
   });
 });

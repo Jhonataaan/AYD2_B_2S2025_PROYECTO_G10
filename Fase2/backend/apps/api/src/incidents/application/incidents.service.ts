@@ -1,17 +1,18 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import type {
-  ApproveIncidentDto,
-  AuthUserContext,
-  CreateIncidentDto,
-  IncidentDto,
-  IncidentItemDto,
-  IncidentQueryDto,
-  IncidentSummaryDto,
-  OperationContext,
-  PaginatedIncidentsResultDto,
-  ProcessIncidentDto,
-  RejectIncidentDto,
+import { DataSource, type EntityManager } from 'typeorm';
+import {
+  INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+  type ApproveIncidentDto,
+  type AuthUserContext,
+  type CreateIncidentDto,
+  type IncidentDto,
+  type IncidentItemDto,
+  type IncidentQueryDto,
+  type IncidentSummaryDto,
+  type OperationContext,
+  type PaginatedIncidentsResultDto,
+  type ProcessIncidentDto,
+  type RejectIncidentDto,
 } from '@sgo/contracts';
 import { OutboxService } from '@sgo/outbox';
 import {
@@ -19,7 +20,6 @@ import {
   type IncidentRepositoryPort,
 } from './ports/incident-repository.port.js';
 import {
-  INCIDENT_USE_CASES,
   type IncidentUseCases,
 } from './ports/incident-use-cases.port.js';
 import {
@@ -202,8 +202,7 @@ export class IncidentsService implements IncidentUseCases {
     }
 
     // 6. Generate Incident Number & Save Record within Transaction
-    const incidentNumber =
-      await this.incidentRepo.generateNextIncidentNumber();
+    const incidentNumber = await this.incidentRepo.generateNextIncidentNumber();
 
     const incident = await this.dataSource.transaction(async (manager) => {
       const created = await this.incidentRepo.create(
@@ -242,6 +241,13 @@ export class IncidentsService implements IncidentUseCases {
           refundAmount: totalRefundAmount,
         },
       });
+
+      await this.enqueueIncidentStatusNotification(
+        manager,
+        created,
+        created.status,
+        context.correlationId,
+      );
 
       return created;
     });
@@ -363,6 +369,13 @@ export class IncidentsService implements IncidentUseCases {
         },
       });
 
+      await this.enqueueIncidentStatusNotification(
+        manager,
+        incident,
+        'APPROVED',
+        context.correlationId,
+      );
+
       return res;
     });
 
@@ -416,6 +429,13 @@ export class IncidentsService implements IncidentUseCases {
           rejectedBy: user.id,
         },
       });
+
+      await this.enqueueIncidentStatusNotification(
+        manager,
+        incident,
+        'REJECTED',
+        context.correlationId,
+      );
 
       return res;
     });
@@ -561,7 +581,7 @@ export class IncidentsService implements IncidentUseCases {
         aggregateType: 'incident',
         aggregateId: resolvedId,
         payloadVersion: 1,
-        deduplicationKey: `incident-processed-${resolvedId}-${Date.now()}`,
+        deduplicationKey: `incident-${targetStatus.toLowerCase()}-${resolvedId}`,
         correlationId: context.correlationId,
         payload: {
           incidentId: resolvedId,
@@ -572,6 +592,13 @@ export class IncidentsService implements IncidentUseCases {
           processedBy: user.id,
         },
       });
+
+      await this.enqueueIncidentStatusNotification(
+        manager,
+        incident,
+        targetStatus,
+        context.correlationId,
+      );
 
       return res;
     });
@@ -591,6 +618,33 @@ export class IncidentsService implements IncidentUseCases {
       roles.includes('LOGISTICS') ||
       roles.includes('FINANCE')
     );
+  }
+
+  private async enqueueIncidentStatusNotification(
+    manager: EntityManager,
+    incident: Pick<
+      Incident,
+      'id' | 'incidentNumber' | 'orderId' | 'customerId' | 'type'
+    >,
+    status: Incident['status'],
+    correlationId: string,
+  ): Promise<void> {
+    await this.outboxService.enqueue(manager, {
+      jobType: INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+      aggregateType: 'INCIDENT',
+      aggregateId: incident.id,
+      payloadVersion: 1,
+      deduplicationKey: `notification-incident-${incident.id}-${status}`,
+      correlationId,
+      payload: {
+        incidentId: incident.id,
+        userId: incident.customerId,
+        orderId: incident.orderId,
+        incidentNumber: incident.incidentNumber,
+        type: incident.type,
+        status,
+      },
+    });
   }
 
   private toIsoString(dateVal: any): string {

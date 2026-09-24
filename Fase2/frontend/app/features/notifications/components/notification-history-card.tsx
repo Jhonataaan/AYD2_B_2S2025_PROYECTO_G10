@@ -292,8 +292,18 @@ function NotificationHistoryRow({
   );
 }
 
+const INCIDENT_EVENT_LABELS: Record<string, string> = {
+  INCIDENT_REPORTED: 'Incidencia recibida',
+  INCIDENT_APPROVED: 'Incidencia aprobada',
+  INCIDENT_REJECTED: 'Incidencia rechazada',
+  INCIDENT_PROCESSED: 'Incidencia resuelta',
+  INCIDENT_COMPENSATING_PENDING: 'Resolución de incidencia en proceso',
+  INCIDENT_CANCELLED: 'Incidencia cancelada',
+};
+
 function getEventLabel(eventType: string): string {
   if (eventType === 'ORDER_STATUS_CHANGED') return 'Cambio de estado de orden';
+  if (INCIDENT_EVENT_LABELS[eventType]) return INCIDENT_EVENT_LABELS[eventType];
   return eventType;
 }
 

@@ -4,6 +4,8 @@ import type { NotificationChannelName } from './notification.contracts.js';
 export const NOTIFICATION_PORT = Symbol('NOTIFICATION_PORT');
 export const ORDER_STATUS_NOTIFICATION_JOB_TYPE =
   'notifications.order-status.v1';
+export const INCIDENT_STATUS_NOTIFICATION_JOB_TYPE =
+  'notifications.incident-status.v1';
 
 export type NotificationChannel = NotificationChannelName;
 

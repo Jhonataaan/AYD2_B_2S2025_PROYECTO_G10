@@ -9,13 +9,13 @@ canal y revisar el historial paginado que conserva el simulador.
 El navegador consume el proxy protegido de SGO-Logic, nunca la dirección del
 contenedor:
 
-| Método | Ruta de SGO-Logic | Función |
-| --- | --- | --- |
-| `GET` | `/admin/messaging-simulator/health` | Consulta salud del simulador. |
-| `GET` | `/admin/messaging-simulator/channels/:channel/scenario` | Lee el escenario de `EMAIL`, `SMS` o `PUSH`. |
-| `PUT` | `/admin/messaging-simulator/channels/:channel/scenario` | Aplica escenario y sus parámetros. |
-| `POST` | `/admin/messaging-simulator/channels/:channel/reset` | Restablece el canal y elimina su historial temporal. |
-| `GET` | `/admin/messaging-simulator/messages?page=&limit=` | Consulta el historial paginado sin filtros en este bloque. |
+| Método | Ruta de SGO-Logic                                       | Función                                                    |
+| ------ | ------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET`  | `/admin/messaging-simulator/health`                     | Consulta salud del simulador.                              |
+| `GET`  | `/admin/messaging-simulator/channels/:channel/scenario` | Lee el escenario de `EMAIL`, `SMS` o `PUSH`.               |
+| `PUT`  | `/admin/messaging-simulator/channels/:channel/scenario` | Aplica escenario y sus parámetros.                         |
+| `POST` | `/admin/messaging-simulator/channels/:channel/reset`    | Restablece el canal y elimina su historial temporal.       |
+| `GET`  | `/admin/messaging-simulator/messages?page=&limit=`      | Consulta el historial paginado sin filtros en este bloque. |
 
 El proxy usa `MESSAGING_BASE_URL` y `MESSAGING_REQUEST_TIMEOUT_MS`, ya definidos
 en la configuración de Fase 2, y requiere autenticación con el rol `ADMIN`.
@@ -43,36 +43,24 @@ El nuevo panel conserva ese lenguaje visual y se adapta a móvil con secciones
 apiladas y tabla con desplazamiento horizontal. Los badges diferencian
 disponibilidad, escenarios y aceptación/fallo sin afirmar entrega al destinatario.
 
+## Integraciones implementadas
+
+- Los cambios de estado procesados por `OrdersService.transitionOrderStatus()` se encolan con `notifications.order-status.v1` dentro de la misma transacción.
+- `IncidentsService` encola `notifications.incident-status.v1` de forma transaccional al reportar, aprobar, rechazar, resolver o dejar pendiente una compensación. El worker respeta preferencias y canales, registra intentos idempotentes y no incluye motivos ni notas internas en el payload.
+- El detalle técnico del Outbox proyecta únicamente los campos aprobados para la notificación de incidencia; el historial de cliente muestra etiquetas en español y conserva el vínculo a la orden.
+- `backend/apps/api/test/notifications-messaging.e2e-spec.ts` incluye flujos de worker a PostgreSQL y Messaging para estado de orden e incidencia; está condicionado a `RUN_OUTBOX_POSTGRES_E2E=true` y `RUN_MESSAGING_INTEGRATION_E2E=true`.
+- La cobertura de los endpoints protegidos de historial y preferencias se encuentra en `backend/apps/api/test/notifications-api.e2e-spec.ts`.
+
 ## TODOs de integración pendientes
 
-- El resultado final `APPROVED` del flujo de pagos ya llama a
-  `OrdersService.transitionOrderStatus()` y ese caso de uso publica el evento
-  de notificación dentro de la misma transacción. No se generan avisos al
-  crear la orden ni ante pagos rechazados o con resultado indeterminado.
-- `TODO`: incorporar los eventos de incidencia cuando el módulo de
-  negocio que los produce publique su contrato y evento Outbox. En Linear,
-  SGO2-15 (incidencias, cambios y devoluciones) está `To Do` y exige publicar
-  eventos al aprobar compensaciones; SGO2-16 está `In Progress` y contempla
-  incidencias logísticas. SGO2-20 (pagos) está `Done`, pero solo cubre
-  contingencia y conciliación, no es el propietario de estos eventos.
-- Las pruebas integrales reproducibles se ejecutan en
-  `backend/apps/api/test/notifications-messaging.e2e-spec.ts` cuando se
-  habilita `RUN_MESSAGING_INTEGRATION_E2E=true`; cubren API, PostgreSQL,
-  worker, deduplicación, recuperación de `CHANNEL_DOWN` y `FAIL_FIRST_N`,
-  además del simulador Messaging.
-- La cobertura de los endpoints protegidos de historial y preferencias se
-  encuentra en `backend/apps/api/test/notifications-api.e2e-spec.ts`.
-- `TODO`: precisar si se requieren métricas específicas por canal; el
-  panel Outbox actual ya expone contadores genéricos de trabajos y backlog.
+- `TODO`: conectar los webhooks de seguimiento logístico con notificaciones transaccionales. Hoy el webhook registra el tracking y actualiza directamente la orden a `DELIVERED`, sin pasar por el historial/transición de `OrdersService`; los estados `IN_TRANSIT` e `INCIDENT` tampoco publican notificaciones de cliente.
+- `TODO`: precisar si se requieren métricas específicas por canal; el panel Outbox actual ya expone contadores genéricos de trabajos y backlog.
 
-### Mapa de responsables y desbloqueos
+### Mapa de pendientes
 
-| Pendiente | Quién debe resolverlo | Qué necesitamos para retirarlo |
-| --- | --- | --- |
-| Eventos de incidencias, cambios y devoluciones | Equipo del ticket **SGO2-15** (`To Do`) | Contrato del evento de negocio y publicación Outbox idempotente al aprobar una compensación. |
-| Incidencias del despacho y seguimiento | Equipo del ticket **SGO2-16** (`In Progress`) | Confirmar si el estado `INCIDENT` publica un evento consumible por Notifications y definir su payload/versionado. |
-| Métricas específicas por canal | Producto/observabilidad, pendiente de definición | Acordar nombres, etiquetas y umbrales; no bloquear el flujo actual ni inventar métricas en este ticket. |
+| Pendiente                                           | Responsable                     | Qué se necesita                                                                                           |
+| --------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Notificaciones originadas por webhooks de logística | Integración logística y órdenes | Aplicar transiciones válidas con historial y encolar la notificación en la misma transacción del webhook. |
+| Métricas específicas por canal                      | Producto/observabilidad         | Acordar nombres, etiquetas y umbrales sin inventarlos en esta etapa.                                      |
 
-Mientras esos contratos no estén disponibles, SGO2-29 no agrega handlers ni
-`jobType` ficticios: los TODOs anteriores son la lista explícita de trabajo
-pendiente y el ticket se mantiene en `Test/QA`.
+SGO2-29 continúa en `Test/QA` hasta validar los flujos integrados y retirar los pendientes anteriores.

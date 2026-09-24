@@ -1,8 +1,15 @@
 import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.js';
-import { ORDER_STATUS_NOTIFICATION_JOB_TYPE } from '@sgo/contracts/notifications/notification.port.js';
+import {
+  INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+  ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+} from '@sgo/contracts/notifications/notification.port.js';
 import { PAYMENT_RECONCILIATION_JOB_TYPE } from '@sgo/contracts/payments/payment-reconciliation.contracts.js';
 import { POS_INVENTORY_EVENT_JOB_TYPE } from '@sgo/contracts/pos-simulator/pos-delivery.contracts.js';
 import type { OrderStatus } from '@sgo/contracts/orders/order.contracts.js';
+import type {
+  IncidentStatus,
+  IncidentType,
+} from '@sgo/contracts/incidents/incident.contracts.js';
 import type { MovementType } from '@sgo/contracts/inventory/inventory.contracts.js';
 
 const ORDER_STATUS_VALUES = [
@@ -18,6 +25,15 @@ const ORDER_STATUS_VALUES = [
   'REFUNDED',
 ] as const satisfies readonly OrderStatus[];
 const ORDER_STATUSES = new Set<string>(ORDER_STATUS_VALUES);
+const INCIDENT_TYPES = new Set<string>(['CHANGE', 'RETURN', 'DELIVERY_CHANGE']);
+const INCIDENT_STATUSES = new Set<string>([
+  'REPORTED',
+  'APPROVED',
+  'REJECTED',
+  'PROCESSED',
+  'COMPENSATING_PENDING',
+  'CANCELLED',
+]);
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,6 +70,14 @@ export interface SafePaymentReconciliationPayload {
   orderId: string;
 }
 
+export interface SafeIncidentStatusPayload {
+  incidentId: string;
+  incidentNumber: string;
+  orderId: string;
+  type: IncidentType;
+  status: IncidentStatus;
+}
+
 export interface SafePosInventoryEventPayload {
   eventId: string;
   storeId: string;
@@ -67,6 +91,7 @@ export type SafeOutboxPayload =
   | SafeOrderStatusPayload
   | SafeOrderPlacedPayload
   | SafePaymentReconciliationPayload
+  | SafeIncidentStatusPayload
   | SafePosInventoryEventPayload;
 
 export function projectOutboxPayload(
@@ -78,10 +103,7 @@ export function projectOutboxPayload(
 ): SafeOutboxPayload | null {
   if (!isUuid(aggregateId)) return null;
 
-  if (
-    jobType === ORDER_STATUS_NOTIFICATION_JOB_TYPE &&
-    payloadVersion === 1
-  ) {
+  if (jobType === ORDER_STATUS_NOTIFICATION_JOB_TYPE && payloadVersion === 1) {
     if (aggregateType !== 'ORDER') return null;
     return projectOrderStatusPayload(aggregateId, payload);
   }
@@ -91,12 +113,17 @@ export function projectOutboxPayload(
     return projectOrderPlacedPayload(aggregateId, payload);
   }
 
-  if (
-    jobType === PAYMENT_RECONCILIATION_JOB_TYPE &&
-    payloadVersion === 1
-  ) {
+  if (jobType === PAYMENT_RECONCILIATION_JOB_TYPE && payloadVersion === 1) {
     if (aggregateType !== 'PAYMENT') return null;
     return projectPaymentReconciliationPayload(aggregateId, payload);
+  }
+
+  if (
+    jobType === INCIDENT_STATUS_NOTIFICATION_JOB_TYPE &&
+    payloadVersion === 1
+  ) {
+    if (aggregateType !== 'INCIDENT') return null;
+    return projectIncidentStatusPayload(aggregateId, payload);
   }
 
   if (jobType === POS_INVENTORY_EVENT_JOB_TYPE && payloadVersion === 1) {
@@ -145,12 +172,7 @@ function projectOrderPlacedPayload(
   payload: unknown,
 ): SafeOrderPlacedPayload | null {
   if (
-    !hasExactKeys(payload, [
-      'orderId',
-      'orderNumber',
-      'occurredAt',
-      'total',
-    ]) ||
+    !hasExactKeys(payload, ['orderId', 'orderNumber', 'occurredAt', 'total']) ||
     !isUuid(payload.orderId) ||
     payload.orderId !== aggregateId ||
     !isOrderNumber(payload.orderNumber) ||
@@ -189,6 +211,39 @@ function projectPaymentReconciliationPayload(
   return {
     paymentId: payload.paymentId,
     orderId: payload.orderId,
+  };
+}
+
+function projectIncidentStatusPayload(
+  aggregateId: string,
+  payload: unknown,
+): SafeIncidentStatusPayload | null {
+  if (
+    !hasExactKeys(payload, [
+      'incidentId',
+      'userId',
+      'orderId',
+      'incidentNumber',
+      'type',
+      'status',
+    ]) ||
+    !isUuid(payload.incidentId) ||
+    payload.incidentId !== aggregateId ||
+    !isUuid(payload.userId) ||
+    !isUuid(payload.orderId) ||
+    !isIncidentNumber(payload.incidentNumber) ||
+    !isIncidentType(payload.type) ||
+    !isIncidentStatus(payload.status)
+  ) {
+    return null;
+  }
+
+  return {
+    incidentId: payload.incidentId,
+    incidentNumber: payload.incidentNumber,
+    orderId: payload.orderId,
+    type: payload.type,
+    status: payload.status,
   };
 }
 
@@ -249,14 +304,26 @@ function isOrderNumber(value: unknown): value is string {
   return typeof value === 'string' && ORDER_NUMBER_PATTERN.test(value);
 }
 
+function isIncidentNumber(value: unknown): value is string {
+  return (
+    typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value)
+  );
+}
+
+function isIncidentType(value: unknown): value is IncidentType {
+  return typeof value === 'string' && INCIDENT_TYPES.has(value);
+}
+
+function isIncidentStatus(value: unknown): value is IncidentStatus {
+  return typeof value === 'string' && INCIDENT_STATUSES.has(value);
+}
+
 function isOrderStatus(value: unknown): value is OrderStatus {
   return typeof value === 'string' && ORDER_STATUSES.has(value);
 }
 
 function isNonNegativeSafeInteger(value: unknown): value is number {
-  return (
-    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-  );
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 function isCurrency(value: unknown): value is string {

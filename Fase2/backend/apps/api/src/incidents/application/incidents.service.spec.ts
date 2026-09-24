@@ -1,6 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { DataSource } from 'typeorm';
-import type { AuthUserContext, OperationContext } from '@sgo/contracts';
+import {
+  INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+  type AuthUserContext,
+  type OperationContext,
+} from '@sgo/contracts';
 import { IncidentsService } from './incidents.service.js';
 import type { IncidentRepositoryPort } from './ports/incident-repository.port.js';
 import type { PaymentUseCases } from '../../payments/application/ports/payment-use-cases.port.js';
@@ -171,7 +175,24 @@ describe('IncidentsService', () => {
       expect(result.incidentNumber).toBe('INC-2026-00001');
       expect(result.status).toBe('REPORTED');
       expect(result.refundAmount).toBe(100000);
-      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(1);
+      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(2);
+      expect(mockOutboxService.enqueue.mock.calls[1]?.[0]).toBe(
+        mockOutboxService.enqueue.mock.calls[0]?.[0],
+      );
+      expect(mockOutboxService.enqueue.mock.calls[1]?.[1]).toMatchObject({
+        jobType: INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+        aggregateType: 'INCIDENT',
+        aggregateId: 'inc-1',
+        deduplicationKey: 'notification-incident-inc-1-REPORTED',
+        payload: {
+          incidentId: 'inc-1',
+          userId: clientUser.id,
+          orderId: 'ord-1',
+          incidentNumber: 'INC-2026-00001',
+          type: 'RETURN',
+          status: 'REPORTED',
+        },
+      });
     });
 
     it('rechaza la creación si la orden no está en estado elegible (ej. PENDING_PAYMENT)', async () => {
@@ -261,6 +282,8 @@ describe('IncidentsService', () => {
       mockIncidentRepo.findById.mockResolvedValueOnce({
         id: 'inc-1',
         incidentNumber: 'INC-2026-00001',
+        orderId: 'ord-1',
+        customerId: clientUser.id,
         status: 'REPORTED',
         type: 'RETURN',
         items: [],
@@ -287,7 +310,50 @@ describe('IncidentsService', () => {
       );
 
       expect(result.status).toBe('APPROVED');
-      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(1);
+      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(2);
+      expect(mockOutboxService.enqueue.mock.calls[1]?.[1]).toMatchObject({
+        jobType: INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+        deduplicationKey: 'notification-incident-inc-1-APPROVED',
+        payload: { status: 'APPROVED' },
+      });
+    });
+
+    it('notifica al cliente cuando se rechaza una incidencia', async () => {
+      mockIncidentRepo.findById.mockResolvedValueOnce({
+        id: 'inc-1',
+        incidentNumber: 'INC-2026-00001',
+        orderId: 'ord-1',
+        customerId: clientUser.id,
+        status: 'REPORTED',
+        type: 'RETURN',
+        items: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      mockIncidentRepo.updateStatus.mockResolvedValueOnce({
+        id: 'inc-1',
+        incidentNumber: 'INC-2026-00001',
+        status: 'REJECTED',
+        type: 'RETURN',
+        items: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const result = await service.rejectIncident(
+        'inc-1',
+        { reason: 'No cumple con la política de devoluciones.' },
+        agentUser,
+        context,
+      );
+
+      expect(result.status).toBe('REJECTED');
+      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(2);
+      expect(mockOutboxService.enqueue.mock.calls[1]?.[1]).toMatchObject({
+        jobType: INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+        deduplicationKey: 'notification-incident-inc-1-REJECTED',
+        payload: { status: 'REJECTED' },
+      });
     });
 
     it('falla al intentar aprobar una incidencia que ya no está en estado REPORTED', async () => {
@@ -315,6 +381,7 @@ describe('IncidentsService', () => {
         id: 'inc-1',
         incidentNumber: 'INC-2026-00001',
         orderId: 'ord-1',
+        customerId: clientUser.id,
         status: 'APPROVED',
         type: 'RETURN',
         refundAmount: 500.0,
@@ -360,6 +427,15 @@ describe('IncidentsService', () => {
       expect(result.status).toBe('PROCESSED');
       expect(mockPaymentUseCases.refundPayment).toHaveBeenCalledTimes(1);
       expect(mockInventoryUseCases.createMovement).toHaveBeenCalledTimes(1);
+      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(2);
+      expect(mockOutboxService.enqueue.mock.calls[0]?.[1]).toMatchObject({
+        deduplicationKey: 'incident-processed-inc-1',
+      });
+      expect(mockOutboxService.enqueue.mock.calls[1]?.[1]).toMatchObject({
+        jobType: INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+        deduplicationKey: 'notification-incident-inc-1-PROCESSED',
+        payload: { status: 'PROCESSED' },
+      });
     });
 
     it('marca estado COMPENSATING_PENDING si la pasarela de reembolso falla', async () => {
@@ -367,6 +443,7 @@ describe('IncidentsService', () => {
         id: 'inc-1',
         incidentNumber: 'INC-2026-00001',
         orderId: 'ord-1',
+        customerId: clientUser.id,
         status: 'APPROVED',
         type: 'RETURN',
         refundAmount: 500.0,
@@ -399,6 +476,12 @@ describe('IncidentsService', () => {
       );
 
       expect(result.status).toBe('COMPENSATING_PENDING');
+      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(2);
+      expect(mockOutboxService.enqueue.mock.calls[1]?.[1]).toMatchObject({
+        jobType: INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+        deduplicationKey: 'notification-incident-inc-1-COMPENSATING_PENDING',
+        payload: { status: 'COMPENSATING_PENDING' },
+      });
     });
   });
 });

@@ -10,6 +10,10 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import type { OrderStatus } from '../orders/order.contracts.js';
+import type {
+  IncidentStatus,
+  IncidentType,
+} from '../incidents/incident.contracts.js';
 
 export const NOTIFICATION_CHANNELS = ['EMAIL', 'SMS', 'PUSH'] as const;
 export type NotificationChannelName = (typeof NOTIFICATION_CHANNELS)[number];
@@ -32,6 +36,18 @@ export interface OrderStatusNotificationPayload extends Record<
   orderNumber: string;
   previousStatus: OrderStatus;
   newStatus: OrderStatus;
+}
+
+export interface IncidentStatusNotificationPayload extends Record<
+  string,
+  unknown
+> {
+  incidentId: string;
+  userId: string;
+  orderId: string;
+  incidentNumber: string;
+  type: IncidentType;
+  status: IncidentStatus;
 }
 
 export class NotificationHistoryQueryDto {

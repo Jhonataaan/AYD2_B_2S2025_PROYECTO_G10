@@ -1,11 +1,16 @@
 import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.js';
-import { ORDER_STATUS_NOTIFICATION_JOB_TYPE } from '@sgo/contracts/notifications/notification.port.js';
+import {
+  INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+  ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+} from '@sgo/contracts/notifications/notification.port.js';
 import { PAYMENT_RECONCILIATION_JOB_TYPE } from '@sgo/contracts/payments/payment-reconciliation.contracts.js';
 import { describe, expect, it } from 'vitest';
 import { projectOutboxPayload } from './outbox-payload-projection.js';
 
 const orderId = '5b4680e3-4f17-4c19-a6c0-701f4f16d2be';
 const paymentId = '0b5c4a89-4c2d-4a90-9d15-9e6b2c9b4405';
+const incidentId = '1838607f-11ac-480a-84c1-8e9c384969b4';
+const userId = 'd7733740-cd96-492d-90f2-c5071fc773c5';
 
 describe('projectOutboxPayload', () => {
   it('proyecta solo los campos aprobados de cambios de estado', () => {
@@ -44,14 +49,35 @@ describe('projectOutboxPayload', () => {
     };
 
     expect(
+      projectOutboxPayload(ORDER_PLACED_JOB_TYPE, 1, 'ORDER', orderId, payload),
+    ).toEqual(payload);
+  });
+
+  it('proyecta solo los campos no sensibles de la notificación de incidencia', () => {
+    const payload = {
+      incidentId,
+      userId,
+      orderId,
+      incidentNumber: 'INC-20260923-0001',
+      type: 'RETURN',
+      status: 'APPROVED',
+    };
+
+    expect(
       projectOutboxPayload(
-        ORDER_PLACED_JOB_TYPE,
+        INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
         1,
-        'ORDER',
-        orderId,
+        'INCIDENT',
+        incidentId,
         payload,
       ),
-    ).toEqual(payload);
+    ).toEqual({
+      incidentId,
+      orderId,
+      incidentNumber: payload.incidentNumber,
+      type: 'RETURN',
+      status: 'APPROVED',
+    });
   });
 
   it('proyecta únicamente los identificadores del trabajo de conciliación', () => {
@@ -109,39 +135,57 @@ describe('projectOutboxPayload', () => {
 
   it('oculta campos adicionales dentro de objetos anidados', () => {
     expect(
-      projectOutboxPayload(
-        ORDER_PLACED_JOB_TYPE,
-        1,
-        'ORDER',
+      projectOutboxPayload(ORDER_PLACED_JOB_TYPE, 1, 'ORDER', orderId, {
         orderId,
-        {
-          orderId,
-          orderNumber: 'ORD-20260920-1234',
-          occurredAt: '2026-09-20T12:30:00.000Z',
-          total: {
-            amountMinor: 35000,
-            currency: 'GTQ',
-            customerEmail: 'cliente@example.com',
-          },
+        orderNumber: 'ORD-20260920-1234',
+        occurredAt: '2026-09-20T12:30:00.000Z',
+        total: {
+          amountMinor: 35000,
+          currency: 'GTQ',
+          customerEmail: 'cliente@example.com',
         },
+      }),
+    ).toBeNull();
+  });
+
+  it('oculta tipos de incidencia no aprobados y datos agregados al payload', () => {
+    const payload = {
+      incidentId,
+      userId,
+      orderId,
+      incidentNumber: 'INC-20260923-0001',
+      type: 'RETURN',
+      status: 'APPROVED',
+    };
+
+    expect(
+      projectOutboxPayload(
+        INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+        1,
+        'INCIDENT',
+        incidentId,
+        { ...payload, customerEmail: 'cliente@example.com' },
+      ),
+    ).toBeNull();
+    expect(
+      projectOutboxPayload(
+        INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
+        1,
+        'INCIDENT',
+        incidentId,
+        { ...payload, status: 'INTERNAL_RETRY' },
       ),
     ).toBeNull();
   });
 
   it('oculta payloads malformados o que no coinciden con el agregado', () => {
     expect(
-      projectOutboxPayload(
-        ORDER_PLACED_JOB_TYPE,
-        1,
-        'ORDER',
+      projectOutboxPayload(ORDER_PLACED_JOB_TYPE, 1, 'ORDER', orderId, {
         orderId,
-        {
-          orderId,
-          orderNumber: 'ORD-20260920-1234',
-          occurredAt: 'no-es-fecha',
-          total: { amountMinor: -1, currency: 'GTQ' },
-        },
-      ),
+        orderNumber: 'ORD-20260920-1234',
+        occurredAt: 'no-es-fecha',
+        total: { amountMinor: -1, currency: 'GTQ' },
+      }),
     ).toBeNull();
     expect(
       projectOutboxPayload(
