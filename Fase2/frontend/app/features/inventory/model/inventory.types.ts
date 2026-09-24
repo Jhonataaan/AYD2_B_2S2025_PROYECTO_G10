@@ -66,7 +66,8 @@ export interface InventoryMovement {
   type: MovementType;
   quantity: number;
   reason: string;
-  actorId: string;
+  actorId: string | null;
+  actorSystem: string | null;
   correlationId: string;
   idempotencyKey: string;
   physicalAfter: number;

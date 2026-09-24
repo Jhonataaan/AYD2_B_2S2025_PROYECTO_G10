@@ -60,7 +60,8 @@ interface MovementRow {
   type: MovementType;
   quantity: number;
   reason: string;
-  actor_user_id: string;
+  actor_user_id: string | null;
+  actor_system: string | null;
   correlation_id: string;
   idempotency_key: string;
   physical_after: number;
@@ -506,6 +507,7 @@ export class InventoryService implements InventoryUseCases {
       quantity: row.quantity,
       reason: row.reason,
       actorId: row.actor_user_id,
+      actorSystem: row.actor_system ?? null,
       correlationId: row.correlation_id,
       idempotencyKey: row.idempotency_key,
       physicalAfter: row.physical_after,

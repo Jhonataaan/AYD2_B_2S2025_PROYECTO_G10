@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { INVENTORY_RESERVATION_PORT } from '@sgo/contracts';
-import { ReservationsModule as ReservationsCoreModule } from '@sgo/reservations';
+import {
+  InventoryFulfillmentModule,
+  ReservationsModule as ReservationsCoreModule,
+} from '@sgo/reservations';
 import { AuthModule } from '../auth/auth.module.js';
 import { CartModule } from '../cart/cart.module.js';
 import { ReservationsService } from './application/reservations.service.js';
@@ -9,7 +12,12 @@ import { InventoryReservationAdapter } from './infrastructure/adapters/inventory
 import { ReservationsController } from './reservations.controller.js';
 
 @Module({
-  imports: [AuthModule, CartModule, ReservationsCoreModule],
+  imports: [
+    AuthModule,
+    CartModule,
+    ReservationsCoreModule,
+    InventoryFulfillmentModule,
+  ],
   controllers: [ReservationsController],
   providers: [
     ReservationsService,
@@ -27,6 +35,7 @@ import { ReservationsController } from './reservations.controller.js';
     ReservationsService,
     RESERVATION_USE_CASES,
     INVENTORY_RESERVATION_PORT,
+    InventoryFulfillmentModule,
   ],
 })
 export class ReservationsModule {}

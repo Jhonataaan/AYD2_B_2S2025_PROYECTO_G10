@@ -5,6 +5,7 @@ export * from './products/product-ref.js';
 export * from './cart/cart-snapshot.js';
 export * from './cart/cart.contracts.js';
 export * from './support/support.contracts.js';
+export * from './inventory/inventory-fulfillment.port.js';
 export * from './inventory/inventory-reservation.port.js';
 export * from './inventory/inventory.contracts.js';
 export * from './inventory/reservation.contracts.js';
