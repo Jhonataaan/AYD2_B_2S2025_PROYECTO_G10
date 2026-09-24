@@ -6,6 +6,26 @@ interface ProductIconProps {
 }
 
 export function ProductIcon({ icon, className = 'h-12 w-12 text-slate-700' }: ProductIconProps) {
+  const isImageUrl =
+    icon &&
+    (icon.startsWith('http://') ||
+      icon.startsWith('https://') ||
+      icon.startsWith('/') ||
+      icon.startsWith('data:'));
+
+  if (isImageUrl) {
+    return (
+      <img
+        src={icon}
+        alt="Producto"
+        className={`${className} object-cover`}
+        onError={(e) => {
+          (e.target as HTMLElement).style.display = 'none';
+        }}
+      />
+    );
+  }
+
   switch (icon?.toLowerCase()) {
     case 'headphones':
     case 'audio':

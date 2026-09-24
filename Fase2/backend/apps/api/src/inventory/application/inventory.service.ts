@@ -84,7 +84,7 @@ export class InventoryService implements InventoryUseCases {
     private readonly dataSource: DataSource,
     private readonly outboxService: OutboxService,
     private readonly posDeliveryStore: PosDeliveryStore,
-  ) {}
+  ) { }
 
   async listBalances(
     query: InventoryQueryDto,

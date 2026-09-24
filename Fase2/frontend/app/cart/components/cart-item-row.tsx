@@ -54,9 +54,9 @@ export function CartItemRow({
         {/* Product Visual */}
         <Link
           href={`/products/${item.productSlug}`}
-          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-slate-50 transition hover:scale-105"
+          className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-slate-100 transition hover:scale-105"
         >
-          <ProductIcon icon={item.imageUrl || item.productSlug} className="h-10 w-10 text-slate-700" />
+          <ProductIcon icon={item.imageUrl || item.productSlug} className="h-full w-full object-cover rounded-2xl" />
         </Link>
 
         {/* Product Meta */}
