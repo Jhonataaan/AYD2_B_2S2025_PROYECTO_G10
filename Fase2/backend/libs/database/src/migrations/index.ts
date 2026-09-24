@@ -23,6 +23,7 @@ import { CreateErpExportTables1789004300000 } from './1789004300000-create-erp-e
 import { CreateIncidentTables1789004400000 } from './1789004400000-create-incident-tables.js';
 import { CreateShipmentTables1789004400000 } from './1789004400000-create-shipment-tables.js';
 import { AllowSystemInventoryMovements1789004500000 } from './1789004500000-allow-system-inventory-movements.js';
+import { UpdateCatalogProductImages1789004600000 } from './1789004600000-update-catalog-product-images.js';
 import { AddIncidentItemInventoryMovement1789004700000 } from './1789004700000-add-incident-item-inventory-movement.js';
 
 export const MODULE_MIGRATIONS = [
@@ -50,6 +51,7 @@ export const MODULE_MIGRATIONS = [
   CreateIncidentTables1789004400000,
   CreateShipmentTables1789004400000,
   AllowSystemInventoryMovements1789004500000,
+  UpdateCatalogProductImages1789004600000,
   AddIncidentItemInventoryMovement1789004700000,
 ];
 
@@ -78,5 +80,6 @@ export {
   CreateIncidentTables1789004400000,
   CreateShipmentTables1789004400000,
   AllowSystemInventoryMovements1789004500000,
+  UpdateCatalogProductImages1789004600000,
   AddIncidentItemInventoryMovement1789004700000,
 };

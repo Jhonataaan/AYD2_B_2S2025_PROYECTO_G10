@@ -15,41 +15,47 @@ export function ProductGallery({
   selectedIndex,
   onSelectIndex,
 }: ProductGalleryProps) {
-  const skusCount = product.skus?.length || 1;
-  const thumbCount = Math.max(3, Math.min(skusCount, 3));
+  const skus = product.skus || [];
+  const currentSku = skus[selectedIndex] || skus[0];
+  const activeImageUrl = currentSku?.imageUrl || product.imageUrl || product.slug;
+
+  // Build array of items for thumbnail strip
+  const displayItems = skus.length > 0 ? skus : [{ id: 'default', imageUrl: product.imageUrl, name: product.name }];
 
   return (
     <div className="flex flex-col sm:flex-row gap-4 lg:col-span-7">
-      {/* Thumbnail list (Mockup strip) */}
-      <div className="flex sm:flex-col gap-3 order-2 sm:order-1">
-        {Array.from({ length: thumbCount }).map((_, idx) => {
+      {/* Thumbnail list (Variant strip) */}
+      <div className="flex sm:flex-col gap-3 order-2 sm:order-1 overflow-x-auto sm:overflow-visible pb-2 sm:pb-0">
+        {displayItems.map((sku, idx) => {
           const isSelectedThumb = idx === selectedIndex;
+          const thumbUrl = sku.imageUrl || product.imageUrl || product.slug;
           return (
             <button
-              key={idx}
+              key={sku.id || idx}
               type="button"
-              onClick={() => onSelectIndex(idx < skusCount ? idx : 0)}
-              className={`flex h-16 w-16 items-center justify-center rounded-2xl border transition ${
+              onClick={() => onSelectIndex(idx)}
+              title={sku.name || product.name}
+              className={`relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 transition-all ${
                 isSelectedThumb
-                  ? 'border-slate-800 bg-white shadow-sm ring-2 ring-slate-800/10'
-                  : 'border-slate-200 bg-slate-50 hover:bg-white'
+                  ? 'border-slate-900 bg-white shadow-md ring-2 ring-slate-900/10 scale-105'
+                  : 'border-slate-200 bg-slate-50 hover:border-slate-400 hover:bg-white'
               }`}
             >
               <ProductIcon
-                icon={product.imageUrl || product.slug}
-                className="h-7 w-7 text-slate-700"
+                icon={thumbUrl}
+                className="h-full w-full object-cover rounded-xl"
               />
             </button>
           );
         })}
       </div>
 
-      {/* Large Main Product Box */}
-      <div className="relative flex min-h-[380px] sm:min-h-[440px] flex-1 items-center justify-center rounded-3xl bg-slate-100/80 p-8 order-1 sm:order-2">
-        <div className="flex h-56 w-56 items-center justify-center rounded-full bg-white shadow-sm">
+      {/* Large Main Product Display Box */}
+      <div className="group relative flex min-h-[380px] sm:min-h-[440px] flex-1 items-center justify-center overflow-hidden rounded-3xl bg-slate-100/90 p-6 order-1 sm:order-2 border border-slate-200/70 shadow-inner">
+        <div className="relative flex h-full w-full max-h-[380px] items-center justify-center">
           <ProductIcon
-            icon={product.imageUrl || product.slug}
-            className="h-28 w-28 text-slate-800"
+            icon={activeImageUrl}
+            className="max-h-[360px] w-full object-contain rounded-2xl drop-shadow-md transition-all duration-300 transform group-hover:scale-[1.03]"
           />
         </div>
 
@@ -62,7 +68,7 @@ export function ProductGallery({
               d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"
             />
           </svg>
-          <span>Selecciona una imagen para ampliar</span>
+          <span>{currentSku?.name || product.name}</span>
         </div>
       </div>
     </div>

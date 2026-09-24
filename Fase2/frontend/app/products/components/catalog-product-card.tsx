@@ -19,8 +19,8 @@ export function CatalogProductCard({ product }: CatalogProductCardProps) {
     <div className="group flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm transition hover:border-slate-300 hover:shadow-md">
       <div className="flex flex-col sm:flex-row gap-5">
         {/* Visual thumbnail */}
-        <div className="flex h-36 w-full sm:w-36 shrink-0 items-center justify-center rounded-2xl bg-slate-50 transition group-hover:scale-[1.02]">
-          <ProductIcon icon={iconName} className="h-14 w-14 text-slate-700" />
+        <div className="relative flex h-36 w-full sm:w-36 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-slate-100 transition group-hover:scale-[1.02]">
+          <ProductIcon icon={iconName} className="h-full w-full object-cover rounded-2xl" />
         </div>
 
         {/* Info */}
