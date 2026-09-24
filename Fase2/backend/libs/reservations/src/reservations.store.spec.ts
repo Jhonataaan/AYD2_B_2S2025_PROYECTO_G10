@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DataSource } from 'typeorm';
@@ -30,6 +30,16 @@ interface ReservationItemRow {
   quantity: number;
 }
 
+interface MovementRow {
+  id: string;
+  sku_id: string;
+  location_id: string;
+  type: string;
+  quantity: number;
+  physical_after: number;
+  reserved_after: number;
+}
+
 const SKU_A = { id: 'sku-a', code: 'SKU-A', productName: 'Producto A' };
 const SKU_B = { id: 'sku-b', code: 'SKU-B', productName: 'Producto B' };
 
@@ -43,11 +53,13 @@ class FakeDatabase {
   balances = new Map<string, Balance>(); // key `${skuId}|${locationId}`
   reservations = new Map<string, ReservationRow>();
   items = new Map<string, ReservationItemRow[]>(); // key reservationId
+  movements = new Map<string, MovementRow>(); // key idempotency_key
 
   private snapshot?: {
     balances: Map<string, Balance>;
     reservations: Map<string, ReservationRow>;
     items: Map<string, ReservationItemRow[]>;
+    movements: Map<string, MovementRow>;
   };
 
   seedBalance(skuId: string, locationId: string, balance: Balance): void {
@@ -78,6 +90,7 @@ class FakeDatabase {
       balances: new Map([...this.balances].map(([k, v]) => [k, { ...v }])),
       reservations: new Map([...this.reservations].map(([k, v]) => [k, { ...v }])),
       items: new Map([...this.items].map(([k, v]) => [k, v.map((i) => ({ ...i }))])),
+      movements: new Map([...this.movements].map(([k, v]) => [k, { ...v }])),
     };
   }
 
@@ -90,6 +103,7 @@ class FakeDatabase {
     this.balances = this.snapshot.balances;
     this.reservations = this.snapshot.reservations;
     this.items = this.snapshot.items;
+    this.movements = this.snapshot.movements;
     this.snapshot = undefined;
   }
 
@@ -121,6 +135,43 @@ class FakeDatabase {
       const balance = this.balances.get(key)!;
       balance.reserved -= quantity;
       return [];
+    }
+
+    // --- fulfill: lock + lectura de un balance puntual con sus valores ---
+    if (sql.includes('SELECT "physical", "reserved" FROM "inventory"."inventory_balances"')) {
+      const balance = this.balances.get(`${params[0]}|${params[1]}`);
+      return balance ? [{ physical: balance.physical, reserved: balance.reserved }] : [];
+    }
+
+    // --- fulfill: bajar physical y reserved a la vez ---
+    if (sql.includes('SET "physical" = $1, "reserved" = $2')) {
+      const [physical, reserved, skuId, locationId] = params as [number, number, string, string];
+      const balance = this.balances.get(`${skuId}|${locationId}`)!;
+      balance.physical = physical;
+      balance.reserved = reserved;
+      return [];
+    }
+
+    // --- fulfill: ledger de movimientos (idempotencia por idempotency_key) ---
+    if (sql.includes('FROM "inventory"."inventory_movements"')) {
+      const movement = this.movements.get(params[0] as string);
+      return movement ? [{ ...movement }] : [];
+    }
+    if (sql.includes('INSERT INTO "inventory"."inventory_movements"')) {
+      const [skuId, locationId, quantity, , , , , idempotencyKey, physicalAfter, reservedAfter] = params as [
+        string, string, number, string, string | null, string | null, string, string, number, number,
+      ];
+      const movement: MovementRow = {
+        id: randomUUID(),
+        sku_id: skuId,
+        location_id: locationId,
+        type: 'OUTBOUND',
+        quantity,
+        physical_after: physicalAfter,
+        reserved_after: reservedAfter,
+      };
+      this.movements.set(idempotencyKey, movement);
+      return [{ id: movement.id }];
     }
 
     // --- lock de una fila de balance puntual (releaseReservedForItems) ---
@@ -213,6 +264,17 @@ class FakeDatabase {
     // --- ítems de una reserva (loadItems / releaseReservedForItems) ---
     if (sql.includes('FROM "inventory"."reservation_items" ri') || sql.includes('FROM "inventory"."reservation_items"\n')) {
       const items = this.items.get(params[0] as string) ?? [];
+      if (sql.includes('AS location_type')) {
+        return [...items]
+          .sort((a, b) => a.sku_id.localeCompare(b.sku_id))
+          .map((item) => ({
+            sku_id: item.sku_id,
+            sku_code: this.resolveSku(item.sku_id)!.code,
+            location_id: item.location_id,
+            location_type: this.balances.get(`${item.sku_id}|${item.location_id}`)!.locationType,
+            quantity: item.quantity,
+          }));
+      }
       if (sql.includes('INNER JOIN "catalog"."skus"')) {
         return items.map((item) => {
           const sku = this.resolveSku(item.sku_id)!;
@@ -410,6 +472,121 @@ describe('ReservationsStore', () => {
 
       await expect(store.releaseReservation(reservation.id)).rejects.toThrow(
         ConflictException,
+      );
+    });
+  });
+
+  describe('fulfillReservation', () => {
+    const actor = { actorId: 'ops-1', correlationId: 'corr-fulfill' };
+
+    async function consumedReservation(items: Array<{ skuId: string; quantity: number }>) {
+      const reservation = await store.createReservation({
+        customerId: 'cust-1',
+        channel: 'WEB',
+        cartId: null,
+        items,
+        ttlSeconds: 900,
+        idempotencyKey: `idem-${randomUUID()}`,
+        correlationId: 'corr-1',
+      });
+      await store.consumeReservation(reservation.id);
+      return reservation;
+    }
+
+    it('baja physical y reserved a la vez (OUTBOUND real) en la ubicación de la reserva', async () => {
+      const reservation = await consumedReservation([
+        { skuId: SKU_A.code, quantity: 3 },
+        { skuId: SKU_B.code, quantity: 2 },
+      ]);
+
+      const result = await store.fulfillReservation(reservation.id, actor);
+
+      expect(result.alreadyFulfilled).toBe(false);
+      expect(result.items).toHaveLength(2);
+      expect(db.balances.get(`${SKU_A.id}|DC-01`)).toMatchObject({ physical: 7, reserved: 0 });
+      expect(db.balances.get(`${SKU_B.id}|DC-01`)).toMatchObject({ physical: 0, reserved: 0 });
+      const quantities = [...db.movements.values()].map((m) => m.quantity).sort((a, b) => a - b);
+      expect(quantities).toEqual([-3, -2]);
+    });
+
+    it('es idempotente: despachar dos veces no descuenta dos veces', async () => {
+      const reservation = await consumedReservation([{ skuId: SKU_A.code, quantity: 4 }]);
+
+      const first = await store.fulfillReservation(reservation.id, actor);
+      const second = await store.fulfillReservation(reservation.id, actor);
+
+      expect(first.alreadyFulfilled).toBe(false);
+      expect(second.alreadyFulfilled).toBe(true);
+      expect(second.items[0].movementId).toBe(first.items[0].movementId);
+      expect(db.balances.get(`${SKU_A.id}|DC-01`)).toMatchObject({ physical: 6, reserved: 0 });
+      expect(db.movements.size).toBe(1);
+    });
+
+    it('invoca onMovement dentro de la transacción por cada ítem despachado', async () => {
+      const reservation = await consumedReservation([{ skuId: SKU_A.code, quantity: 1 }]);
+      const seen: string[] = [];
+
+      await store.fulfillReservation(reservation.id, actor, async (_manager, movement) => {
+        seen.push(`${movement.skuCode}@${movement.locationId}:${movement.locationType}`);
+      });
+
+      expect(seen).toEqual(['SKU-A@DC-01:DC']);
+    });
+
+    it('si onMovement falla, revierte todo (ni stock ni movimiento quedan aplicados)', async () => {
+      const reservation = await consumedReservation([{ skuId: SKU_A.code, quantity: 2 }]);
+
+      await expect(
+        store.fulfillReservation(reservation.id, actor, async () => {
+          throw new Error('outbox caído');
+        }),
+      ).rejects.toThrow('outbox caído');
+
+      expect(db.balances.get(`${SKU_A.id}|DC-01`)).toMatchObject({ physical: 10, reserved: 2 });
+      expect(db.movements.size).toBe(0);
+    });
+
+    it('rechaza con RESERVATION_NOT_CONSUMED una reserva ACTIVE y no toca el stock', async () => {
+      const reservation = await store.createReservation({
+        customerId: 'cust-1',
+        channel: 'WEB',
+        cartId: null,
+        items: [{ skuId: SKU_A.code, quantity: 1 }],
+        ttlSeconds: 900,
+        idempotencyKey: `idem-${randomUUID()}`,
+        correlationId: 'corr-1',
+      });
+
+      await expect(store.fulfillReservation(reservation.id, actor)).rejects.toThrow(
+        /RESERVATION_NOT_CONSUMED/,
+      );
+      expect(db.balances.get(`${SKU_A.id}|DC-01`)).toMatchObject({ physical: 10, reserved: 1 });
+    });
+
+    it('acepta un actor de sistema (worker de despacho) en lugar de un usuario', async () => {
+      const reservation = await consumedReservation([{ skuId: SKU_A.code, quantity: 1 }]);
+
+      const result = await store.fulfillReservation(reservation.id, {
+        actorSystem: 'worker:shipment-dispatch',
+        correlationId: 'corr-dispatch',
+      });
+
+      expect(result.alreadyFulfilled).toBe(false);
+      expect(db.balances.get(`${SKU_A.id}|DC-01`)).toMatchObject({ physical: 9, reserved: 0 });
+    });
+
+    it('rechaza despachar sin ningún actor (ni usuario ni sistema)', async () => {
+      const reservation = await consumedReservation([{ skuId: SKU_A.code, quantity: 1 }]);
+
+      await expect(
+        store.fulfillReservation(reservation.id, { correlationId: 'corr-x' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(db.balances.get(`${SKU_A.id}|DC-01`)).toMatchObject({ physical: 10, reserved: 1 });
+    });
+
+    it('lanza NotFoundException si la reserva no existe', async () => {
+      await expect(store.fulfillReservation(randomUUID(), actor)).rejects.toThrow(
+        NotFoundException,
       );
     });
   });

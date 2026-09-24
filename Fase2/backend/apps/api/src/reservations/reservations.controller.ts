@@ -19,13 +19,16 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { randomUUID } from 'node:crypto';
-import type {
-  AuthUserContext,
-  CreateReservationDto,
-  OperationContext,
-  PaginatedReservationsResponse,
-  ReservationDto,
-  ReservationsQueryDto,
+import {
+  INVENTORY_FULFILLMENT_PORT,
+  type AuthUserContext,
+  type CreateReservationDto,
+  type InventoryFulfillment,
+  type InventoryFulfillmentPort,
+  type OperationContext,
+  type PaginatedReservationsResponse,
+  type ReservationDto,
+  type ReservationsQueryDto,
 } from '@sgo/contracts';
 import { RequireIdempotencyKey } from '@sgo/platform';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
@@ -45,6 +48,8 @@ export class ReservationsController {
   constructor(
     @Inject(RESERVATION_USE_CASES)
     private readonly reservationsService: ReservationUseCases,
+    @Inject(INVENTORY_FULFILLMENT_PORT)
+    private readonly fulfillmentPort: InventoryFulfillmentPort,
   ) {}
 
   @Post()
@@ -122,5 +127,29 @@ export class ReservationsController {
     @CurrentUser() user: AuthUserContext,
   ): Promise<ReservationDto> {
     return this.reservationsService.releaseReservation(id, user);
+  }
+
+  @Post(':id/fulfill')
+  @Roles('INVENTORY', 'LOGISTICS', 'ADMIN')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Despachar una reserva CONSUMED: OUTBOUND real (physical y reserved bajan a la vez, idempotente)',
+  })
+  @ApiParam({ name: 'id', description: 'UUID de la reserva' })
+  @ApiResponse({ status: 200, description: 'Movimientos OUTBOUND aplicados (o ya aplicados antes)' })
+  @ApiResponse({
+    status: 409,
+    description: 'La reserva no está CONSUMED (RESERVATION_NOT_CONSUMED) o el saldo no la cubre',
+  })
+  async fulfillReservation(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserContext,
+    @Headers('x-correlation-id') correlationIdHeader?: string,
+  ): Promise<InventoryFulfillment> {
+    return this.fulfillmentPort.fulfill(id, {
+      actorId: user.id,
+      correlationId: correlationIdHeader || randomUUID(),
+    });
   }
 }

@@ -1,8 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import {
+  INVENTORY_FULFILLMENT_PORT,
   SHIPMENT_DISPATCH_JOB_TYPE,
+  type InventoryFulfillmentPort,
   type ShipmentDispatchJobPayload,
 } from '@sgo/contracts';
 import {
@@ -21,6 +23,8 @@ export class ShipmentDispatchHandler implements OutboxJobHandler {
   constructor(
     private readonly dataSource: DataSource,
     configService: ConfigService,
+    @Inject(INVENTORY_FULFILLMENT_PORT)
+    private readonly inventoryFulfillment?: InventoryFulfillmentPort,
   ) {
     this.logiexpressAdapter = new LogiExpressHttpAdapter(configService);
   }
@@ -82,6 +86,9 @@ export class ShipmentDispatchHandler implements OutboxJobHandler {
             ],
           );
         });
+
+        // Salida física del inventario (OUTBOUND) al emitirse la guía. Nunca lanza.
+        await this.fulfillDispatchedInventory(payload);
       } else if (result.status === 'REJECTED') {
         this.logger.warn(
           `LogiExpress rechazó emisión de guía para orden ${payload.orderId}: ${result.reason}`,
@@ -128,6 +135,73 @@ export class ShipmentDispatchHandler implements OutboxJobHandler {
 
       // Relanzar OutboxJobError para reintentar con backoff exponencial
       throw new OutboxJobError('PROVIDER_TIMEOUT');
+    }
+  }
+
+  /**
+   * Descuenta physical/reserved de la reserva de la orden despachada vía
+   * InventoryFulfillmentPort (en proceso, misma BD). Idempotente: si el job se
+   * reintenta, fulfill() responde alreadyFulfilled sin doble descuento. Un
+   * fallo aquí NO revierte ni reintenta el despacho (la guía ya se emitió):
+   * queda en logs y en shipments.metadata.inventoryFulfillment, como
+   * lastDispatchError, y se puede reprocesar con POST /reservations/:id/fulfill.
+   */
+  private async fulfillDispatchedInventory(
+    payload: ShipmentDispatchJobPayload,
+  ): Promise<void> {
+    let reservationId: string | null = null;
+    let outcome: Record<string, unknown>;
+    try {
+      const rows: Array<{ reservation_id: string | null }> =
+        await this.dataSource.query(
+          `SELECT "reservation_id" FROM "orders"."orders" WHERE "id" = $1`,
+          [payload.orderId],
+        );
+      reservationId = rows?.[0]?.reservation_id ?? null;
+
+      if (!this.inventoryFulfillment) {
+        throw new Error('InventoryFulfillmentPort no está disponible en el worker.');
+      }
+      if (!reservationId) {
+        this.logger.warn(
+          `Orden ${payload.orderId} sin reserva asociada: no se descuenta inventario al despachar shipment ${payload.shipmentId}.`,
+        );
+        outcome = { status: 'SKIPPED_NO_RESERVATION' };
+      } else {
+        const result = await this.inventoryFulfillment.fulfill(
+          reservationId,
+          { correlationId: payload.correlationId ?? payload.orderId },
+          { systemActor: 'worker:shipment-dispatch' },
+        );
+        outcome = {
+          status: result.alreadyFulfilled ? 'ALREADY_FULFILLED' : 'FULFILLED',
+          reservationId,
+          movementIds: result.items.map((item) => item.movementId),
+        };
+      }
+    } catch (err: unknown) {
+      this.logger.error(
+        `Fallo al descontar inventario (fulfill) de la reserva ${reservationId ?? '(desconocida)'} para shipment ${payload.shipmentId}: ${(err as Error)?.message}`,
+      );
+      outcome = {
+        status: 'FAILED',
+        reservationId,
+        error: (err as Error)?.message || 'Error desconocido en fulfill()',
+      };
+    }
+
+    try {
+      await this.dataSource.query(
+        `UPDATE "logistics"."shipments"
+            SET "metadata" = jsonb_set(COALESCE("metadata", '{}'), '{inventoryFulfillment}', $1::jsonb),
+                "updated_at" = now()
+          WHERE "id" = $2`,
+        [JSON.stringify({ ...outcome, at: new Date().toISOString() }), payload.shipmentId],
+      );
+    } catch (err: unknown) {
+      this.logger.error(
+        `No se pudo registrar el resultado de fulfill en shipment ${payload.shipmentId}: ${(err as Error)?.message} (resultado: ${JSON.stringify(outcome)})`,
+      );
     }
   }
 
