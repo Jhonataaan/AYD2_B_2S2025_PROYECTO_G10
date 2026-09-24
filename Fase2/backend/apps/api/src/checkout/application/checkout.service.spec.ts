@@ -316,6 +316,17 @@ describe('CheckoutService', () => {
 
   describe('Successful Checkout Execution', () => {
     it('executes an atomic transaction and enqueues the order event in the Outbox', async () => {
+      const lifecycle: string[] = [];
+      mockQueryRunner.commitTransaction.mockImplementation(async () => {
+        lifecycle.push('commit');
+      });
+      mockQueryRunner.release.mockImplementation(async () => {
+        lifecycle.push('release');
+      });
+      mockCartService.clearCart.mockImplementation(async () => {
+        lifecycle.push('clearCart');
+      });
+
       // No existing order for idempotency
       mockDataSource.query.mockImplementation(async (sql: string) => {
         if (sql.includes('orders"."orders" WHERE "idempotency_key"')) {
@@ -345,6 +356,8 @@ describe('CheckoutService', () => {
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
       expect(mockQueryRunner.release).toHaveBeenCalledTimes(1);
       expect(mockCartService.clearCart).toHaveBeenCalledWith('cust-123', 'WEB');
+      expect(lifecycle.indexOf('commit')).toBeLessThan(lifecycle.indexOf('clearCart'));
+      expect(lifecycle.indexOf('release')).toBeLessThan(lifecycle.indexOf('clearCart'));
       expect(mockReservationPort.consume).toHaveBeenCalledWith(
         'res-auto-1',
         sampleContext,

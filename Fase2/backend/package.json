@@ -28,7 +28,8 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "test:security": "vitest run --config ./vitest.config.e2e.ts apps/api/test/security"
+    "test:security": "vitest run --config ./vitest.config.e2e.ts apps/api/test/security",
+    "load:sgo2-30": "node ../scripts/load/sgo2-30-load.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

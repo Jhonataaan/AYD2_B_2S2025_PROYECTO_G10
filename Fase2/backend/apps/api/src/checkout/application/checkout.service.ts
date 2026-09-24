@@ -256,13 +256,6 @@ export class CheckoutService implements CheckoutUseCases {
       });
       // TODO: Registrar el consumidor de orden creada cuando exista la integración que procese este evento.
 
-      // 5.6 Vaciado del carrito del cliente
-      try {
-        await this.cartService.clearCart(customerId, channel);
-      } catch {
-        // Si falla el vaciado del carrito, no abortamos la orden ya confirmada
-      }
-
       await queryRunner.commitTransaction();
     } catch (err: any) {
       await queryRunner.rollbackTransaction();
@@ -287,6 +280,14 @@ export class CheckoutService implements CheckoutUseCases {
         .catch(() => {
           // TODO: Reintentar desde un handler idempotente del Outbox; actualmente no se reintenta.
         });
+    }
+
+    // Limpiar el carrito después de liberar la transacción evita tomar otra
+    // conexión del pool mientras este checkout todavía conserva la suya.
+    try {
+      await this.cartService.clearCart(customerId, channel);
+    } catch {
+      // La orden confirmada no se revierte si falla esta limpieza secundaria.
     }
 
     // 7. Retornar DTO de resultado
@@ -428,7 +429,7 @@ export class CheckoutService implements CheckoutUseCases {
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const randomSuffix = randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase();
     return `ORD-${year}${month}${day}-${randomSuffix}`;
   }
 }
