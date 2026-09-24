@@ -189,6 +189,13 @@ Durante el desarrollo de la Fase 2, se formalizaron tres nuevos registros de dec
 * **Decisión:** Implementar un renderizado condicional en el layout principal ([`app-shell.tsx`] los usuarios con rol `ADMIN` disponen de un menú desplegable por categorías (*Clientes*, *Soporte*, *Logística*, *Finanzas*, *Administración*), mientras que otros roles conservan una vista plana limpia y directa con sus opciones específicas.
 * **Consecuencia:** Optimización del espacio en pantalla, manteniendo la usabilidad y la estética premium sin afectar los selectores de pruebas E2E.
 
+### 6. Linear.
+Link: https://linear.app/r-ayd2/team/SGO2/all
+
+![Tablero de tickets en Linear](./img/linear1.png)
+
+![Detalle del seguimiento en Linear](./img/linear2.png)
+
 ---
 
 ## 6. Conclusión
