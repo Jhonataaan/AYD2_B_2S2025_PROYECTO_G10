@@ -50,7 +50,12 @@ describe('ShipmentDispatchHandler → InventoryFulfillmentPort', () => {
       status,
       reason: status === 'REJECTED' ? 'Sin cobertura' : undefined,
     });
-    dataSource.transaction.mockImplementation(async (cb: any) => cb({ query: vi.fn() }));
+    const manager = {
+      query: vi.fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce([{ id: 'tracking-event-1' }]),
+    };
+    dataSource.transaction.mockImplementation(async (cb: any) => cb(manager));
   }
 
   beforeEach(() => {

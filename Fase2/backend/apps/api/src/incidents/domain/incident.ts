@@ -17,6 +17,7 @@ export interface Incident {
   refundAmount?: number | null;
   refundCurrency: string;
   refundPaymentId?: string | null;
+  /** Referencia de compatibilidad al primer movimiento; el detalle vive por ítem. */
   inventoryMovementId?: string | null;
   assignedAgentId?: string | null;
   items: IncidentItem[];

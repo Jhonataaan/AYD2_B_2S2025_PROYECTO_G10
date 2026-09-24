@@ -1,11 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'crypto';
 import {
+  INVENTORY_FULFILLMENT_PORT,
   INVOICE_GENERATION_JOB_TYPE,
   type FiscalDocumentRequest,
   type FiscalDocumentResult,
+  type InventoryFulfillmentPort,
   type InvoiceGenerationJobPayload,
   type ShipmentDispatchJobPayload,
 } from '@sgo/contracts';
@@ -25,6 +27,8 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
   constructor(
     private readonly dataSource: DataSource,
     configService: ConfigService,
+    @Inject(INVENTORY_FULFILLMENT_PORT)
+    private readonly inventoryFulfillment: InventoryFulfillmentPort,
   ) {
     this.satAdapter = new SatHttpAdapter(configService);
   }
@@ -86,7 +90,7 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
         `Factura ${payload.invoiceId} CERTIFICADA: ${result.series}-${result.documentNumber} (${result.authorizationCode})`,
       );
 
-      await this.dataSource.transaction(async (manager) => {
+      const pickupToFulfill = await this.dataSource.transaction(async (manager) => {
         await manager.query(
           `UPDATE "billing"."invoices"
               SET "status" = 'CERTIFIED',
@@ -130,16 +134,37 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
 
         // Crear automáticamente el despacho para la orden confirmada si no existe
         const existingShipments = await manager.query(
-          `SELECT "id" FROM "logistics"."shipments" WHERE "order_id" = $1 LIMIT 1`,
+          `SELECT s."id", s."method", s."status", o."reservation_id"
+             FROM "logistics"."shipments" s
+             LEFT JOIN "orders"."orders" o ON o."id" = s."order_id"
+            WHERE s."order_id" = $1
+            LIMIT 1`,
           [payload.orderId],
         );
 
+        if (existingShipments.length > 0) {
+          const existingShipment = existingShipments[0];
+          if (
+            existingShipment.method === 'PICKUP' &&
+            existingShipment.status === 'PREPARING'
+          ) {
+            return {
+              shipmentId: existingShipment.id as string,
+              reservationId: (existingShipment.reservation_id as string | null) ?? null,
+            };
+          }
+          return undefined;
+        }
+
         if (existingShipments.length === 0) {
           const deliveryRows = await manager.query(
-            `SELECT "method", "address_line", "city", "department",
-                    "recipient_name", "phone", "store_location_id"
-               FROM "orders"."order_deliveries"
-              WHERE "order_id" = $1 LIMIT 1`,
+            `SELECT d."method", d."address_line", d."city", d."department",
+                    d."recipient_name", d."phone", d."store_location_id",
+                    o."reservation_id"
+               FROM "orders"."orders" o
+               LEFT JOIN "orders"."order_deliveries" d ON d."order_id" = o."id"
+              WHERE o."id" = $1
+              LIMIT 1`,
             [payload.orderId],
           );
           const del = deliveryRows[0];
@@ -235,11 +260,23 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
                 WHERE "id" = $2`,
               [pickupCode, shipmentId],
             );
+            return {
+              shipmentId,
+              reservationId: (del?.reservation_id as string | null) ?? null,
+            };
           }
         }
-
-
       });
+
+      // El job Outbox conserva el reintento si falla la salida de inventario.
+      if (pickupToFulfill) {
+        await this.fulfillPickupInventory(
+          pickupToFulfill.shipmentId,
+          payload.orderId,
+          pickupToFulfill.reservationId,
+          job.correlationId ?? payload.idempotencyKey ?? payload.orderId,
+        );
+      }
     } else if (result.status === 'REJECTED') {
       this.logger.warn(`Factura ${payload.invoiceId} RECHAZADA: ${result.reason}`);
 
@@ -258,6 +295,67 @@ export class InvoiceGenerationHandler implements OutboxJobHandler {
       );
       throw new OutboxJobError('PROVIDER_TIMEOUT');
     }
+  }
+
+  private async fulfillPickupInventory(
+    shipmentId: string,
+    orderId: string,
+    reservationId: string | null,
+    correlationId: string,
+  ): Promise<void> {
+    if (!reservationId) {
+      await this.recordPickupFulfillment(shipmentId, {
+        status: 'FAILED',
+        error: 'La orden de recogida no tiene una reserva asociada.',
+      });
+      throw new OutboxJobError('HANDLER_ERROR');
+    }
+
+    try {
+      const result = await this.inventoryFulfillment.fulfill(
+        reservationId,
+        { correlationId },
+        { systemActor: 'worker:invoice-generation' },
+      );
+      await this.recordPickupFulfillment(shipmentId, {
+        status: result.alreadyFulfilled ? 'ALREADY_FULFILLED' : 'FULFILLED',
+        reservationId,
+        movementIds: result.items.map((item) => item.movementId),
+      });
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Error desconocido al despachar recogida';
+      this.logger.error(
+        `Falló la salida de inventario de la reserva ${reservationId} para shipment ${shipmentId}: ${message}`,
+      );
+      try {
+        await this.recordPickupFulfillment(shipmentId, {
+          status: 'FAILED',
+          reservationId,
+          error: message,
+        });
+      } catch (metadataError: unknown) {
+        this.logger.error(
+          `No se pudo registrar el resultado del fulfillment para shipment ${shipmentId}: ${metadataError instanceof Error ? metadataError.message : 'Error desconocido'}`,
+        );
+      }
+
+      if (err instanceof OutboxJobError) throw err;
+      throw new OutboxJobError('HANDLER_ERROR');
+    }
+  }
+
+  private async recordPickupFulfillment(
+    shipmentId: string,
+    outcome: Record<string, unknown>,
+  ): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "logistics"."shipments"
+          SET "metadata" = jsonb_set(COALESCE("metadata", '{}'), '{inventoryFulfillment}', $1::jsonb),
+              "updated_at" = now()
+        WHERE "id" = $2`,
+      [JSON.stringify({ ...outcome, at: new Date().toISOString() }), shipmentId],
+    );
   }
 
   private parsePayload(job: OutboxJobMessage): InvoiceGenerationJobPayload {

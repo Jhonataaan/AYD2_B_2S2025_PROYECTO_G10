@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import type { IncidentQueryDto, PaginatedIncidentsResultDto } from '@sgo/contracts';
 import type { Incident } from '../../domain/incident.js';
 import type { IncidentItem } from '../../domain/incident-item.js';
@@ -34,9 +35,14 @@ export class IncidentsRepository implements IncidentRepositoryPort {
     private readonly itemRepo: Repository<IncidentItemEntity>,
   ) {}
 
-  async generateNextIncidentNumber(): Promise<string> {
+  async generateNextIncidentNumber(manager: EntityManager): Promise<string> {
     const year = new Date().getFullYear();
-    const result = await this.dataSource.query(
+    // El bloqueo por año se mantiene hasta confirmar la transacción de creación.
+    await manager.query(
+      `SELECT pg_advisory_xact_lock(hashtext('ayd2:support:incident-number'), $1::integer);`,
+      [year],
+    );
+    const result = await manager.query(
       `SELECT COUNT(id) AS count FROM "support"."incidents" WHERE "incident_number" LIKE $1;`,
       [`INC-${year}-%`],
     );
@@ -101,6 +107,7 @@ export class IncidentsRepository implements IncidentRepositoryPort {
           quantity: itemRow.quantity,
           unitPrice: parseFloat(itemRow.unit_price || '0'),
           subtotal: parseFloat(itemRow.subtotal || '0'),
+          inventoryMovementId: itemRow.inventory_movement_id,
           createdAt: new Date(itemRow.created_at),
         });
       }
@@ -314,8 +321,12 @@ export class IncidentsRepository implements IncidentRepositoryPort {
     return this.mapToDomain(row, items);
   }
 
-  async getReturnedQuantityForOrderItem(orderItemId: string): Promise<number> {
-    const result = await this.dataSource.query(
+  async getReturnedQuantityForOrderItem(
+    orderItemId: string,
+    manager?: EntityManager,
+  ): Promise<number> {
+    const runner = manager ?? this.dataSource;
+    const result = await runner.query(
       `SELECT COALESCE(SUM(ii."quantity"), 0) AS total_returned
        FROM "support"."incident_items" ii
        INNER JOIN "support"."incidents" inc ON inc."id" = ii."incident_id"
@@ -326,8 +337,35 @@ export class IncidentsRepository implements IncidentRepositoryPort {
     return parseInt(result[0]?.total_returned || '0', 10);
   }
 
-  async countActiveIncidentsForOrder(orderId: string): Promise<number> {
-    const result = await this.dataSource.query(
+  async linkInventoryMovementToItem(
+    itemId: string,
+    movementId: string,
+  ): Promise<void> {
+    const updateResult = await this.itemRepo.update(
+      { id: itemId, inventoryMovementId: IsNull() },
+      { inventoryMovementId: movementId },
+    );
+
+    if (updateResult.affected) {
+      return;
+    }
+
+    const item = await this.itemRepo.findOneBy({ id: itemId });
+    if (item?.inventoryMovementId === movementId) {
+      return;
+    }
+
+    throw new Error(
+      `No se pudo asociar el movimiento ${movementId} al ítem de incidencia ${itemId}.`,
+    );
+  }
+
+  async countActiveIncidentsForOrder(
+    orderId: string,
+    manager?: EntityManager,
+  ): Promise<number> {
+    const runner = manager ?? this.dataSource;
+    const result = await runner.query(
       `SELECT COUNT(id) AS count
        FROM "support"."incidents"
        WHERE "order_id" = $1
@@ -355,6 +393,7 @@ export class IncidentsRepository implements IncidentRepositoryPort {
       quantity: r.quantity,
       unitPrice: parseFloat(r.unit_price || '0'),
       subtotal: parseFloat(r.subtotal || '0'),
+      inventoryMovementId: r.inventory_movement_id,
       createdAt: new Date(r.created_at),
     }));
   }

@@ -14,6 +14,7 @@ import type {
   IncidentStatus,
   IncidentType,
 } from '../incidents/incident.contracts.js';
+import type { ShipmentStatus } from '../logistics/shipments.contracts.js';
 
 export const NOTIFICATION_CHANNELS = ['EMAIL', 'SMS', 'PUSH'] as const;
 export type NotificationChannelName = (typeof NOTIFICATION_CHANNELS)[number];
@@ -48,6 +49,17 @@ export interface IncidentStatusNotificationPayload extends Record<
   incidentNumber: string;
   type: IncidentType;
   status: IncidentStatus;
+}
+
+export interface ShipmentIncidentNotificationPayload extends Record<
+  string,
+  unknown
+> {
+  shipmentId: string;
+  orderId: string;
+  userId: string;
+  orderNumber: string;
+  status: Extract<ShipmentStatus, 'INCIDENT'>;
 }
 
 export class NotificationHistoryQueryDto {

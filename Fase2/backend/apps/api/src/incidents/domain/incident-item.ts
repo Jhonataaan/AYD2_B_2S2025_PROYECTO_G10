@@ -8,5 +8,6 @@ export interface IncidentItem {
   quantity: number;
   unitPrice: number;
   subtotal: number;
+  inventoryMovementId?: string | null;
   createdAt: Date;
 }

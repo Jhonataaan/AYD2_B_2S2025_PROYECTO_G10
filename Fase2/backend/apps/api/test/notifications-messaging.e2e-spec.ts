@@ -9,7 +9,9 @@ import type { OutboxWorkerOptions } from '../../worker/src/outbox/outbox-worker.
 import { OrderStatusNotificationHandler } from '../../worker/src/notifications/order-status-notification.handler.js';
 import { NotificationDeliveryService } from '../../worker/src/notifications/notification-delivery.service.js';
 import { IncidentStatusNotificationHandler } from '../../worker/src/notifications/incident-status-notification.handler.js';
+import { ShipmentIncidentNotificationHandler } from '../../worker/src/notifications/shipment-incident-notification.handler.js';
 import { MessagingHttpAdapter } from '../../worker/src/notifications/messaging-http.adapter.js';
+import { SHIPMENT_INCIDENT_NOTIFICATION_JOB_TYPE } from '@sgo/contracts';
 import { createDatabaseOptions } from '@sgo/database';
 import {
   CustomerEntity,
@@ -61,6 +63,7 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
   const customerId = randomUUID();
   const orderIds: string[] = [];
   const incidentIds: string[] = [];
+  const shipmentIds: string[] = [];
 
   beforeAll(async () => {
     if (
@@ -106,7 +109,8 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
       `DELETE FROM "integration"."outbox_jobs"
        WHERE "job_type" IN (
          'notifications.order-status.v1',
-         'notifications.incident-status.v1'
+         'notifications.incident-status.v1',
+         'notifications.shipment-incident.v1'
        )`,
     );
 
@@ -140,6 +144,7 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
     registry.register(
       new IncidentStatusNotificationHandler(notificationDelivery),
     );
+    registry.register(new ShipmentIncidentNotificationHandler(notificationDelivery));
     dispatcher = new OutboxJobDispatcher(
       new OutboxWorkerStore(dataSource),
       registry,
@@ -198,6 +203,17 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
     return jobs[0];
   };
 
+  const findShipmentIncidentJob = async (shipmentId: string) => {
+    const jobs = (await dataSource.query(
+      `SELECT "id", "status" FROM "integration"."outbox_jobs"
+       WHERE "aggregate_id" = $1
+         AND "job_type" = 'notifications.shipment-incident.v1'`,
+      [shipmentId],
+    )) as Array<{ id: string; status: string }>;
+    expect(jobs).toHaveLength(1);
+    return jobs[0];
+  };
+
   const makeRetryReady = async (jobId: string): Promise<void> => {
     await dataSource.query(
       `UPDATE "integration"."outbox_jobs"
@@ -223,7 +239,7 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
       await dataSource.query(
         `DELETE FROM "integration"."outbox_jobs"
          WHERE "aggregate_id" = ANY($1::text[])`,
-        [[...orderIds, ...incidentIds]],
+        [[...orderIds, ...incidentIds, ...shipmentIds]],
       );
       await dataSource.query(
         `DELETE FROM "orders"."orders" WHERE "id" = ANY($1::uuid[])`,
@@ -356,6 +372,65 @@ integrationDescribe('Notificaciones de orden de extremo a extremo', () => {
       attempts: 1,
       idempotencyKey: `notification:${job.id}:EMAIL`,
     });
+  });
+
+  it('procesa la incidencia de un envío por Outbox y Messaging sin exponer detalles', async () => {
+    const fixture = await createConfirmedOrder();
+    const shipmentId = randomUUID();
+    shipmentIds.push(shipmentId);
+    const correlationId = randomUUID();
+
+    await dataSource.transaction(async (manager) => {
+      await new OutboxService().enqueue(manager, {
+        jobType: SHIPMENT_INCIDENT_NOTIFICATION_JOB_TYPE,
+        aggregateType: 'SHIPMENT',
+        aggregateId: shipmentId,
+        payloadVersion: 1,
+        deduplicationKey: `shipment-incident:${shipmentId}`,
+        correlationId,
+        payload: {
+          shipmentId,
+          orderId: fixture.orderId,
+          userId,
+          orderNumber: fixture.orderNumber,
+          status: 'INCIDENT',
+        },
+      });
+    });
+
+    const job = await findShipmentIncidentJob(shipmentId);
+    await expect(dispatcher.processBatch()).resolves.toBe(1);
+    await expect(dispatcher.processBatch()).resolves.toBe(0);
+
+    const [history] = (await dataSource.query(
+      `SELECT "status", "event_type", "order_id", "correlation_id"
+       FROM "notifications"."notification_history"
+       WHERE "order_id" = $1`,
+      [fixture.orderId],
+    )) as Array<Record<string, unknown>>;
+    expect(history).toMatchObject({
+      status: 'SENT',
+      event_type: 'SHIPMENT_INCIDENT_REPORTED',
+      order_id: fixture.orderId,
+      correlation_id: correlationId,
+    });
+
+    const providerResponse = await fetch(
+      `${MESSAGING_URL}/messages?channel=EMAIL`,
+    );
+    expect(providerResponse.ok).toBe(true);
+    const providerHistory = (await providerResponse.json()) as {
+      data: Array<Record<string, unknown>>;
+      meta: { total: number };
+    };
+    expect(providerHistory.meta.total).toBe(1);
+    expect(providerHistory.data[0]).toMatchObject({
+      channel: 'EMAIL',
+      status: 'SENT',
+      attempts: 1,
+      idempotencyKey: `notification:${job.id}:EMAIL`,
+    });
+    expect(JSON.stringify(providerHistory.data[0])).not.toContain('reason');
   });
 
   const assertFailureRecovery = async (

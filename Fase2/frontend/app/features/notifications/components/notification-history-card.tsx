@@ -303,6 +303,7 @@ const INCIDENT_EVENT_LABELS: Record<string, string> = {
 
 function getEventLabel(eventType: string): string {
   if (eventType === 'ORDER_STATUS_CHANGED') return 'Cambio de estado de orden';
+  if (eventType === 'SHIPMENT_INCIDENT_REPORTED') return 'Incidencia de envío';
   if (INCIDENT_EVENT_LABELS[eventType]) return INCIDENT_EVENT_LABELS[eventType];
   return eventType;
 }

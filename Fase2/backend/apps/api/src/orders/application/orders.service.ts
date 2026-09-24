@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { randomBytes, randomUUID } from 'crypto';
 import { OutboxService } from '@sgo/outbox';
 import type {
@@ -490,8 +490,9 @@ export class OrdersService implements OrderUseCases {
     newStatus: OrderStatus,
     context: OperationContext,
     reason?: string,
+    transactionManager?: EntityManager,
   ): Promise<OrderDto> {
-    const order = await this.getOrderByIdInternal(orderId);
+    const order = await this.getOrderByIdInternal(orderId, transactionManager);
     if (!order) {
       throw new NotFoundException(`Orden "${orderId}" no encontrada.`);
     }
@@ -501,13 +502,18 @@ export class OrdersService implements OrderUseCases {
     const actorId = context.actorId || 'SYSTEM';
     const correlationId = context.correlationId || randomUUID();
 
-    const queryRunner = this.dataSource.createQueryRunner();
+    const queryRunner = transactionManager
+      ? undefined
+      : this.dataSource.createQueryRunner();
     const statusHistoryId = randomUUID();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
+    if (queryRunner) {
+      await queryRunner.connect();
+      await queryRunner.startTransaction();
+    }
+    const manager = transactionManager ?? queryRunner!.manager;
 
     try {
-      const updatedOrders: Array<{ id: string }> = await queryRunner.query(
+      const updatedOrders: Array<{ id: string }> = await manager.query(
         `UPDATE "orders"."orders"
          SET "status" = $1, "updated_at" = now()
          WHERE "id" = $2 AND "status" = $3
@@ -520,7 +526,7 @@ export class OrdersService implements OrderUseCases {
         );
       }
 
-      await queryRunner.query(
+      await manager.query(
         `INSERT INTO "orders"."order_status_history" (
           "id", "order_id", "previous_status", "new_status", "actor_id", "actor_role",
           "reason", "correlation_id", "created_at"
@@ -545,7 +551,7 @@ export class OrdersService implements OrderUseCases {
         previousStatus: order.status,
         newStatus,
       };
-      await this.outboxService.enqueue(queryRunner.manager, {
+      await this.outboxService.enqueue(manager, {
         jobType: ORDER_STATUS_NOTIFICATION_JOB_TYPE,
         aggregateType: 'ORDER',
         aggregateId: order.id,
@@ -562,7 +568,7 @@ export class OrdersService implements OrderUseCases {
         const defaultTaxId = 'CF';
         const defaultCustomerName = 'CONSUMIDOR FINAL';
 
-        const userRows: Array<{ full_name: string; email: string }> = await queryRunner.query(
+        const userRows: Array<{ full_name: string; email: string }> = await manager.query(
           `SELECT "full_name", "email" FROM "identity"."users" WHERE "id" = $1 LIMIT 1`,
           [order.customerId],
         );
@@ -570,7 +576,7 @@ export class OrdersService implements OrderUseCases {
 
         const totalDecimal = (order.total.amountMinor / 100).toFixed(2);
 
-        const insertedInvoices: Array<{ id: string }> = await queryRunner.query(
+        const insertedInvoices: Array<{ id: string }> = await manager.query(
           `INSERT INTO "billing"."invoices" (
             "id", "order_id", "customer_id", "tax_id", "customer_name",
             "idempotency_key", "status", "total_amount", "currency"
@@ -603,7 +609,7 @@ export class OrdersService implements OrderUseCases {
           idempotencyKey,
         };
 
-        await this.outboxService.enqueue(queryRunner.manager, {
+        await this.outboxService.enqueue(manager, {
           jobType: INVOICE_GENERATION_JOB_TYPE,
           aggregateType: 'INVOICE',
           aggregateId: effectiveInvoiceId,
@@ -614,15 +620,15 @@ export class OrdersService implements OrderUseCases {
         });
       }
 
-      await queryRunner.commitTransaction();
+      if (queryRunner) await queryRunner.commitTransaction();
     } catch (err) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner) await queryRunner.rollbackTransaction();
       throw err;
     } finally {
-      await queryRunner.release();
+      if (queryRunner) await queryRunner.release();
     }
 
-    const updated = await this.getOrderByIdInternal(order.id);
+    const updated = await this.getOrderByIdInternal(order.id, transactionManager);
     return updated!;
   }
 
@@ -643,8 +649,12 @@ export class OrdersService implements OrderUseCases {
 
   private async getOrderByIdInternal(
     idOrNumber: string,
+    manager?: EntityManager,
   ): Promise<OrderDto | null> {
-    const orderRows: OrderRow[] = await this.dataSource.query(
+    const query = manager
+      ? manager.query.bind(manager)
+      : this.dataSource.query.bind(this.dataSource);
+    const orderRows: OrderRow[] = await query(
       `SELECT * FROM "orders"."orders" WHERE "id"::text = $1 OR "order_number" = $1 LIMIT 1`,
       [idOrNumber],
     );
@@ -654,12 +664,12 @@ export class OrdersService implements OrderUseCases {
 
     const orderRow = orderRows[0];
 
-    const itemRows: OrderItemRow[] = await this.dataSource.query(
+    const itemRows: OrderItemRow[] = await query(
       `SELECT * FROM "orders"."order_items" WHERE "order_id" = $1 ORDER BY "created_at" ASC`,
       [orderRow.id],
     );
 
-    const historyRows: OrderHistoryRow[] = await this.dataSource.query(
+    const historyRows: OrderHistoryRow[] = await query(
       `SELECT * FROM "orders"."order_status_history" WHERE "order_id" = $1 ORDER BY "created_at" ASC`,
       [orderRow.id],
     );

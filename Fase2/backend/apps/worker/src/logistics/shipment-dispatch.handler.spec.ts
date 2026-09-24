@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConfigService } from '@nestjs/config';
 import type { DataSource } from 'typeorm';
+import type { InventoryFulfillmentPort } from '@sgo/contracts';
 import { OutboxJobError, type OutboxJobMessage } from '@sgo/outbox';
 import { ShipmentDispatchHandler } from './shipment-dispatch.handler.js';
 
@@ -61,7 +62,12 @@ describe('ShipmentDispatchHandler', () => {
       status: 'CREATED',
     });
 
-    const mockManager = { query: vi.fn().mockResolvedValue(undefined) };
+    const mockManager = {
+      query: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce([{ id: 'tracking-event-1' }]),
+    };
     mockDataSource.transaction.mockImplementationOnce(async (cb: any) => cb(mockManager));
 
     await handler.handle(validJob, { signal: new AbortController().signal });
@@ -94,6 +100,29 @@ describe('ShipmentDispatchHandler', () => {
     );
   });
 
+  it('no clasifica como timeout del proveedor un fallo al persistir el tracking', async () => {
+    const mockAdapter = (handler as any).logiexpressAdapter;
+    vi.spyOn(mockAdapter, 'createShipment').mockResolvedValueOnce({
+      externalShipmentId: 'ext-ship-1',
+      trackingCode: 'LOGI-998877',
+      status: 'CREATED',
+    });
+    const persistenceError = new Error('No se pudo persistir el evento de tracking');
+    const mockManager = {
+      query: vi.fn()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(persistenceError),
+    };
+    mockDataSource.transaction.mockImplementationOnce(async (callback: any) =>
+      callback(mockManager),
+    );
+
+    await expect(
+      handler.handle(validJob, { signal: new AbortController().signal }),
+    ).rejects.toBe(persistenceError);
+    expect(mockDataSource.query).not.toHaveBeenCalled();
+  });
+
   it('updates shipment to INCIDENT when LogiExpress rejects shipment', async () => {
     const mockAdapter = (handler as any).logiexpressAdapter;
     vi.spyOn(mockAdapter, 'createShipment').mockResolvedValueOnce({
@@ -103,7 +132,12 @@ describe('ShipmentDispatchHandler', () => {
       reason: 'Dirección fuera de cobertura departamental',
     });
 
-    const mockManager = { query: vi.fn().mockResolvedValue(undefined) };
+    const mockManager = {
+      query: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce([{ id: 'tracking-event-1' }]),
+    };
     mockDataSource.transaction.mockImplementationOnce(async (cb: any) => cb(mockManager));
 
     await handler.handle(validJob, { signal: new AbortController().signal });
@@ -112,5 +146,94 @@ describe('ShipmentDispatchHandler', () => {
     expect(mockManager.query.mock.calls[0]?.[1]?.[0]).toBe(
       'Dirección fuera de cobertura departamental',
     );
+  });
+
+  it('reutiliza el tracking existente y continúa fulfillment en un reintento', async () => {
+    const fulfillment = {
+      fulfill: vi.fn().mockResolvedValue({
+        reservationId: 'reservation-1',
+        alreadyFulfilled: true,
+        items: [],
+      }),
+    } as unknown as InventoryFulfillmentPort;
+    handler = new ShipmentDispatchHandler(
+      mockDataSource as unknown as DataSource,
+      mockConfigService as unknown as ConfigService,
+      fulfillment,
+    );
+    const mockAdapter = (handler as any).logiexpressAdapter;
+    vi.spyOn(mockAdapter, 'createShipment').mockResolvedValueOnce({
+      externalShipmentId: 'ext-ship-1',
+      trackingCode: 'LOGI-998877',
+      status: 'CREATED',
+    });
+
+    const existingEvent = {
+      shipment_id: 'ship-uuid-1',
+      status: 'PREPARING',
+      location: 'DC-01',
+      description:
+        'Guía emitida con LogiExpress (LOGI-998877). Paquete en preparación.',
+    };
+    const mockManager = {
+      query: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([existingEvent]),
+    };
+    mockDataSource.transaction.mockImplementationOnce(
+      async (callback: any) => callback(mockManager),
+    );
+    mockDataSource.query
+      .mockResolvedValueOnce([{ reservation_id: 'reservation-1' }])
+      .mockResolvedValueOnce(undefined);
+
+    await handler.handle(validJob, { signal: new AbortController().signal });
+
+    expect(mockManager.query.mock.calls[1]?.[0]).toContain(
+      'ON CONFLICT ("event_id") DO NOTHING',
+    );
+    expect(mockManager.query.mock.calls[2]?.[0]).toContain(
+      'SELECT "shipment_id", "status", "location", "description"',
+    );
+    expect(fulfillment.fulfill).toHaveBeenCalledWith(
+      'reservation-1',
+      { correlationId: 'CORR-1' },
+      { systemActor: 'worker:shipment-dispatch' },
+    );
+  });
+
+  it('no acepta un event_id existente asociado a otro despacho', async () => {
+    const mockAdapter = (handler as any).logiexpressAdapter;
+    vi.spyOn(mockAdapter, 'createShipment').mockResolvedValueOnce({
+      externalShipmentId: 'ext-ship-1',
+      trackingCode: 'LOGI-998877',
+      status: 'CREATED',
+    });
+
+    const mockManager = {
+      query: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            shipment_id: 'another-shipment',
+            status: 'PREPARING',
+            location: 'DC-01',
+            description:
+              'Guía emitida con LogiExpress (LOGI-998877). Paquete en preparación.',
+          },
+        ]),
+    };
+    mockDataSource.transaction.mockImplementationOnce(
+      async (callback: any) => callback(mockManager),
+    );
+
+    await expect(
+      handler.handle(validJob, { signal: new AbortController().signal }),
+    ).rejects.toMatchObject({ code: 'HANDLER_ERROR' });
+    expect(mockDataSource.query).not.toHaveBeenCalled();
   });
 });

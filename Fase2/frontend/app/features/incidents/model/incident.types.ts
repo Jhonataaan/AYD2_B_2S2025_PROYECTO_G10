@@ -54,6 +54,7 @@ export interface IncidentItemDto {
   unitPriceFormatted: string;
   subtotal: number;
   subtotalFormatted: string;
+  inventoryMovementId?: string;
   createdAt: string;
 }
 
@@ -74,6 +75,7 @@ export interface IncidentDto {
   refundAmountFormatted?: string;
   refundCurrency: string;
   refundPaymentId?: string;
+  /** Referencia de compatibilidad al primer movimiento; el detalle está en cada ítem. */
   inventoryMovementId?: string;
   assignedAgentId?: string;
   items: IncidentItemDto[];

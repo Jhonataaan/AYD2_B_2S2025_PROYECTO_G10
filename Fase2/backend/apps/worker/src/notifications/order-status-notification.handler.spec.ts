@@ -16,6 +16,7 @@ import {
 } from './order-status-notification.handler.js';
 import { NotificationDeliveryService } from './notification-delivery.service.js';
 import { IncidentStatusNotificationHandler } from './incident-status-notification.handler.js';
+import { ShipmentIncidentNotificationHandler } from './shipment-incident-notification.handler.js';
 import type { OutboxHandlerRegistry } from '@sgo/outbox';
 
 const payload: OrderStatusNotificationPayload = {
@@ -237,16 +238,22 @@ describe('OrderStatusNotificationHandler', () => {
       jobType: 'notifications.incident-status.v1',
       handle: vi.fn(),
     };
+    const shipmentIncidentHandler = {
+      jobType: 'notifications.shipment-incident.v1',
+      handle: vi.fn(),
+    };
     const registry = { register: vi.fn() };
     const registrar = new NotificationOutboxHandlerRegistrar(
       registry as unknown as OutboxHandlerRegistry,
       handler as unknown as OrderStatusNotificationHandler,
       incidentHandler as unknown as IncidentStatusNotificationHandler,
+      shipmentIncidentHandler as unknown as ShipmentIncidentNotificationHandler,
     );
 
     registrar.onModuleInit();
 
     expect(registry.register).toHaveBeenNthCalledWith(1, handler);
     expect(registry.register).toHaveBeenNthCalledWith(2, incidentHandler);
+    expect(registry.register).toHaveBeenNthCalledWith(3, shipmentIncidentHandler);
   });
 });

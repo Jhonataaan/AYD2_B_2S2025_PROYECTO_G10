@@ -9,8 +9,9 @@ export const INVENTORY_FULFILLMENT_PORT = Symbol('INVENTORY_FULFILLMENT_PORT');
  *
  * Puerto separado de `InventoryReservationPort` a propósito: ese puerto está
  * congelado para Órdenes/checkout (fakes incluidos); agregarle un método
- * rompería a cualquier implementador existente. Lo consume el worker de
- * despacho (shipment-dispatch.handler.ts) al emitirse la guía.
+ * rompería a cualquier implementador existente. Lo consumen el worker de
+ * despacho al emitir una guía, el worker de facturación para recogidas en
+ * tienda y el endpoint API de fulfillment manual.
  */
 export interface InventoryFulfillmentItem {
   skuId: string;

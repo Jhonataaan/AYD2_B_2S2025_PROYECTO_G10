@@ -1,10 +1,11 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { OutboxHandlerRegistry } from '@sgo/outbox';
+import { InventoryFulfillmentModule } from '@sgo/reservations';
 import { OutboxWorkerModule } from '../outbox/outbox-worker.module.js';
 import { InvoiceGenerationHandler } from './invoice-generation.handler.js';
 
 @Module({
-    imports: [OutboxWorkerModule],
+    imports: [OutboxWorkerModule, InventoryFulfillmentModule],
     providers: [InvoiceGenerationHandler],
     exports: [InvoiceGenerationHandler],
 })

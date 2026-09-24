@@ -50,17 +50,17 @@ disponibilidad, escenarios y aceptación/fallo sin afirmar entrega al destinatar
 - El detalle técnico del Outbox proyecta únicamente los campos aprobados para la notificación de incidencia; el historial de cliente muestra etiquetas en español y conserva el vínculo a la orden.
 - `backend/apps/api/test/notifications-messaging.e2e-spec.ts` incluye flujos de worker a PostgreSQL y Messaging para estado de orden e incidencia; está condicionado a `RUN_OUTBOX_POSTGRES_E2E=true` y `RUN_MESSAGING_INTEGRATION_E2E=true`.
 - La cobertura de los endpoints protegidos de historial y preferencias se encuentra en `backend/apps/api/test/notifications-api.e2e-spec.ts`.
+- Los webhooks de LogiExpress actualizan el envío, el historial de estado de la orden y el Outbox en una sola transacción PostgreSQL. Si el evento informa una entrega y faltan transiciones intermedias, se registran en orden antes de la entrega.
+- Las incidencias reportadas por LogiExpress generan `notifications.shipment-incident.v1`; el worker respeta preferencias e idempotencia. El payload no incluye motivo, descripción ni contenido del webhook y su panel técnico expone solo campos allowlistados.
 
-## TODOs de integración pendientes
+## Pendientes no bloqueantes
 
-- `TODO`: conectar los webhooks de seguimiento logístico con notificaciones transaccionales. Hoy el webhook registra el tracking y actualiza directamente la orden a `DELIVERED`, sin pasar por el historial/transición de `OrdersService`; los estados `IN_TRANSIT` e `INCIDENT` tampoco publican notificaciones de cliente.
-- `TODO`: precisar si se requieren métricas específicas por canal; el panel Outbox actual ya expone contadores genéricos de trabajos y backlog.
+- Acordar con Producto/Observabilidad si se requieren métricas específicas por canal; el panel Outbox ya expone contadores genéricos de trabajos y backlog.
 
 ### Mapa de pendientes
 
-| Pendiente                                           | Responsable                     | Qué se necesita                                                                                           |
-| --------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Notificaciones originadas por webhooks de logística | Integración logística y órdenes | Aplicar transiciones válidas con historial y encolar la notificación en la misma transacción del webhook. |
-| Métricas específicas por canal                      | Producto/observabilidad         | Acordar nombres, etiquetas y umbrales sin inventarlos en esta etapa.                                      |
+| Pendiente                   | Responsable              | Qué se necesita                                                        |
+| --------------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| Métricas específicas canal  | Producto/Observabilidad  | Acordar nombres, etiquetas y umbrales sin inventarlos en esta etapa.   |
 
-SGO2-29 continúa en `Test/QA` hasta validar los flujos integrados y retirar los pendientes anteriores.
+La integración está completa a nivel de código; los escenarios con PostgreSQL y el simulador Messaging aún deben ejecutarse en el entorno de QA antes de cerrar la validación operativa.

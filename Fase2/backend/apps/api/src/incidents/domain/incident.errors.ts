@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -12,17 +11,24 @@ export class IncidentNotFoundError extends NotFoundException {
 }
 
 export class OrderNotEligibleForIncidentError extends BadRequestException {
-  constructor(status: string) {
+  constructor(status: string, message?: string) {
     super(
-      `La orden en estado "${status}" no es elegible para cambios, devoluciones o incidencias. Solo órdenes pagadas o confirmadas pueden registrar reclamos.`,
+      message ??
+        `La orden en estado "${status}" no es elegible para cambios, devoluciones o incidencias. Solo órdenes pagadas o confirmadas pueden registrar reclamos.`,
     );
   }
 }
 
 export class InvalidIncidentItemQuantityError extends BadRequestException {
-  constructor(skuCode: string, requested: number, maxAllowed: number) {
+  constructor(
+    skuCode: string,
+    requested: number,
+    maxAllowed: number,
+    message?: string,
+  ) {
     super(
-      `La cantidad solicitada (${requested}) para el SKU "${skuCode}" supera la cantidad máxima disponible para devolución (${maxAllowed}).`,
+      message ??
+        `La cantidad solicitada (${requested}) para el SKU "${skuCode}" supera la cantidad máxima disponible para devolución (${maxAllowed}).`,
     );
   }
 }

@@ -26,7 +26,10 @@ describe('OrdersService and OrderStateMachine', () => {
     rollbackTransaction: ReturnType<typeof vi.fn>;
     release: ReturnType<typeof vi.fn>;
     query: ReturnType<typeof vi.fn>;
-    manager: { queryRunner: { isTransactionActive: boolean } };
+     manager: {
+       queryRunner: { isTransactionActive: boolean };
+       query: ReturnType<typeof vi.fn>;
+     };
   };
   let mockCartService: {
     getOrCreateCart: ReturnType<typeof vi.fn>;
@@ -133,7 +136,17 @@ describe('OrdersService and OrderStateMachine', () => {
       rollbackTransaction: vi.fn().mockResolvedValue(undefined),
       release: vi.fn().mockResolvedValue(undefined),
       query: vi.fn().mockResolvedValue([]),
-      manager: { queryRunner: { isTransactionActive: true } },
+      manager: {
+        queryRunner: { isTransactionActive: true },
+        query: vi.fn((sql: string, parameters?: unknown[]) =>
+          (
+            mockQueryRunner.query as unknown as (
+              query: string,
+              values?: unknown[],
+            ) => Promise<unknown>
+          )(sql, parameters),
+        ),
+      },
     };
 
     mockDataSource = {
@@ -341,6 +354,49 @@ describe('OrdersService and OrderStateMachine', () => {
 
       expect(mockOutboxService.enqueue).not.toHaveBeenCalled();
       expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+    });
+
+    it('reuses an external transaction manager for the state update and Outbox', async () => {
+      let orderReads = 0;
+      mockQueryRunner.manager.query.mockImplementation(async (sql: string) => {
+        if (sql.includes('SELECT * FROM "orders"."orders"')) {
+          return [
+            {
+              ...mockOrderRow,
+              status: orderReads++ === 0 ? 'CONFIRMED' : 'PREPARING',
+            },
+          ];
+        }
+        if (sql.includes('SELECT * FROM "orders"."order_items"')) {
+          return [mockOrderItemRow];
+        }
+        if (sql.includes('SELECT * FROM "orders"."order_status_history"')) {
+          return [mockHistoryRow];
+        }
+        if (sql.includes('UPDATE "orders"."orders"')) {
+          return [{ id: mockOrderRow.id }];
+        }
+        return [];
+      });
+
+      await service.transitionOrderStatus(
+        mockOrderRow.id,
+        'PREPARING',
+        { correlationId: 'corr-shipment-1', actorId: 'SYSTEM' },
+        'Avance logístico',
+        mockQueryRunner.manager as never,
+      );
+
+      expect(mockDataSource.createQueryRunner).not.toHaveBeenCalled();
+      expect(mockQueryRunner.manager.query).toHaveBeenCalled();
+      expect(mockOutboxService.enqueue).toHaveBeenCalledWith(
+        mockQueryRunner.manager,
+        expect.objectContaining({
+          jobType: 'notifications.order-status.v1',
+          correlationId: 'corr-shipment-1',
+        }),
+      );
+      expect(mockQueryRunner.commitTransaction).not.toHaveBeenCalled();
     });
   });
 

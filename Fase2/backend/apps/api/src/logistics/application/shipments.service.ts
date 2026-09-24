@@ -2,12 +2,13 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { randomUUID } from 'crypto';
 import type {
   AuthUserContext,
@@ -21,9 +22,17 @@ import type {
   ShipmentStatus,
   ShipmentSummaryDto,
   TrackingEventDto,
+  OrderStatus,
+  ShipmentIncidentNotificationPayload,
 } from '@sgo/contracts';
+import { SHIPMENT_INCIDENT_NOTIFICATION_JOB_TYPE } from '@sgo/contracts';
+import { OutboxService } from '@sgo/outbox';
 import { LogiExpressHttpAdapter } from '../infrastructure/adapters/logiexpress-http.adapter.js';
 import { ShipmentOriginResolverService } from './shipment-origin-resolver.service.js';
+import {
+  ORDER_USE_CASES,
+  type OrderUseCases,
+} from '../../orders/application/ports/order-use-cases.port.js';
 
 const STATUS_HIERARCHY: Record<ShipmentStatus, number> = {
   GUIDE_PENDING: 1,
@@ -41,6 +50,8 @@ export class ShipmentsService {
     private readonly dataSource: DataSource,
     private readonly originResolver: ShipmentOriginResolverService,
     private readonly logiexpressAdapter: LogiExpressHttpAdapter,
+    @Inject(ORDER_USE_CASES) private readonly orders: OrderUseCases,
+    private readonly outboxService: OutboxService,
   ) {}
 
   /**
@@ -523,119 +534,213 @@ export class ShipmentsService {
       throw new UnauthorizedException('Firma HMAC de webhook no coincide con el secreto configurado.');
     }
 
-    // 2. Deduplicación por eventId
-    const existingEvents = await this.dataSource.query(
-      `SELECT "id", "shipment_id", "status" FROM "logistics"."tracking_events" WHERE "event_id" = $1 LIMIT 1`,
-      [payload.eventId],
-    );
-    if (existingEvents.length > 0) {
-      this.logger.log(`Webhook deduplicado: eventId ${payload.eventId} ya fue procesado anteriormente.`);
-      return {
-        deduplicated: true,
-        message: 'Evento ya procesado previamente. No se duplicaron transiciones.',
-        newStatus: existingEvents[0].status as ShipmentStatus,
-      };
-    }
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-    // 3. Identificar el shipment por tracking_number o external_shipment_id
-    const trackingCode = payload.trackingId || '';
-    const externalId = payload.shipmentId || payload.externalShipmentId || '';
+    try {
+      // 2. Deduplicación por eventId
+      const existingEvents = await queryRunner.query(
+        `SELECT "id", "shipment_id", "status" FROM "logistics"."tracking_events" WHERE "event_id" = $1 LIMIT 1`,
+        [payload.eventId],
+      );
+      if (existingEvents.length > 0) {
+        this.logger.log(`Webhook deduplicado: eventId ${payload.eventId} ya fue procesado anteriormente.`);
+        await queryRunner.rollbackTransaction();
+        return {
+          deduplicated: true,
+          message: 'Evento ya procesado previamente. No se duplicaron transiciones.',
+          newStatus: existingEvents[0].status as ShipmentStatus,
+        };
+      }
 
-    const shipmentRows = await this.dataSource.query(
-      `SELECT s."id", s."order_id", s."status"
-         FROM "logistics"."shipments" s
-        WHERE s."tracking_number" = $1 OR s."external_shipment_id" = $2
-        LIMIT 1`,
-      [trackingCode, externalId],
-    );
+      // 3. Identificar el shipment por tracking_number o external_shipment_id
+      const trackingCode = payload.trackingId || '';
+      const externalId = payload.shipmentId || payload.externalShipmentId || '';
 
-    const shipment = shipmentRows[0];
-    if (!shipment) {
-      this.logger.warn(`Webhook recibido para guía/envío desconocido: ${trackingCode} / ${externalId}`);
-      return {
-        processed: false,
-        message: `Envío no encontrado con tracking ${trackingCode} o ID externo ${externalId}.`,
-      };
-    }
-
-    // 4. Mapear estado entrante a ShipmentStatus
-    let nextStatus: ShipmentStatus = 'PREPARING';
-    const rawStatus = (payload.status || '').toUpperCase();
-    if (rawStatus === 'IN_TRANSIT') {
-      nextStatus = 'IN_TRANSIT';
-    } else if (rawStatus === 'DELIVERED') {
-      nextStatus = 'DELIVERED';
-    } else if (rawStatus === 'INCIDENT' || rawStatus === 'REJECTED') {
-      nextStatus = 'INCIDENT';
-    } else if (rawStatus === 'PREPARING' || rawStatus === 'CREATED') {
-      nextStatus = 'PREPARING';
-    }
-
-    // 5. Control de estados desordenados: un evento previo no debe degradar un estado terminal o más avanzado
-    const currentRank = STATUS_HIERARCHY[shipment.status as ShipmentStatus] ?? 0;
-    const nextRank = STATUS_HIERARCHY[nextStatus] ?? 0;
-
-    let shouldUpdateShipmentStatus = true;
-    if (shipment.status === 'DELIVERED') {
-      // Estado final alcanzado, no puede regresar a IN_TRANSIT ni PREPARING
-      shouldUpdateShipmentStatus = false;
-    } else if (nextStatus !== 'INCIDENT' && nextRank < currentRank) {
-      // Evento desordenado que llegó tarde (ej. PREPARING después de IN_TRANSIT)
-      shouldUpdateShipmentStatus = false;
-    }
-
-    const eventDesc =
-      payload.description ||
-      payload.reason ||
-      (nextStatus === 'IN_TRANSIT'
-        ? 'El paquete se encuentra en tránsito con el transportista.'
-        : nextStatus === 'DELIVERED'
-        ? 'El paquete ha sido entregado exitosamente al destinatario.'
-        : nextStatus === 'INCIDENT'
-        ? `Incidencia reportada por el transportista: ${payload.reason || 'Sin detalles'}`
-        : 'Guía generada y en preparación de despacho.');
-
-    // 6. Registrar en tracking_events
-    await this.dataSource.query(
-      `INSERT INTO "logistics"."tracking_events" (
-         "id", "shipment_id", "event_id", "status", "location", "description",
-         "timestamp", "raw_payload", "created_at"
-       ) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, now())`,
-      [
-        shipment.id,
-        payload.eventId,
-        nextStatus,
-        payload.location || null,
-        eventDesc,
-        payload.timestamp ? new Date(payload.timestamp) : new Date(),
-        JSON.stringify(payload),
-      ],
-    );
-
-    // 7. Si corresponde, actualizar el estado de la cabecera de shipment
-    if (shouldUpdateShipmentStatus) {
-      await this.dataSource.query(
-        `UPDATE "logistics"."shipments"
-            SET "status" = $1, "updated_at" = now()
-          WHERE "id" = $2`,
-        [nextStatus, shipment.id],
+      const shipmentRows = await queryRunner.query(
+        `SELECT s."id", s."order_id", s."status"
+           FROM "logistics"."shipments" s
+          WHERE s."tracking_number" = $1 OR s."external_shipment_id" = $2
+          LIMIT 1`,
+        [trackingCode, externalId],
       );
 
-      // Si se entregó, actualizar también la orden
-      if (nextStatus === 'DELIVERED') {
-        await this.dataSource.query(
-          `UPDATE "orders"."orders"
-              SET "status" = 'DELIVERED', "updated_at" = now()
-            WHERE "id" = $1`,
-          [shipment.order_id],
+      const shipment = shipmentRows[0];
+      if (!shipment) {
+        this.logger.warn(`Webhook recibido para guía/envío desconocido: ${trackingCode} / ${externalId}`);
+        await queryRunner.rollbackTransaction();
+        return {
+          processed: false,
+          message: `Envío no encontrado con tracking ${trackingCode} o ID externo ${externalId}.`,
+        };
+      }
+
+      // 4. Mapear estado entrante a ShipmentStatus
+      let nextStatus: ShipmentStatus = 'PREPARING';
+      const rawStatus = (payload.status || '').toUpperCase();
+      if (rawStatus === 'IN_TRANSIT') {
+        nextStatus = 'IN_TRANSIT';
+      } else if (rawStatus === 'DELIVERED') {
+        nextStatus = 'DELIVERED';
+      } else if (rawStatus === 'INCIDENT' || rawStatus === 'REJECTED') {
+        nextStatus = 'INCIDENT';
+      } else if (rawStatus === 'PREPARING' || rawStatus === 'CREATED') {
+        nextStatus = 'PREPARING';
+      }
+
+      // 5. Control de estados desordenados: un evento previo no debe degradar un estado terminal o más avanzado
+      const currentRank = STATUS_HIERARCHY[shipment.status as ShipmentStatus] ?? 0;
+      const nextRank = STATUS_HIERARCHY[nextStatus] ?? 0;
+
+      let shouldUpdateShipmentStatus = true;
+      if (shipment.status === 'DELIVERED') {
+        // Estado final alcanzado, no puede regresar a IN_TRANSIT ni PREPARING
+        shouldUpdateShipmentStatus = false;
+      } else if (nextStatus !== 'INCIDENT' && nextRank < currentRank) {
+        // Evento desordenado que llegó tarde (ej. PREPARING después de IN_TRANSIT)
+        shouldUpdateShipmentStatus = false;
+      }
+
+      const eventDesc =
+        payload.description ||
+        payload.reason ||
+        (nextStatus === 'IN_TRANSIT'
+          ? 'El paquete se encuentra en tránsito con el transportista.'
+          : nextStatus === 'DELIVERED'
+          ? 'El paquete ha sido entregado exitosamente al destinatario.'
+          : nextStatus === 'INCIDENT'
+          ? `Incidencia reportada por el transportista: ${payload.reason || 'Sin detalles'}`
+          : 'Guía generada y en preparación de despacho.');
+
+      // El historial de orden, el Outbox y el tracking comparten una sola transacción.
+      if (shouldUpdateShipmentStatus) {
+        if (
+          nextStatus === 'PREPARING' ||
+          nextStatus === 'IN_TRANSIT' ||
+          nextStatus === 'DELIVERED'
+        ) {
+          await this.advanceOrderStatusFromShipment(
+            shipment.order_id,
+            nextStatus,
+            payload.eventId,
+            queryRunner.manager,
+          );
+        }
+
+        if (nextStatus === 'INCIDENT') {
+          const orderRows: Array<{
+            customer_id: string;
+            order_number: string;
+          }> = await queryRunner.query(
+            `SELECT "customer_id", "order_number"
+               FROM "orders"."orders"
+              WHERE "id" = $1
+              LIMIT 1`,
+            [shipment.order_id],
+          );
+          const order = orderRows[0];
+          if (!order) {
+            throw new NotFoundException(
+              `No se encontró la orden asociada al envío ${shipment.id}.`,
+            );
+          }
+
+          const notificationPayload: ShipmentIncidentNotificationPayload = {
+            shipmentId: shipment.id,
+            orderId: shipment.order_id,
+            userId: order.customer_id,
+            orderNumber: order.order_number,
+            status: 'INCIDENT',
+          };
+          await this.outboxService.enqueue(queryRunner.manager, {
+            jobType: SHIPMENT_INCIDENT_NOTIFICATION_JOB_TYPE,
+            aggregateType: 'SHIPMENT',
+            aggregateId: shipment.id,
+            payloadVersion: 1,
+            payload: notificationPayload,
+            deduplicationKey: `shipment-incident:${payload.eventId}`,
+            correlationId: `logiexpress:${payload.eventId}`,
+          });
+        }
+
+        await queryRunner.query(
+          `UPDATE "logistics"."shipments"
+              SET "status" = $1, "updated_at" = now()
+            WHERE "id" = $2`,
+          [nextStatus, shipment.id],
         );
       }
-    }
 
-    return {
-      processed: true,
-      message: 'Evento de tracking procesado exitosamente.',
-      newStatus: shouldUpdateShipmentStatus ? nextStatus : (shipment.status as ShipmentStatus),
+      await queryRunner.query(
+        `INSERT INTO "logistics"."tracking_events" (
+           "id", "shipment_id", "event_id", "status", "location", "description",
+           "timestamp", "raw_payload", "created_at"
+         ) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, now())`,
+        [
+          shipment.id,
+          payload.eventId,
+          nextStatus,
+          payload.location || null,
+          eventDesc,
+          payload.timestamp ? new Date(payload.timestamp) : new Date(),
+          JSON.stringify(payload),
+        ],
+      );
+
+      await queryRunner.commitTransaction();
+      return {
+        processed: true,
+        message: 'Evento de tracking procesado exitosamente.',
+        newStatus: shouldUpdateShipmentStatus ? nextStatus : (shipment.status as ShipmentStatus),
+      };
+      } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  private async advanceOrderStatusFromShipment(
+    orderId: string,
+    targetStatus: Extract<OrderStatus, 'PREPARING' | 'IN_TRANSIT' | 'DELIVERED'>,
+    eventId: string,
+    transactionManager: EntityManager,
+  ): Promise<void> {
+    const orders: Array<{ status: OrderStatus }> = await transactionManager.query(
+      `SELECT "status" FROM "orders"."orders" WHERE "id" = $1 LIMIT 1`,
+      [orderId],
+    );
+    const currentStatus = orders[0]?.status;
+    const progress: OrderStatus[] = [
+      'CONFIRMED',
+      'PREPARING',
+      'IN_TRANSIT',
+      'DELIVERED',
+    ];
+    const currentIndex = progress.indexOf(currentStatus as OrderStatus);
+    const targetIndex = progress.indexOf(targetStatus);
+
+    if (currentIndex < 0) {
+      throw new ConflictException(
+        `No se puede sincronizar el envío con la orden ${orderId} en estado ${currentStatus ?? 'desconocido'}.`,
+      );
+    }
+    if (currentIndex >= targetIndex) return;
+
+    const context: OperationContext = {
+      actorId: 'SYSTEM',
+      correlationId: `logiexpress:${eventId}`,
     };
+    for (const nextStatus of progress.slice(currentIndex + 1, targetIndex + 1)) {
+      await this.orders.transitionOrderStatus(
+        orderId,
+        nextStatus,
+        context,
+        `Actualización automática recibida de LogiExpress (${eventId})`,
+        transactionManager,
+      );
+    }
   }
 }

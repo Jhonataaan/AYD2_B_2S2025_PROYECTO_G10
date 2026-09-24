@@ -44,6 +44,7 @@ export class IncidentEntity {
   @Column({ name: 'refund_payment_id', type: 'varchar', length: 100, nullable: true })
   refundPaymentId!: string | null;
 
+  /** Referencia de compatibilidad al primer movimiento asociado a la incidencia. */
   @Column({ name: 'inventory_movement_id', type: 'varchar', length: 100, nullable: true })
   inventoryMovementId!: string | null;
 

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import {
   INVENTORY_FULFILLMENT_PORT,
   SHIPMENT_DISPATCH_JOB_TYPE,
@@ -38,9 +38,12 @@ export class ShipmentDispatchHandler implements OutboxJobHandler {
       `Procesando emisión de guía LogiExpress para shipment ${payload.shipmentId} (Orden ${payload.orderId})`,
     );
 
-    // 1. Invocar al proveedor logístico LogiExpress
+    // 1. Invocar al proveedor logístico LogiExpress.
+    let result: Awaited<
+      ReturnType<LogiExpressHttpAdapter['createShipment']>
+    >;
     try {
-      const result = await this.logiexpressAdapter.createShipment(
+      result = await this.logiexpressAdapter.createShipment(
         {
           orderId: payload.orderId,
           originLocationId: payload.originLocationId,
@@ -53,89 +56,152 @@ export class ShipmentDispatchHandler implements OutboxJobHandler {
           idempotencyKey: payload.idempotencyKey,
         },
       );
-
-      if (result.status === 'CREATED') {
-        this.logger.log(
-          `Guía emitida exitosamente: ${result.trackingCode} (ExtId: ${result.externalShipmentId}) para shipment ${payload.shipmentId}`,
-        );
-
-        await this.dataSource.transaction(async (manager) => {
-          // Actualizar shipment: GUIDE_PENDING -> PREPARING
-          await manager.query(
-            `UPDATE "logistics"."shipments"
-                SET "status" = 'PREPARING',
-                    "tracking_number" = $1,
-                    "external_shipment_id" = $2,
-                    "updated_at" = now()
-              WHERE "id" = $3`,
-            [result.trackingCode, result.externalShipmentId, payload.shipmentId],
-          );
-
-          // Registrar evento en tracking_events
-          await manager.query(
-            `INSERT INTO "logistics"."tracking_events" (
-               "id", "shipment_id", "event_id", "status", "location", "description",
-               "timestamp", "raw_payload", "created_at"
-             ) VALUES (gen_random_uuid(), $1, $2, 'PREPARING', $3, $4, now(), $5, now())`,
-            [
-              payload.shipmentId,
-              `EVT-GUIDE-${result.externalShipmentId}`,
-              payload.originLocationId,
-              `Guía emitida con LogiExpress (${result.trackingCode}). Paquete en preparación.`,
-              JSON.stringify(result),
-            ],
-          );
-        });
-
-        // Salida física del inventario (OUTBOUND) al emitirse la guía. Nunca lanza.
-        await this.fulfillDispatchedInventory(payload);
-      } else if (result.status === 'REJECTED') {
-        this.logger.warn(
-          `LogiExpress rechazó emisión de guía para orden ${payload.orderId}: ${result.reason}`,
-        );
-
-        await this.dataSource.transaction(async (manager) => {
-          await manager.query(
-            `UPDATE "logistics"."shipments"
-                SET "status" = 'INCIDENT',
-                    "metadata" = jsonb_set(COALESCE("metadata", '{}'), '{rejectionReason}', to_jsonb($1::text)),
-                    "updated_at" = now()
-              WHERE "id" = $2`,
-            [result.reason || 'Rechazado por LogiExpress', payload.shipmentId],
-          );
-
-          await manager.query(
-            `INSERT INTO "logistics"."tracking_events" (
-               "id", "shipment_id", "event_id", "status", "location", "description",
-               "timestamp", "raw_payload", "created_at"
-             ) VALUES (gen_random_uuid(), $1, $2, 'INCIDENT', $3, $4, now(), $5, now())`,
-            [
-              payload.shipmentId,
-              `EVT-REJECT-${payload.shipmentId}`,
-              payload.originLocationId,
-              `Rechazado por el transportista: ${result.reason || 'Sin cobertura o datos incorrectos'}`,
-              JSON.stringify(result),
-            ],
-          );
-        });
-      }
     } catch (err: unknown) {
-      this.logger.warn(
-        `Error o timeout comunicando con LogiExpress para shipment ${payload.shipmentId}: ${(err as Error)?.message}`,
+      await this.recordProviderFailure(payload.shipmentId, err);
+      throw new OutboxJobError('PROVIDER_TIMEOUT');
+    }
+
+    if (result.status === 'CREATED') {
+      this.logger.log(
+        `Guía emitida exitosamente: ${result.trackingCode} (ExtId: ${result.externalShipmentId}) para shipment ${payload.shipmentId}`,
       );
 
-      // Guardar el error en metadata para visibilidad del operador en la UI
+      await this.dataSource.transaction(async (manager) => {
+        // Actualizar shipment: GUIDE_PENDING -> PREPARING.
+        await manager.query(
+          `UPDATE "logistics"."shipments"
+              SET "status" = 'PREPARING',
+                  "tracking_number" = $1,
+                  "external_shipment_id" = $2,
+                  "updated_at" = now()
+            WHERE "id" = $3`,
+          [result.trackingCode, result.externalShipmentId, payload.shipmentId],
+        );
+
+        await this.insertTrackingEventIdempotently(manager, {
+          shipmentId: payload.shipmentId,
+          eventId: `EVT-GUIDE-${result.externalShipmentId}`,
+          status: 'PREPARING',
+          location: payload.originLocationId,
+          description: `Guía emitida con LogiExpress (${result.trackingCode}). Paquete en preparación.`,
+          rawPayload: result,
+        });
+      });
+
+      // Salida física del inventario (OUTBOUND) al emitirse la guía. Nunca lanza.
+      await this.fulfillDispatchedInventory(payload);
+      return;
+    }
+
+    if (result.status === 'REJECTED') {
+      this.logger.warn(
+        `LogiExpress rechazó emisión de guía para orden ${payload.orderId}: ${result.reason}`,
+      );
+
+      await this.dataSource.transaction(async (manager) => {
+        await manager.query(
+          `UPDATE "logistics"."shipments"
+              SET "status" = 'INCIDENT',
+                  "metadata" = jsonb_set(COALESCE("metadata", '{}'), '{rejectionReason}', to_jsonb($1::text)),
+                  "updated_at" = now()
+            WHERE "id" = $2`,
+          [result.reason || 'Rechazado por LogiExpress', payload.shipmentId],
+        );
+
+        await this.insertTrackingEventIdempotently(manager, {
+          shipmentId: payload.shipmentId,
+          eventId: `EVT-REJECT-${payload.shipmentId}`,
+          status: 'INCIDENT',
+          location: payload.originLocationId,
+          description: `Rechazado por el transportista: ${result.reason || 'Sin cobertura o datos incorrectos'}`,
+          rawPayload: result,
+        });
+      });
+    }
+  }
+
+  private async recordProviderFailure(
+    shipmentId: string,
+    error: unknown,
+  ): Promise<void> {
+    const message =
+      error instanceof Error ? error.message : 'Timeout / error de comunicación';
+    this.logger.warn(
+      `Error o timeout comunicando con LogiExpress para shipment ${shipmentId}: ${message}`,
+    );
+
+    try {
       await this.dataSource.query(
         `UPDATE "logistics"."shipments"
             SET "metadata" = jsonb_set(COALESCE("metadata", '{}'), '{lastDispatchError}', to_jsonb($1::text)),
                 "updated_at" = now()
           WHERE "id" = $2`,
-        [(err as Error)?.message || 'Timeout / error de comunicación', payload.shipmentId],
+        [message, shipmentId],
       );
-
-      // Relanzar OutboxJobError para reintentar con backoff exponencial
-      throw new OutboxJobError('PROVIDER_TIMEOUT');
+    } catch (metadataError: unknown) {
+      this.logger.error(
+        `No se pudo guardar el error de LogiExpress para shipment ${shipmentId}: ${metadataError instanceof Error ? metadataError.message : 'Error desconocido'}`,
+      );
     }
+  }
+
+  private async insertTrackingEventIdempotently(
+    manager: EntityManager,
+    event: {
+      shipmentId: string;
+      eventId: string;
+      status: string;
+      location: string;
+      description: string;
+      rawPayload: unknown;
+    },
+  ): Promise<void> {
+    const insertedRows = (await manager.query(
+      `INSERT INTO "logistics"."tracking_events" (
+         "id", "shipment_id", "event_id", "status", "location", "description",
+         "timestamp", "raw_payload", "created_at"
+       ) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now(), $6, now())
+       ON CONFLICT ("event_id") DO NOTHING
+       RETURNING "id"`,
+      [
+        event.shipmentId,
+        event.eventId,
+        event.status,
+        event.location,
+        event.description,
+        JSON.stringify(event.rawPayload),
+      ],
+    )) as Array<{ id: string }>;
+
+    if (insertedRows.length > 0) return;
+
+    const existingRows = (await manager.query(
+      `SELECT "shipment_id", "status", "location", "description"
+         FROM "logistics"."tracking_events"
+        WHERE "event_id" = $1
+        FOR UPDATE`,
+      [event.eventId],
+    )) as Array<{
+      shipment_id: string;
+      status: string;
+      location: string | null;
+      description: string;
+    }>;
+    const existing = existingRows[0];
+
+    if (
+      !existing ||
+      existing.shipment_id !== event.shipmentId ||
+      existing.status !== event.status ||
+      existing.location !== event.location ||
+      existing.description !== event.description
+    ) {
+      throw new OutboxJobError('HANDLER_ERROR');
+    }
+
+    this.logger.log(
+      `Evento de tracking ${event.eventId} ya estaba guardado con los mismos datos; se continúa el reintento idempotente.`,
+    );
   }
 
   /**

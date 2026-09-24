@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import {
   INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
@@ -8,7 +14,6 @@ import {
   type IncidentDto,
   type IncidentItemDto,
   type IncidentQueryDto,
-  type IncidentSummaryDto,
   type OperationContext,
   type PaginatedIncidentsResultDto,
   type ProcessIncidentDto,
@@ -61,27 +66,49 @@ export class IncidentsService implements IncidentUseCases {
     user: AuthUserContext,
     context: OperationContext,
   ): Promise<IncidentDto> {
-    // 1. Fetch Order and verify eligibility
-    const orderRows = await this.dataSource.query(
+    const { incident, orderNumber } = await this.dataSource.transaction(
+      (manager) =>
+        this.createIncidentInTransaction(
+          orderId,
+          dto,
+          user,
+          context,
+          manager,
+        ),
+    );
+
+    this.logger.log(
+      `Incident created: ${incident.incidentNumber} (${incident.type}) for Order ${orderNumber}`,
+    );
+
+    return this.mapToDto(incident);
+  }
+
+  private async createIncidentInTransaction(
+    orderId: string,
+    dto: CreateIncidentDto,
+    user: AuthUserContext,
+    context: OperationContext,
+    manager: EntityManager,
+  ): Promise<{ incident: Incident; orderNumber: string }> {
+    // Bloquear la orden durante validación y registro para serializar devoluciones.
+    const orderRows = await manager.query(
       `SELECT o.id, o.order_number, o.customer_id, o.status, o.total_amount, o.total_currency
        FROM orders.orders o
-       WHERE o.id = $1`,
+       WHERE o.id = $1
+       FOR UPDATE`,
       [orderId],
     );
 
     if (!orderRows || orderRows.length === 0) {
-      throw new OrderNotEligibleForIncidentError(
-        orderId,
-        'La orden especificada no existe.',
-      );
+      throw new NotFoundException('La orden especificada no existe.');
     }
 
     const order = orderRows[0];
 
     const isStaff = this.isStaffUser(user);
     if (!isStaff && order.customer_id !== user.id) {
-      throw new OrderNotEligibleForIncidentError(
-        orderId,
+      throw new ForbiddenException(
         'No tienes permisos para registrar incidencias sobre esta orden.',
       );
     }
@@ -95,34 +122,32 @@ export class IncidentsService implements IncidentUseCases {
     ];
     if (!eligibleStatuses.includes(order.status)) {
       throw new OrderNotEligibleForIncidentError(
-        orderId,
+        order.status,
         `La orden se encuentra en estado '${order.status}'. Solo se permiten incidencias sobre órdenes pagadas o en curso.`,
       );
     }
 
-    // 2. Rules for DELIVERY_CHANGE
+    // 2. Aplicar las reglas para cambios de entrega.
     if (dto.type === 'DELIVERY_CHANGE') {
       const allowedShippingStatuses = ['CONFIRMED', 'PREPARING'];
       if (!allowedShippingStatuses.includes(order.status)) {
         throw new DeliveryChangeNotAllowedAfterShippingError(
-          orderId,
           order.status,
         );
       }
     }
 
-    // 3. Check for duplicates / active claims
+    // 3. Evitar solicitudes de cambio de entrega duplicadas.
     const activeClaims =
-      await this.incidentRepo.countActiveIncidentsForOrder(orderId);
+      await this.incidentRepo.countActiveIncidentsForOrder(orderId, manager);
     if (activeClaims > 0 && dto.type === 'DELIVERY_CHANGE') {
       throw new DuplicateIncidentError(
-        orderId,
         'Ya existe una solicitud de cambio de entrega activa para esta orden.',
       );
     }
 
-    // 4. Fetch original order items
-    const orderItemRows = await this.dataSource.query(
+    // 4. Consultar los ítems originales de la orden.
+    const orderItemRows = await manager.query(
       `SELECT oi.id, oi.sku_id, oi.sku, oi.product_name, oi.quantity, oi.unit_price_amount, oi.subtotal_amount
        FROM orders.order_items oi
        WHERE oi.order_id = $1`,
@@ -141,7 +166,7 @@ export class IncidentsService implements IncidentUseCases {
 
     let totalRefundAmount = 0;
 
-    // 5. If type is CHANGE or RETURN, validate items & quantities
+    // 5. Validar los productos y cantidades de cambios o devoluciones.
     if (dto.type === 'CHANGE' || dto.type === 'RETURN') {
       if (!dto.items || dto.items.length === 0) {
         throw new InvalidIncidentItemQuantityError(
@@ -169,6 +194,7 @@ export class IncidentsService implements IncidentUseCases {
         const previouslyReturned =
           await this.incidentRepo.getReturnedQuantityForOrderItem(
             reqItem.orderItemId,
+            manager,
           );
 
         const availableToReturn =
@@ -201,62 +227,54 @@ export class IncidentsService implements IncidentUseCases {
       }
     }
 
-    // 6. Generate Incident Number & Save Record within Transaction
-    const incidentNumber = await this.incidentRepo.generateNextIncidentNumber();
-
-    const incident = await this.dataSource.transaction(async (manager) => {
-      const created = await this.incidentRepo.create(
-        {
-          incidentNumber,
-          orderId,
-          customerId: order.customer_id,
-          type: dto.type,
-          status: 'REPORTED',
-          reason: dto.reason,
-          evidenceUrl: dto.evidenceUrl || null,
-          refundAmount: dto.type === 'RETURN' ? totalRefundAmount : null,
-          refundCurrency: 'GTQ',
-          items: itemsToCreate,
-        },
-        manager,
-      );
-
-      // 7. Enqueue Outbox Event
-      await this.outboxService.enqueue(manager, {
-        jobType: 'incident.created.v1',
-        aggregateType: 'incident',
-        aggregateId: created.id,
-        payloadVersion: 1,
-        deduplicationKey: `incident-created-${created.id}`,
-        correlationId: context.correlationId,
-        payload: {
-          incidentId: created.id,
-          incidentNumber: created.incidentNumber,
-          orderId: created.orderId,
-          customerId: created.customerId,
-          type: created.type,
-          status: created.status,
-          reason: created.reason,
-          itemsCount: itemsToCreate.length,
-          refundAmount: totalRefundAmount,
-        },
-      });
-
-      await this.enqueueIncidentStatusNotification(
-        manager,
-        created,
-        created.status,
-        context.correlationId,
-      );
-
-      return created;
-    });
-
-    this.logger.log(
-      `Incident created: ${incident.incidentNumber} (${incident.type}) for Order ${order.order_number}`,
+    // 6. Generar el número con bloqueo transaccional e insertar la incidencia.
+    const incidentNumber =
+      await this.incidentRepo.generateNextIncidentNumber(manager);
+    const incident = await this.incidentRepo.create(
+      {
+        incidentNumber,
+        orderId,
+        customerId: order.customer_id,
+        type: dto.type,
+        status: 'REPORTED',
+        reason: dto.reason,
+        evidenceUrl: dto.evidenceUrl || null,
+        refundAmount: dto.type === 'RETURN' ? totalRefundAmount : null,
+        refundCurrency: 'GTQ',
+        items: itemsToCreate,
+      },
+      manager,
     );
 
-    return this.mapToDto(incident);
+    // 7. Encolar el evento outbox en la misma transacción.
+    await this.outboxService.enqueue(manager, {
+      jobType: 'incident.created.v1',
+      aggregateType: 'incident',
+      aggregateId: incident.id,
+      payloadVersion: 1,
+      deduplicationKey: `incident-created-${incident.id}`,
+      correlationId: context.correlationId,
+      payload: {
+        incidentId: incident.id,
+        incidentNumber: incident.incidentNumber,
+        orderId: incident.orderId,
+        customerId: incident.customerId,
+        type: incident.type,
+        status: incident.status,
+        reason: incident.reason,
+        itemsCount: itemsToCreate.length,
+        refundAmount: totalRefundAmount,
+      },
+    });
+
+    await this.enqueueIncidentStatusNotification(
+      manager,
+      incident,
+      incident.status,
+      context.correlationId,
+    );
+
+    return { incident, orderNumber: order.order_number };
   }
 
   async getIncidentById(
@@ -310,7 +328,7 @@ export class IncidentsService implements IncidentUseCases {
     });
 
     return {
-      items: result.items.map((inc) => this.mapToSummaryDto(inc)),
+      items: result.items,
       total: result.total,
       page: result.page,
       limit: result.limit,
@@ -467,8 +485,9 @@ export class IncidentsService implements IncidentUseCases {
     let refundPaymentId = incident.refundPaymentId;
     let inventoryMovementId = incident.inventoryMovementId;
     let compensationFailed = false;
+    const inventoryMovementIds: string[] = [];
 
-    // 1. Process Refund if RETURN and has refundAmount
+    // 1. Procesar el reembolso de una devolución, si corresponde.
     if (
       incident.type === 'RETURN' &&
       incident.refundAmount &&
@@ -476,7 +495,7 @@ export class IncidentsService implements IncidentUseCases {
       !refundPaymentId
     ) {
       try {
-        // Query payments for the original order to find payment ID
+        // Buscar el pago original de la orden.
         const paymentRows = await this.dataSource.query(
           `SELECT id, amount_minor, status FROM payments.payments WHERE order_id = $1 AND status IN ('CAPTURED', 'APPROVED', 'SUCCEEDED', 'PAID') LIMIT 1`,
           [incident.orderId],
@@ -486,16 +505,20 @@ export class IncidentsService implements IncidentUseCases {
 
         if (paymentRows && paymentRows.length > 0) {
           const originalPaymentId = paymentRows[0].id;
+          const refundContext: OperationContext = {
+            ...context,
+            idempotencyKey: `incident-refund:${incident.id}`,
+          };
           const refundResult = await this.paymentUseCases.refundPayment(
             originalPaymentId,
             { amountMinor: refundMinor },
             user,
-            context,
+            refundContext,
           );
           refundPaymentId =
-            refundResult?.id || `ref-${context.idempotencyKey || Date.now()}`;
+            refundResult.id;
         } else {
-          // If no direct payment captured in payments table, simulate refund ID for trace
+          // Mantener una referencia de trazabilidad cuando no hay un pago capturado.
           refundPaymentId = `ref-sim-${incident.incidentNumber}-${Date.now()}`;
         }
       } catch (err: any) {
@@ -507,40 +530,59 @@ export class IncidentsService implements IncidentUseCases {
       }
     }
 
-    // 2. Process Inventory Restock if items exist
-    if (
-      incident.items &&
-      incident.items.length > 0 &&
-      !inventoryMovementId &&
-      !compensationFailed
-    ) {
+    // 2. Reingresar cada ítem con una clave idempotente estable.
+    const items = incident.items ?? [];
+    const hasUnmappedLegacyMovement =
+      Boolean(inventoryMovementId) &&
+      items.length > 0 &&
+      items.every((item) => !item.inventoryMovementId);
+
+    if (hasUnmappedLegacyMovement) {
+      compensationFailed = true;
+      this.logger.warn(
+        `La incidencia ${incident.incidentNumber} tiene un movimiento heredado sin asociación por ítem; requiere conciliación manual para evitar duplicar un reingreso previo.`,
+      );
+    }
+
+    if (items.length > 0 && !compensationFailed && !hasUnmappedLegacyMovement) {
       try {
-        const movementResults: string[] = [];
         const locationId = dto.locationId || 'DC-01';
 
-        for (const item of incident.items) {
-          const mov = await this.inventoryUseCases.createMovement(
-            {
-              skuId: item.skuId || item.skuCode,
-              locationId,
-              type: 'ADJUSTMENT',
-              quantity: item.quantity,
-              reason: 'RETURN_RESTOCK',
-              referenceType: 'RETURN',
-              referenceId: incident.incidentNumber,
-              notes: `Devolución de ítem por incidencia ${incident.incidentNumber}`,
-            },
-            user.id,
-            context,
-          );
-          if (mov?.id) {
-            movementResults.push(mov.id);
-          }
-        }
+        for (const item of items) {
+          let movementId = item.inventoryMovementId || undefined;
 
-        inventoryMovementId =
-          movementResults.join(',') ||
-          `mov-ret-${incident.incidentNumber}-${Date.now()}`;
+          if (!movementId) {
+            const movementContext: OperationContext = {
+              ...context,
+              idempotencyKey: `incident-return:${incident.id}:${item.id}`,
+            };
+            const movement = await this.inventoryUseCases.createMovement(
+              {
+                skuId: item.skuId || item.skuCode,
+                locationId,
+                type: 'ADJUSTMENT',
+                quantity: item.quantity,
+                reason: 'RETURN_RESTOCK',
+              },
+              user.id,
+              movementContext,
+            );
+
+            if (!movement?.id) {
+              throw new Error(
+                `El reingreso del ítem ${item.id} no devolvió un ID de movimiento.`,
+              );
+            }
+
+            movementId = movement.id;
+            await this.incidentRepo.linkInventoryMovementToItem(
+              item.id,
+              movementId,
+            );
+          }
+
+          inventoryMovementIds.push(movementId);
+        }
       } catch (err: any) {
         compensationFailed = true;
         this.logger.error(
@@ -550,7 +592,12 @@ export class IncidentsService implements IncidentUseCases {
       }
     }
 
-    // 3. Determine final status
+    if (inventoryMovementIds.length > 0) {
+      // El campo superior se conserva como referencia compatible al primer movimiento.
+      inventoryMovementId = inventoryMovementIds[0];
+    }
+
+    // 3. Determinar el estado final de la incidencia.
     const targetStatus = compensationFailed
       ? 'COMPENSATING_PENDING'
       : 'PROCESSED';
@@ -572,7 +619,7 @@ export class IncidentsService implements IncidentUseCases {
       const resolvedId = res?.id || incident.id;
       const resolvedNumber = res?.incidentNumber || incident.incidentNumber;
 
-      // Enqueue Outbox Event
+      // Encolar los eventos del outbox dentro de la misma transacción.
       await this.outboxService.enqueue(manager, {
         jobType:
           targetStatus === 'PROCESSED'
@@ -707,32 +754,9 @@ export class IncidentsService implements IncidentUseCases {
       unitPriceFormatted: `GTQ ${unitPriceNum.toFixed(2)}`,
       subtotal: Math.round(subtotalNum * 100),
       subtotalFormatted: `GTQ ${subtotalNum.toFixed(2)}`,
+      inventoryMovementId: item.inventoryMovementId || undefined,
       createdAt: this.toIsoString(item.createdAt),
     };
   }
 
-  private mapToSummaryDto(incident: Incident): IncidentSummaryDto {
-    const refundFormatted =
-      incident.refundAmount !== null && incident.refundAmount !== undefined
-        ? `GTQ ${Number(incident.refundAmount).toFixed(2)}`
-        : undefined;
-
-    return {
-      id: incident.id,
-      incidentNumber: incident.incidentNumber,
-      orderId: incident.orderId,
-      customerId: incident.customerId,
-      type: incident.type,
-      status: incident.status,
-      reason: incident.reason,
-      itemsCount: incident.items ? incident.items.length : 0,
-      refundAmount:
-        incident.refundAmount !== null && incident.refundAmount !== undefined
-          ? Math.round(Number(incident.refundAmount) * 100)
-          : undefined,
-      refundAmountFormatted: refundFormatted,
-      createdAt: this.toIsoString(incident.createdAt),
-      updatedAt: this.toIsoString(incident.updatedAt),
-    };
-  }
 }

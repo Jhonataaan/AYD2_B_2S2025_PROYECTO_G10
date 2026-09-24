@@ -10,10 +10,12 @@ describe('ErpExportFormatter — Formateo Determinista y SHA-256', () => {
       orderId: 'c1234567-0000-0000-0000-000000000001',
       orderNumber: 'ORD-20260922-4016',
       confirmedAt: new Date('2026-09-22T22:35:47.230Z'),
+      totalAmount: '899.00',
       currency: 'GTQ',
       items: [
         {
           sku: 'NV-PRO-4821-BLK',
+          productName: 'Monitor profesional',
           quantity: 1,
           unitPrice: '899.00',
           subtotal: '899.00',
@@ -48,10 +50,23 @@ describe('ErpExportFormatter — Formateo Determinista y SHA-256', () => {
         orderId: 'c1234567-0000-0000-0000-000000000002',
         orderNumber: 'ORD-20260922-4017',
         confirmedAt: new Date('2026-09-22T23:00:00.000Z'),
+        totalAmount: '0.50',
         currency: 'GTQ',
         items: [
-          { sku: 'ITEM-1', quantity: 1, unitPrice: '0.10', subtotal: '0.10' },
-          { sku: 'ITEM-2', quantity: 2, unitPrice: '0.20', subtotal: '0.40' },
+          {
+            sku: 'ITEM-1',
+            productName: 'Producto uno',
+            quantity: 1,
+            unitPrice: '0.10',
+            subtotal: '0.10',
+          },
+          {
+            sku: 'ITEM-2',
+            productName: 'Producto dos',
+            quantity: 2,
+            unitPrice: '0.20',
+            subtotal: '0.40',
+          },
         ],
       },
     ];

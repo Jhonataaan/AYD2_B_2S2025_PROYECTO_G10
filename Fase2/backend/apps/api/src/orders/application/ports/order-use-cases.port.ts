@@ -10,6 +10,7 @@ import type {
   PaginatedOrdersResultDto,
   SupportOrderSearchQueryDto,
 } from '@sgo/contracts';
+import type { EntityManager } from 'typeorm';
 
 export const ORDER_USE_CASES = Symbol('ORDER_USE_CASES');
 
@@ -49,5 +50,6 @@ export interface OrderUseCases {
     newStatus: OrderStatus,
     context: OperationContext,
     reason?: string,
+    transactionManager?: EntityManager,
   ): Promise<OrderDto>;
 }

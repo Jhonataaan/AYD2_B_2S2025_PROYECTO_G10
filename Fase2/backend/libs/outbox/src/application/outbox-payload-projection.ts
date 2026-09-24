@@ -2,6 +2,7 @@ import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.
 import {
   INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
   ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+  SHIPMENT_INCIDENT_NOTIFICATION_JOB_TYPE,
 } from '@sgo/contracts/notifications/notification.port.js';
 import { PAYMENT_RECONCILIATION_JOB_TYPE } from '@sgo/contracts/payments/payment-reconciliation.contracts.js';
 import { POS_INVENTORY_EVENT_JOB_TYPE } from '@sgo/contracts/pos-simulator/pos-delivery.contracts.js';
@@ -78,6 +79,13 @@ export interface SafeIncidentStatusPayload {
   status: IncidentStatus;
 }
 
+export interface SafeShipmentIncidentPayload {
+  shipmentId: string;
+  orderId: string;
+  orderNumber: string;
+  status: 'INCIDENT';
+}
+
 export interface SafePosInventoryEventPayload {
   eventId: string;
   storeId: string;
@@ -92,6 +100,7 @@ export type SafeOutboxPayload =
   | SafeOrderPlacedPayload
   | SafePaymentReconciliationPayload
   | SafeIncidentStatusPayload
+  | SafeShipmentIncidentPayload
   | SafePosInventoryEventPayload;
 
 export function projectOutboxPayload(
@@ -124,6 +133,14 @@ export function projectOutboxPayload(
   ) {
     if (aggregateType !== 'INCIDENT') return null;
     return projectIncidentStatusPayload(aggregateId, payload);
+  }
+
+  if (
+    jobType === SHIPMENT_INCIDENT_NOTIFICATION_JOB_TYPE &&
+    payloadVersion === 1
+  ) {
+    if (aggregateType !== 'SHIPMENT') return null;
+    return projectShipmentIncidentPayload(aggregateId, payload);
   }
 
   if (jobType === POS_INVENTORY_EVENT_JOB_TYPE && payloadVersion === 1) {
@@ -244,6 +261,36 @@ function projectIncidentStatusPayload(
     orderId: payload.orderId,
     type: payload.type,
     status: payload.status,
+  };
+}
+
+function projectShipmentIncidentPayload(
+  aggregateId: string,
+  payload: unknown,
+): SafeShipmentIncidentPayload | null {
+  if (
+    !hasExactKeys(payload, [
+      'shipmentId',
+      'orderId',
+      'userId',
+      'orderNumber',
+      'status',
+    ]) ||
+    !isUuid(payload.shipmentId) ||
+    payload.shipmentId !== aggregateId ||
+    !isUuid(payload.orderId) ||
+    !isUuid(payload.userId) ||
+    !isOrderNumber(payload.orderNumber) ||
+    payload.status !== 'INCIDENT'
+  ) {
+    return null;
+  }
+
+  return {
+    shipmentId: payload.shipmentId,
+    orderId: payload.orderId,
+    orderNumber: payload.orderNumber,
+    status: 'INCIDENT',
   };
 }
 

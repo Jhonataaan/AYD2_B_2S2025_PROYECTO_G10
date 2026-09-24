@@ -411,6 +411,9 @@ function SupportIncidentDetailScreen({ params }: PageProps) {
                     <tr>
                       <th className="px-4 py-3">Producto</th>
                       <th className="px-4 py-3">SKU</th>
+                      {incident.type === 'RETURN' && (
+                        <th className="px-4 py-3">Movimiento de inventario</th>
+                      )}
                       <th className="px-4 py-3 text-center">Cantidad</th>
                       <th className="px-4 py-3 text-right">Precio Unitario</th>
                       <th className="px-4 py-3 text-right">Subtotal</th>
@@ -425,6 +428,14 @@ function SupportIncidentDetailScreen({ params }: PageProps) {
                         <td className="px-4 py-3.5 font-mono text-xs text-slate-500">
                           {item.skuCode}
                         </td>
+                        {incident.type === 'RETURN' && (
+                          <td className="px-4 py-3.5 font-mono text-xs text-slate-500 break-all">
+                            {item.inventoryMovementId ||
+                              (incident.inventoryMovementId
+                                ? 'Sin detalle por ítem'
+                                : 'Pendiente')}
+                          </td>
+                        )}
                         <td className="px-4 py-3.5 text-center font-bold text-slate-900">
                           {item.quantity}
                         </td>
@@ -440,7 +451,7 @@ function SupportIncidentDetailScreen({ params }: PageProps) {
                   {incident.refundAmount !== undefined && (
                     <tfoot className="bg-slate-50/80 border-t border-slate-200">
                       <tr>
-                        <td colSpan={4} className="px-4 py-3 font-semibold text-slate-900 text-right">
+                        <td colSpan={incident.type === 'RETURN' ? 5 : 4} className="px-4 py-3 font-semibold text-slate-900 text-right">
                           Total a Reembolsar:
                         </td>
                         <td className="px-4 py-3 font-mono font-bold text-base text-emerald-600 text-right">

@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  ArrayMinSize,
   IsArray,
   IsEnum,
   IsInt,
@@ -102,10 +101,14 @@ export class RejectIncidentDto {
 
 export class ProcessIncidentDto {
   @ApiPropertyOptional({
-    description: 'ID de ubicación de bodega o tienda donde reingresará el stock',
+    description:
+      'Código de ubicación de bodega o tienda donde reingresará el stock',
+    example: 'STORE-20',
   })
   @IsOptional()
-  @IsUUID()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(10)
   locationId?: string;
 
   @ApiPropertyOptional({
@@ -187,6 +190,8 @@ export interface IncidentItemDto {
   unitPriceFormatted: string;
   subtotal: number;
   subtotalFormatted: string;
+  /** ID del movimiento de inventario asociado al reingreso de este ítem. */
+  inventoryMovementId?: string;
   createdAt: string;
 }
 
@@ -207,6 +212,7 @@ export interface IncidentDto {
   refundAmountFormatted?: string;
   refundCurrency: string;
   refundPaymentId?: string;
+  /** Referencia de compatibilidad al primer movimiento; el detalle está en cada ítem. */
   inventoryMovementId?: string;
   assignedAgentId?: string;
   items: IncidentItemDto[];

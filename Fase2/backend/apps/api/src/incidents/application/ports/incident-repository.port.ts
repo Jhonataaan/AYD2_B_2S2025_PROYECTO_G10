@@ -1,6 +1,6 @@
 import type { IncidentQueryDto, PaginatedIncidentsResultDto } from '@sgo/contracts';
+import type { EntityManager } from 'typeorm';
 import type { Incident } from '../../domain/incident.js';
-import type { IncidentItem } from '../../domain/incident-item.js';
 
 export interface CreateIncidentRecord {
   incidentNumber: string;
@@ -24,7 +24,7 @@ export interface CreateIncidentRecord {
 }
 
 export interface IncidentRepositoryPort {
-  create(data: CreateIncidentRecord, manager?: any): Promise<Incident>;
+  create(data: CreateIncidentRecord, manager?: EntityManager): Promise<Incident>;
   findById(id: string): Promise<Incident | null>;
   findByIncidentNumber(incidentNumber: string): Promise<Incident | null>;
   findByOrderId(orderId: string): Promise<Incident[]>;
@@ -38,9 +38,19 @@ export interface IncidentRepositoryPort {
     inventoryMovementId?: string | null,
     manager?: any,
   ): Promise<Incident>;
-  getReturnedQuantityForOrderItem(orderItemId: string): Promise<number>;
-  countActiveIncidentsForOrder(orderId: string): Promise<number>;
-  generateNextIncidentNumber(): Promise<string>;
+  getReturnedQuantityForOrderItem(
+    orderItemId: string,
+    manager?: EntityManager,
+  ): Promise<number>;
+  countActiveIncidentsForOrder(
+    orderId: string,
+    manager?: EntityManager,
+  ): Promise<number>;
+  linkInventoryMovementToItem(
+    itemId: string,
+    movementId: string,
+  ): Promise<void>;
+  generateNextIncidentNumber(manager: EntityManager): Promise<string>;
 }
 
 export const INCIDENT_REPOSITORY = Symbol('INCIDENT_REPOSITORY');

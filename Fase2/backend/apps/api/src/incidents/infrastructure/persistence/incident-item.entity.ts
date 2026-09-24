@@ -34,6 +34,9 @@ export class IncidentItemEntity {
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 0.0 })
   subtotal!: string;
 
+  @Column({ name: 'inventory_movement_id', type: 'uuid', nullable: true })
+  inventoryMovementId!: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 }

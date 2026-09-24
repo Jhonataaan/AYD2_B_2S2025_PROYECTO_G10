@@ -18,7 +18,11 @@ import {
 
 describe('IncidentsService', () => {
   let service: IncidentsService;
-  let mockDataSource: { query: ReturnType<typeof vi.fn>; manager: any };
+  let mockDataSource: {
+    query: ReturnType<typeof vi.fn>;
+    manager: { query: ReturnType<typeof vi.fn> };
+    transaction: ReturnType<typeof vi.fn>;
+  };
   let mockIncidentRepo: {
     create: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
@@ -27,6 +31,7 @@ describe('IncidentsService', () => {
     updateStatus: ReturnType<typeof vi.fn>;
     getReturnedQuantityForOrderItem: ReturnType<typeof vi.fn>;
     countActiveIncidentsForOrder: ReturnType<typeof vi.fn>;
+    linkInventoryMovementToItem: ReturnType<typeof vi.fn>;
     generateNextIncidentNumber: ReturnType<typeof vi.fn>;
   };
   let mockPaymentUseCases: {
@@ -61,14 +66,19 @@ describe('IncidentsService', () => {
 
   const context: OperationContext = {
     correlationId: 'corr-test-123',
-    channel: 'WEB',
   };
 
   beforeEach(() => {
+    const query = vi.fn();
+    const manager = {
+      query: vi.fn((sql: string, parameters?: unknown[]) =>
+        query(sql, parameters),
+      ),
+    };
     mockDataSource = {
-      query: vi.fn(),
-      manager: {},
-      transaction: vi.fn((cb) => cb({})),
+      query,
+      manager,
+      transaction: vi.fn((cb) => cb(manager)),
     };
 
     mockIncidentRepo = {
@@ -79,6 +89,7 @@ describe('IncidentsService', () => {
       updateStatus: vi.fn(),
       getReturnedQuantityForOrderItem: vi.fn().mockResolvedValue(0),
       countActiveIncidentsForOrder: vi.fn().mockResolvedValue(0),
+      linkInventoryMovementToItem: vi.fn().mockResolvedValue(undefined),
       generateNextIncidentNumber: vi.fn().mockResolvedValue('INC-2026-00001'),
     };
 
@@ -175,6 +186,15 @@ describe('IncidentsService', () => {
       expect(result.incidentNumber).toBe('INC-2026-00001');
       expect(result.status).toBe('REPORTED');
       expect(result.refundAmount).toBe(100000);
+      expect(mockDataSource.manager.query.mock.calls[0]?.[0]).toContain(
+        'FOR UPDATE',
+      );
+      expect(
+        mockIncidentRepo.getReturnedQuantityForOrderItem,
+      ).toHaveBeenCalledWith('oi-1', mockDataSource.manager);
+      expect(
+        mockIncidentRepo.generateNextIncidentNumber,
+      ).toHaveBeenCalledWith(mockDataSource.manager);
       expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(2);
       expect(mockOutboxService.enqueue.mock.calls[1]?.[0]).toBe(
         mockOutboxService.enqueue.mock.calls[0]?.[0],
@@ -388,6 +408,7 @@ describe('IncidentsService', () => {
         items: [
           {
             id: 'item-1',
+            skuId: 'sku-1',
             skuCode: 'SKU-001',
             quantity: 1,
             unitPrice: 500,
@@ -427,6 +448,13 @@ describe('IncidentsService', () => {
       expect(result.status).toBe('PROCESSED');
       expect(mockPaymentUseCases.refundPayment).toHaveBeenCalledTimes(1);
       expect(mockInventoryUseCases.createMovement).toHaveBeenCalledTimes(1);
+      expect(
+        mockInventoryUseCases.createMovement.mock.calls[0]?.[2],
+      ).toMatchObject({ idempotencyKey: 'incident-return:inc-1:item-1' });
+      expect(mockIncidentRepo.linkInventoryMovementToItem).toHaveBeenCalledWith(
+        'item-1',
+        'mov-inv-123',
+      );
       expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(2);
       expect(mockOutboxService.enqueue.mock.calls[0]?.[1]).toMatchObject({
         deduplicationKey: 'incident-processed-inc-1',
@@ -436,6 +464,247 @@ describe('IncidentsService', () => {
         deduplicationKey: 'notification-incident-inc-1-PROCESSED',
         payload: { status: 'PROCESSED' },
       });
+    });
+
+    it('reutiliza la clave del reembolso si falla la persistencia del estado de la incidencia', async () => {
+      const incident = {
+        id: 'inc-1',
+        incidentNumber: 'INC-2026-00001',
+        orderId: 'ord-1',
+        customerId: clientUser.id,
+        status: 'APPROVED',
+        type: 'RETURN',
+        refundAmount: 500,
+        items: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      mockIncidentRepo.findById.mockResolvedValue(incident);
+      mockDataSource.query.mockResolvedValue([{ id: 'pay-123' }]);
+      mockIncidentRepo.updateStatus
+        .mockRejectedValueOnce(new Error('Fallo al guardar el estado'))
+        .mockResolvedValueOnce({
+          ...incident,
+          status: 'PROCESSED',
+          refundPaymentId: 'ref-pay-123',
+        });
+
+      await expect(
+        service.processIncident(
+          'inc-1',
+          {},
+          agentUser,
+          { ...context, idempotencyKey: 'solicitud-1' },
+        ),
+      ).rejects.toThrow('Fallo al guardar el estado');
+
+      await service.processIncident(
+        'inc-1',
+        {},
+        agentUser,
+        { ...context, idempotencyKey: 'solicitud-2' },
+      );
+
+      expect(mockPaymentUseCases.refundPayment).toHaveBeenCalledTimes(2);
+      expect(
+        mockPaymentUseCases.refundPayment.mock.calls.map(
+          ([, , , refundContext]) => refundContext.idempotencyKey,
+        ),
+      ).toEqual(['incident-refund:inc-1', 'incident-refund:inc-1']);
+    });
+
+    it('registra un movimiento distinto y asociado para cada ítem devuelto', async () => {
+      const incidentItems = [
+        { id: 'item-1', skuId: 'sku-1', skuCode: 'SKU-001' },
+        { id: 'item-2', skuId: 'sku-2', skuCode: 'SKU-002' },
+        { id: 'item-3', skuId: 'sku-3', skuCode: 'SKU-003' },
+      ].map((item) => ({
+        ...item,
+        incidentId: 'inc-1',
+        orderItemId: `order-${item.id}`,
+        productName: `Producto ${item.skuCode}`,
+        quantity: 1,
+        unitPrice: 100,
+        subtotal: 100,
+        createdAt: new Date(),
+      }));
+
+      mockIncidentRepo.findById.mockResolvedValueOnce({
+        id: 'inc-1',
+        incidentNumber: 'INC-2026-00001',
+        orderId: 'ord-1',
+        customerId: clientUser.id,
+        status: 'APPROVED',
+        type: 'RETURN',
+        items: incidentItems,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      mockInventoryUseCases.createMovement
+        .mockResolvedValueOnce({ id: 'movement-1' })
+        .mockResolvedValueOnce({ id: 'movement-2' })
+        .mockResolvedValueOnce({ id: 'movement-3' });
+      mockIncidentRepo.updateStatus.mockResolvedValueOnce({
+        id: 'inc-1',
+        incidentNumber: 'INC-2026-00001',
+        orderId: 'ord-1',
+        status: 'PROCESSED',
+        type: 'RETURN',
+        inventoryMovementId: 'movement-1',
+        items: incidentItems.map((item, index) => ({
+          ...item,
+          inventoryMovementId: `movement-${index + 1}`,
+        })),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const result = await service.processIncident(
+        'inc-1',
+        {},
+        agentUser,
+        context,
+      );
+
+      expect(mockInventoryUseCases.createMovement).toHaveBeenCalledTimes(3);
+      expect(
+        mockInventoryUseCases.createMovement.mock.calls.map(
+          ([, , movementContext]) => movementContext.idempotencyKey,
+        ),
+      ).toEqual([
+        'incident-return:inc-1:item-1',
+        'incident-return:inc-1:item-2',
+        'incident-return:inc-1:item-3',
+      ]);
+      expect(
+        mockIncidentRepo.linkInventoryMovementToItem.mock.calls,
+      ).toEqual([
+        ['item-1', 'movement-1'],
+        ['item-2', 'movement-2'],
+        ['item-3', 'movement-3'],
+      ]);
+      expect(mockIncidentRepo.updateStatus.mock.calls[0]?.[5]).toBe(
+        'movement-1',
+      );
+      expect(result.items.map((item) => item.inventoryMovementId)).toEqual([
+        'movement-1',
+        'movement-2',
+        'movement-3',
+      ]);
+    });
+
+    it('reintenta el enlace del mismo movimiento sin cambiar la clave idempotente', async () => {
+      const incident = {
+        id: 'inc-1',
+        incidentNumber: 'INC-2026-00001',
+        orderId: 'ord-1',
+        customerId: clientUser.id,
+        status: 'COMPENSATING_PENDING',
+        type: 'RETURN',
+        items: [
+          {
+            id: 'item-1',
+            incidentId: 'inc-1',
+            orderItemId: 'order-item-1',
+            skuId: 'sku-1',
+            skuCode: 'SKU-001',
+            productName: 'Producto 1',
+            quantity: 1,
+            unitPrice: 100,
+            subtotal: 100,
+            createdAt: new Date(),
+          },
+        ],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      mockIncidentRepo.findById.mockResolvedValueOnce(incident).mockResolvedValueOnce(incident);
+      mockIncidentRepo.linkInventoryMovementToItem
+        .mockRejectedValueOnce(new Error('Fallo al guardar la asociación'))
+        .mockResolvedValueOnce(undefined);
+      mockIncidentRepo.updateStatus
+        .mockResolvedValueOnce({
+          ...incident,
+          status: 'COMPENSATING_PENDING',
+        })
+        .mockResolvedValueOnce({
+          ...incident,
+          status: 'PROCESSED',
+          inventoryMovementId: 'movement-1',
+          items: incident.items.map((item) => ({
+            ...item,
+            inventoryMovementId: 'movement-1',
+          })),
+        });
+
+      const firstAttempt = await service.processIncident(
+        'inc-1',
+        {},
+        agentUser,
+        context,
+      );
+      const retry = await service.processIncident(
+        'inc-1',
+        {},
+        agentUser,
+        context,
+      );
+
+      expect(firstAttempt.status).toBe('COMPENSATING_PENDING');
+      expect(retry.status).toBe('PROCESSED');
+      expect(mockInventoryUseCases.createMovement).toHaveBeenCalledTimes(2);
+      expect(
+        mockInventoryUseCases.createMovement.mock.calls.map(
+          ([, , movementContext]) => movementContext.idempotencyKey,
+        ),
+      ).toEqual([
+        'incident-return:inc-1:item-1',
+        'incident-return:inc-1:item-1',
+      ]);
+    });
+
+    it('no repite reingresos históricos cuyo movimiento no se puede asociar por ítem', async () => {
+      const legacyIncident = {
+        id: 'inc-1',
+        incidentNumber: 'INC-2026-00001',
+        orderId: 'ord-1',
+        customerId: clientUser.id,
+        status: 'COMPENSATING_PENDING',
+        type: 'RETURN',
+        inventoryMovementId: 'legacy-movement-reference',
+        items: [
+          {
+            id: 'item-1',
+            incidentId: 'inc-1',
+            orderItemId: 'order-item-1',
+            skuId: 'sku-1',
+            skuCode: 'SKU-001',
+            productName: 'Producto 1',
+            quantity: 1,
+            unitPrice: 100,
+            subtotal: 100,
+            createdAt: new Date(),
+          },
+        ],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      mockIncidentRepo.findById.mockResolvedValueOnce(legacyIncident);
+      mockIncidentRepo.updateStatus.mockResolvedValueOnce(legacyIncident);
+
+      const result = await service.processIncident(
+        'inc-1',
+        {},
+        agentUser,
+        context,
+      );
+
+      expect(result.inventoryMovementId).toBe('legacy-movement-reference');
+      expect(mockIncidentRepo.updateStatus.mock.calls[0]?.[1]).toBe(
+        'COMPENSATING_PENDING',
+      );
+      expect(mockInventoryUseCases.createMovement).not.toHaveBeenCalled();
+      expect(mockIncidentRepo.linkInventoryMovementToItem).not.toHaveBeenCalled();
     });
 
     it('marca estado COMPENSATING_PENDING si la pasarela de reembolso falla', async () => {
