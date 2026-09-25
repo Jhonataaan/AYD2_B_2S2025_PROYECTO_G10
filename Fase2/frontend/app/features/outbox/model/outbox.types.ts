@@ -61,6 +61,12 @@ export type SafeOutboxPayload =
   | {
       paymentId: string;
       orderId: string;
+    }
+  | {
+      paymentId: string;
+      orderId: string;
+      previousStatus: 'PENDING' | 'UNKNOWN';
+      newStatus: 'UNKNOWN' | 'REJECTED';
     };
 
 export interface OutboxJobsPage {
@@ -83,6 +89,7 @@ export interface OutboxJobAttemptSummary {
 export interface OutboxPanelMetrics {
   pendingCount: number;
   retryScheduledCount: number;
+  retryAttemptCount: number;
   deadLetterCount: number;
   oldestActiveJobCreatedAt: string | null;
   asOf: string;

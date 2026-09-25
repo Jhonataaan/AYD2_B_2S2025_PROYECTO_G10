@@ -310,6 +310,34 @@ postgresDescribe('Outbox PostgreSQL integration', () => {
     expect(result.items.map((item) => item.id)).toEqual([included.id]);
   });
 
+  it('conserva en métricas las reprogramaciones de un trabajo que llegó a dead letter', async () => {
+    const job = await insertJob({
+      status: 'DEAD_LETTER',
+      attemptCount: 3,
+      attemptsInCycle: 3,
+    });
+    await dataSource.query(
+      `INSERT INTO "integration"."outbox_job_attempts" (
+         "job_id", "attempt_number", "status", "started_at", "finished_at",
+         "error_sanitized"
+       ) VALUES
+         ($1, 1, 'RETRY_SCHEDULED', now() - interval '3 minutes', now() - interval '2 minutes', 'PROVIDER_UNAVAILABLE'),
+         ($1, 2, 'RETRY_SCHEDULED', now() - interval '2 minutes', now() - interval '1 minute', 'PROVIDER_UNAVAILABLE'),
+         ($1, 3, 'DEAD_LETTER', now() - interval '1 minute', now(), 'PROVIDER_UNAVAILABLE')`,
+      [job.id],
+    );
+    const query = new OutboxQueryService(
+      dataSource.getRepository(OutboxJobEntity),
+      dataSource.getRepository(OutboxJobAttemptEntity),
+    );
+
+    await expect(query.getPanelMetrics()).resolves.toMatchObject({
+      retryScheduledCount: 0,
+      retryAttemptCount: 2,
+      deadLetterCount: 1,
+    });
+  });
+
   async function insertJob(options: InsertJobOptions = {}): Promise<TestJob> {
     const jobType = `outbox.test.${randomUUID()}`;
     const deduplicationKey = randomUUID();

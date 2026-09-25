@@ -2,6 +2,7 @@ import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.
 import {
   INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
   ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+  PAYMENT_STATUS_NOTIFICATION_JOB_TYPE,
   SHIPMENT_INCIDENT_NOTIFICATION_JOB_TYPE,
 } from '@sgo/contracts/notifications/notification.port.js';
 import { PAYMENT_RECONCILIATION_JOB_TYPE } from '@sgo/contracts/payments/payment-reconciliation.contracts.js';
@@ -71,6 +72,13 @@ export interface SafePaymentReconciliationPayload {
   orderId: string;
 }
 
+export interface SafePaymentStatusPayload {
+  paymentId: string;
+  orderId: string;
+  previousStatus: 'PENDING' | 'UNKNOWN';
+  newStatus: 'UNKNOWN' | 'REJECTED';
+}
+
 export interface SafeIncidentStatusPayload {
   incidentId: string;
   incidentNumber: string;
@@ -99,6 +107,7 @@ export type SafeOutboxPayload =
   | SafeOrderStatusPayload
   | SafeOrderPlacedPayload
   | SafePaymentReconciliationPayload
+  | SafePaymentStatusPayload
   | SafeIncidentStatusPayload
   | SafeShipmentIncidentPayload
   | SafePosInventoryEventPayload;
@@ -125,6 +134,14 @@ export function projectOutboxPayload(
   if (jobType === PAYMENT_RECONCILIATION_JOB_TYPE && payloadVersion === 1) {
     if (aggregateType !== 'PAYMENT') return null;
     return projectPaymentReconciliationPayload(aggregateId, payload);
+  }
+
+  if (
+    jobType === PAYMENT_STATUS_NOTIFICATION_JOB_TYPE &&
+    payloadVersion === 1
+  ) {
+    if (aggregateType !== 'PAYMENT') return null;
+    return projectPaymentStatusPayload(aggregateId, payload);
   }
 
   if (
@@ -228,6 +245,38 @@ function projectPaymentReconciliationPayload(
   return {
     paymentId: payload.paymentId,
     orderId: payload.orderId,
+  };
+}
+
+function projectPaymentStatusPayload(
+  aggregateId: string,
+  payload: unknown,
+): SafePaymentStatusPayload | null {
+  if (
+    !hasExactKeys(payload, [
+      'paymentId',
+      'orderId',
+      'userId',
+      'previousStatus',
+      'newStatus',
+    ]) ||
+    !isUuid(payload.paymentId) ||
+    payload.paymentId !== aggregateId ||
+    !isUuid(payload.orderId) ||
+    !isUuid(payload.userId) ||
+    (payload.previousStatus !== 'PENDING' &&
+      payload.previousStatus !== 'UNKNOWN') ||
+    (payload.newStatus !== 'UNKNOWN' && payload.newStatus !== 'REJECTED') ||
+    payload.previousStatus === payload.newStatus
+  ) {
+    return null;
+  }
+
+  return {
+    paymentId: payload.paymentId,
+    orderId: payload.orderId,
+    previousStatus: payload.previousStatus,
+    newStatus: payload.newStatus,
   };
 }
 

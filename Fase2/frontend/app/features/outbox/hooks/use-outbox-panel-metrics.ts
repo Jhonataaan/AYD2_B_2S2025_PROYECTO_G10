@@ -7,6 +7,8 @@ export function useOutboxPanelMetrics() {
   const query = useQuery({
     queryKey: ['outbox', 'metrics'],
     queryFn: fetchOutboxPanelMetrics,
+    refetchInterval: 3_000,
+    refetchIntervalInBackground: false,
   });
 
   return {

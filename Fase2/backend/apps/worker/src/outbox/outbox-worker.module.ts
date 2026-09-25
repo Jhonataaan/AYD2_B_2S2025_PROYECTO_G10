@@ -11,6 +11,7 @@ import {
 } from '../notifications/order-status-notification.handler.js';
 import { IncidentStatusNotificationHandler } from '../notifications/incident-status-notification.handler.js';
 import { ShipmentIncidentNotificationHandler } from '../notifications/shipment-incident-notification.handler.js';
+import { PaymentStatusNotificationHandler } from '../notifications/payment-status-notification.handler.js';
 import { NotificationDeliveryService } from '../notifications/notification-delivery.service.js';
 import { OutboxJobDispatcher } from './outbox-job-dispatcher.service.js';
 import { OUTBOX_WORKER_OPTIONS } from './outbox-worker.options.js';
@@ -25,6 +26,7 @@ import { OutboxWorkerService } from './outbox-worker.service.js';
     OrderStatusNotificationHandler,
     IncidentStatusNotificationHandler,
     ShipmentIncidentNotificationHandler,
+    PaymentStatusNotificationHandler,
     NotificationOutboxHandlerRegistrar,
     { provide: NOTIFICATION_PORT, useExisting: MessagingHttpAdapter },
     {

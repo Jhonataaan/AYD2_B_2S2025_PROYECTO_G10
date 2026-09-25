@@ -15,6 +15,7 @@ import type {
   IncidentType,
 } from '../incidents/incident.contracts.js';
 import type { ShipmentStatus } from '../logistics/shipments.contracts.js';
+import type { PaymentStatus } from '../payments/payment.contracts.js';
 
 export const NOTIFICATION_CHANNELS = ['EMAIL', 'SMS', 'PUSH'] as const;
 export type NotificationChannelName = (typeof NOTIFICATION_CHANNELS)[number];
@@ -60,6 +61,24 @@ export interface ShipmentIncidentNotificationPayload extends Record<
   userId: string;
   orderNumber: string;
   status: Extract<ShipmentStatus, 'INCIDENT'>;
+}
+
+export interface PaymentStatusNotificationPayload extends Record<
+  string,
+  unknown
+> {
+  paymentId: string;
+  orderId: string;
+  userId: string;
+  previousStatus: Extract<PaymentStatus, 'PENDING' | 'UNKNOWN'>;
+  newStatus: Extract<PaymentStatus, 'UNKNOWN' | 'REJECTED'>;
+}
+
+export function paymentStatusNotificationDeduplicationKey(
+  paymentId: string,
+  status: PaymentStatusNotificationPayload['newStatus'],
+): string {
+  return `payment-status:${paymentId}:${status}`;
 }
 
 export class NotificationHistoryQueryDto {

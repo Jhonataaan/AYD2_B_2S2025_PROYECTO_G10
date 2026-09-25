@@ -165,6 +165,35 @@ El comando es idempotente: completa roles o el perfil del cliente que falten, pe
 
 El access token se entrega en la respuesta de inicio o renovación. El refresh token solamente viaja en una cookie `HttpOnly`, se rota en cada uso y nunca debe guardarse en el frontend.
 
+### Cargar inventario local para pruebas
+
+Las migraciones crean las ubicaciones y el catálogo de demostración, pero no
+inventan saldos iniciales: cada saldo debe proceder de un movimiento auditable
+asociado a un usuario. Con la API local levantada y la cuenta de inventario
+creada, el entrypoint `inventory-main` dentro de `backend/apps/identity-seed`
+carga una entrada de 10 unidades por cada SKU activo en `DC-01` usando el
+endpoint normal de movimientos (no escribe directamente en PostgreSQL).
+
+Desde `Fase2/backend`, en PowerShell:
+
+```powershell
+$env:AUTH_SEED_PASSWORD = Read-Host "Contraseña de las cuentas de demostración" -MaskInput
+$env:INVENTORY_SEED_CONFIRM = "YES"
+pnpm run seed:inventory
+Remove-Item Env:AUTH_SEED_PASSWORD, Env:INVENTORY_SEED_CONFIRM
+```
+
+Opcionalmente se pueden configurar `INVENTORY_SEED_LOCATION_ID` (por defecto
+`DC-01`), `INVENTORY_SEED_QUANTITY` (por defecto `10`), `INVENTORY_SEED_USER`
+(por defecto `inventario@megastore.com`) y `INVENTORY_SEED_API_URL` (por defecto
+`http://localhost:8080/api`). La aplicación rechaza destinos que no sean HTTP
+local. La clave de idempotencia incluye `INVENTORY_SEED_RUN_ID` (por defecto
+`v1`), por lo que repetir la misma ejecución no duplica movimientos. Si se
+necesita una nueva carga intencional, primero revisar el inventario y luego
+usar un identificador distinto, por ejemplo `v2`; eso agrega otra entrada y
+no reemplaza ni borra movimientos anteriores. No usar esta herramienta en
+producción.
+
 Ejecutar las pruebas e2e del backend contra un PostgreSQL temporal y aislado:
 
 ```powershell

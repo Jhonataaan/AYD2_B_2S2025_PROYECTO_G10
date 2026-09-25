@@ -153,16 +153,16 @@ flowchart TB
 
 ## 4. Matriz de Validación de Decisiones Arquitectónicas (ADRs de la Fase 1)
 
-A continuación se demuestra la trazabilidad y cumplimiento en la Fase 2 de las **Decisiones de Arquitectura (ADRs)** formuladas en la Fase 1:
+A continuación se presenta la trazabilidad entre las **Decisiones de Arquitectura (ADRs)** formuladas en la Fase 1 y la evidencia verificable en la Fase 2. Cada fila describe lo implementado y delimita el alcance que aún no está cubierto.
 
 | ADR ID | Decisión Original (Fase 1) | Evidencia de Implementación y Validación (Fase 2) |
 |---|---|---|
 | **ADR-001** | **Adoptar una arquitectura modular evolutiva con trabajadores asíncronos** | Se implementó el backend en **NestJS** dividido en módulos de dominio desacoplados (`identity`, `catalog`, `cart`, `orders`, `inventory`, `payments`, `support`, `operations`, `finance`). Las APIs son stateless y las tareas pesadas se delegan al proceso `worker`. |
 | **ADR-002** | **Integrar sistemas externos mediante adaptadores y una cola durable en PostgreSQL** | Implementación del patrón **Transactional Outbox** mediante la tabla `outbox_jobs`. El trabajador procesa eventos de envío, pagos y notificaciones de forma asíncrona mediante políticas de reintento (`PENDING` → `PROCESSING` → `COMPLETED` / `FAILED`) e idempotencia. |
-| **ADR-003** | **Orquestar el ciclo de la orden mediante una máquina de estados** | Codificación estricta de `OrderStateMachine`. Las órdenes siguen un flujo determinista auditado: `DRAFT` → `RESERVED` → `PAYMENT_PENDING` → `PAID` → `PROCESSING` → `SHIPPED` → `DELIVERED`. |
+| **ADR-003** | **Orquestar el ciclo de la orden mediante una máquina de estados** | La decisión se materializa en `order-state-machine.ts`: `canTransitionOrder` valida transiciones y `assertValidOrderTransition` rechaza las no permitidas. Se implementa como funciones de dominio en lugar de una clase `OrderStateMachine`. Los estados contemplados incluyen `PENDING_PAYMENT`, `PAYMENT_UNKNOWN`, `PAID`, `PENDING_FISCAL`, `CONFIRMED`, `PREPARING`, `IN_TRANSIT`, `DELIVERED`, `CANCELED` y `REFUNDED`. |
 | **ADR-004** | **Mantener órdenes e inventario en una fuente relacional con consistencia fuerte** | Uso de PostgreSQL con transacciones atómicas y bloqueos pesimistas para reservas de stock (`UPDATE inventory SET reserved = reserved + qty`). Manejo de concurrencia y prevención de sobreventa (`CART_VERSION_CONFLICT`). |
-| **ADR-005** | **Implementar auditoría append-only, seguridad por diseño y observabilidad** | Creación de tablas de auditoría inmutables para movimientos de inventario y transacciones financieras. Validación de tokens JWT con firmas RSA/HMAC y guardias RBAC por rol (`CLIENT`, `CALL_CENTER`, `INVENTORY`, `LOGISTICS`, `FINANCE`, `ADMIN`). |
-| **ADR-006** | **Desplegar contenedores portables on-premises con escalamiento horizontal** | Definición completa en `Fase2/compose.yaml` permitiendo levantar 16 contenedores con un único comando reproducible en cualquier entorno. |
+| **ADR-005** | **Implementar auditoría append-only, seguridad por diseño y observabilidad** | Se implementaron registros funcionales y técnicos para operaciones específicas, control de acceso por roles y logs estructurados. El alcance restante comprende una vista general dedicada de auditoría, garantizar que toda la bitácora sea append-only y centralizar instrumentación OpenTelemetry. Los registros existentes no se presentan como inmutables cuando esa propiedad no está garantizada por permisos o restricciones de base de datos. |
+| **ADR-006** | **Desplegar contenedores portables on-premises con escalamiento horizontal** | `Fase2/compose.yaml` configura dos instancias de API detrás de una instancia Nginx y un PostgreSQL 17; la redundancia de API cubre fallas de instancia, no la caída del host. El repositorio incluye scripts de respaldo y verificación de recuperación. Para completar el alcance del ADR faltan una réplica PostgreSQL en espera, dos instancias Nginx para eliminar el punto único de entrada y automatizar y probar periódicamente restauraciones desde respaldos. El ADR requiere una réplica en espera, pero no prescribe que deba ser física. |
 | **ADR-007** | **Adoptar un stack TypeScript con NestJS y Next.js** | Código 100% en TypeScript con tipado estricto, validación DTO mediante `class-validator` y soporte de renderizado moderno con Next.js 16. |
 
 ---
@@ -189,12 +189,31 @@ Durante el desarrollo de la Fase 2, se formalizaron tres nuevos registros de dec
 * **Decisión:** Implementar un renderizado condicional en el layout principal ([`app-shell.tsx`] los usuarios con rol `ADMIN` disponen de un menú desplegable por categorías (*Clientes*, *Soporte*, *Logística*, *Finanzas*, *Administración*), mientras que otros roles conservan una vista plana limpia y directa con sus opciones específicas.
 * **Consecuencia:** Optimización del espacio en pantalla, manteniendo la usabilidad y la estética premium sin afectar los selectores de pruebas E2E.
 
-### 6. Linear.
+### 6. Seguimiento del backlog en Linear
 Link: https://linear.app/r-ayd2/team/SGO2/all
+
+La captura muestra el tablero del equipo SGO-Fase2 con los 30 tickets en la vista Backlog y las columnas restantes sin tickets visibles.
+
+![Backlog de los 30 tickets de Fase 2 en Linear](./img/linear0.png)
 
 ![Tablero de tickets en Linear](./img/linear1.png)
 
 ![Detalle del seguimiento en Linear](./img/linear2.png)
+
+### 6.1 Gestión ágil y colaboración del equipo
+
+El equipo de **seis integrantes** organizó la construcción incremental alrededor de los 30 tickets técnicos del [tablero de Linear](https://linear.app/r-ayd2/team/SGO2/all), con dependencias desde backbone y simuladores hasta integración, pruebas y despliegue. Se asignan los roles de **Scrum Master a Jhonatan Ivan Guoz Tubac** y **Product Owner a Daniel Abraham Ortiz Chinchilla**; los seis participan en el equipo de desarrollo. Linear permite seguir prioridades, bloqueos y estados; Git registra ramas, cambios e integración. El [seguimiento técnico por integrante](../docs/scrum/README.md) resume avances, siguiente paso y riesgos por ticket.
+
+| Integrante | Responsabilidad principal | Tickets |
+| --- | --- | --- |
+| Jhonatan Ivan Guoz Tubac — Scrum Master | Backbone, Outbox, notificaciones, despliegue y validación de carga | SGO2-1, 3, 29, 28, 30 |
+| Daniel Abraham Ortiz Chinchilla — Product Owner | Autenticación, catálogo, carrito y atención telefónica | SGO2-4, 2, 5, 7, 6 |
+| Edison Garcia — desarrollo | PayKlik, pagos, contingencia, finanzas y seguridad de pagos | SGO2-18, 19, 20, 21, 22 |
+| Javier Andrés Velásquez Bonilla — desarrollo | Inventario, reservas, simulador POS, eventos POS y concurrencia | SGO2-8, 9, 10, 11, 12 |
+| Jaqueline Calanche — desarrollo | SAT, ERP, facturación, exportación e incidencias/devoluciones | SGO2-23, 24, 26, 27, 15 |
+| Daniel Estuardo Salvatierra Macajola — desarrollo | LogiExpress, órdenes, checkout, despacho y validación integral | SGO2-25, 13, 14, 16, 17 |
+
+El seguimiento se estructura como **Sprint Planning/backlog, notas de seguimiento por ticket y retrospectiva**, priorizando atributos de calidad y dependencias del flujo completo. El [README de Scrum](../docs/scrum/README.md) resume el proceso y enlaza una bitácora individual por integrante. Las capturas del tablero aparecen en la sección anterior.
 
 ---
 

@@ -68,6 +68,7 @@ export interface OutboxJobAttemptSummary {
 export interface OutboxPanelMetrics {
   pendingCount: number;
   retryScheduledCount: number;
+  retryAttemptCount: number;
   deadLetterCount: number;
   oldestActiveJobCreatedAt: Date | null;
   asOf: Date;
@@ -76,6 +77,7 @@ export interface OutboxPanelMetrics {
 interface OutboxPanelMetricsRow {
   pendingCount: string | number | null;
   retryScheduledCount: string | number | null;
+  retryAttemptCount: string | number | null;
   deadLetterCount: string | number | null;
   oldestActiveJobCreatedAt: Date | string | null;
   asOf: Date | string;
@@ -167,6 +169,10 @@ export class OutboxQueryService {
         'retryScheduledCount',
       )
       .addSelect(
+        '(SELECT COUNT(*) FROM "integration"."outbox_job_attempts" AS attempt WHERE attempt."status" = :retryScheduledAttemptStatus)',
+        'retryAttemptCount',
+      )
+      .addSelect(
         'COUNT(*) FILTER (WHERE job.status = :deadLetterStatus)',
         'deadLetterCount',
       )
@@ -178,6 +184,7 @@ export class OutboxQueryService {
       .setParameters({
         pendingStatus: 'PENDING',
         retryScheduledStatus: 'RETRY_SCHEDULED',
+        retryScheduledAttemptStatus: 'RETRY_SCHEDULED',
         deadLetterStatus: 'DEAD_LETTER',
         activeStatuses: ['PENDING', 'PROCESSING', 'RETRY_SCHEDULED'],
       })
@@ -190,6 +197,7 @@ export class OutboxQueryService {
     return {
       pendingCount: parseCount(row.pendingCount),
       retryScheduledCount: parseCount(row.retryScheduledCount),
+      retryAttemptCount: parseCount(row.retryAttemptCount),
       deadLetterCount: parseCount(row.deadLetterCount),
       oldestActiveJobCreatedAt: parseNullableDate(row.oldestActiveJobCreatedAt),
       asOf: parseDate(row.asOf),

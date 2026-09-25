@@ -113,14 +113,19 @@ function snapshot(phase, startedAt, extra = {}) {
 
 function makeSku(label, amount = '100.00') {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase();
-  const categoryId = randomUUID();
+  const categoryId = sql(`
+    SELECT id FROM catalog.categories WHERE slug = 'tecnologia' LIMIT 1;
+  `)[0]?.id;
+  if (!categoryId) {
+    throw new Error(
+      'No existe la categoría semilla tecnologia para los fixtures de carga.',
+    );
+  }
   const productId = randomUUID();
   const skuId = randomUUID();
   const slug = `sgo230-${label}-${suffix.toLowerCase()}`;
   const code = `SGO230-${label}-${suffix}`.slice(0, 60);
   sql(`
-    INSERT INTO catalog.categories (id, name, slug)
-      VALUES (${lit(categoryId)}, ${lit(`SGO2-30 ${label} ${suffix}`)}, ${lit(`${slug}-cat`)});
     INSERT INTO catalog.products (id, category_id, name, slug, description)
       VALUES (${lit(productId)}, ${lit(categoryId)}, ${lit(`Fixture SGO2-30 ${label}`)}, ${lit(slug)}, 'Fixture aislado de carga SGO2-30');
     INSERT INTO catalog.skus (id, product_id, code, name)
@@ -129,6 +134,15 @@ function makeSku(label, amount = '100.00') {
       VALUES (${lit(randomUUID())}, ${lit(skuId)}, ${amount}, 'GTQ', true);
   `);
   return { id: skuId, code, productId, slug };
+}
+
+function archiveLoadFixtures(skus) {
+  const skuIds = skus.map((sku) => lit(sku.id)).join(', ');
+  const productIds = skus.map((sku) => lit(sku.productId)).join(', ');
+  sql(`
+    UPDATE catalog.skus SET active = false WHERE id IN (${skuIds});
+    UPDATE catalog.products SET active = false WHERE id IN (${productIds});
+  `);
 }
 
 function createClients(count) {
@@ -405,6 +419,14 @@ async function main() {
         ...(originalScenario.scenario === 'FAIL_FIRST_N' ? { failFirstN: originalScenario.failFirstN ?? 1 } : {}),
       } });
       if (!restoreScenario.ok) failures.push({ phase: 'cleanup', error: 'No se pudo restablecer el escenario original de PayKlik.' });
+    }
+    try {
+      archiveLoadFixtures([throughputSku, competitionSku]);
+    } catch (error) {
+      failures.push({
+        phase: 'cleanup',
+        error: `No se pudieron archivar los productos temporales de carga: ${String(error)}`,
+      });
     }
   }
 

@@ -365,6 +365,7 @@ describe('OutboxQueryService', () => {
       getRawOne: vi.fn().mockResolvedValue({
         pendingCount: '3',
         retryScheduledCount: '2',
+        retryAttemptCount: '4',
         deadLetterCount: '1',
         oldestActiveJobCreatedAt,
         asOf,
@@ -379,6 +380,7 @@ describe('OutboxQueryService', () => {
     await expect(service.getPanelMetrics()).resolves.toEqual({
       pendingCount: 3,
       retryScheduledCount: 2,
+      retryAttemptCount: 4,
       deadLetterCount: 1,
       oldestActiveJobCreatedAt,
       asOf,
@@ -388,6 +390,7 @@ describe('OutboxQueryService', () => {
     expect(queryBuilder.setParameters).toHaveBeenCalledWith({
       pendingStatus: 'PENDING',
       retryScheduledStatus: 'RETRY_SCHEDULED',
+      retryScheduledAttemptStatus: 'RETRY_SCHEDULED',
       deadLetterStatus: 'DEAD_LETTER',
       activeStatuses: ['PENDING', 'PROCESSING', 'RETRY_SCHEDULED'],
     });
@@ -402,6 +405,7 @@ describe('OutboxQueryService', () => {
       getRawOne: vi.fn().mockResolvedValue({
         pendingCount: '0',
         retryScheduledCount: '0',
+        retryAttemptCount: '0',
         deadLetterCount: '0',
         oldestActiveJobCreatedAt: null,
         asOf: asOf.toISOString(),
@@ -417,6 +421,7 @@ describe('OutboxQueryService', () => {
     await expect(service.getPanelMetrics()).resolves.toEqual({
       pendingCount: 0,
       retryScheduledCount: 0,
+      retryAttemptCount: 0,
       deadLetterCount: 0,
       oldestActiveJobCreatedAt: null,
       asOf,

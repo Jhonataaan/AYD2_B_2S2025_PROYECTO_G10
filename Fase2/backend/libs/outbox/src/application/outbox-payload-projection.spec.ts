@@ -2,6 +2,7 @@ import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.
 import {
   INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
   ORDER_STATUS_NOTIFICATION_JOB_TYPE,
+  PAYMENT_STATUS_NOTIFICATION_JOB_TYPE,
   SHIPMENT_INCIDENT_NOTIFICATION_JOB_TYPE,
 } from '@sgo/contracts/notifications/notification.port.js';
 import { PAYMENT_RECONCILIATION_JOB_TYPE } from '@sgo/contracts/payments/payment-reconciliation.contracts.js';
@@ -94,6 +95,31 @@ describe('projectOutboxPayload', () => {
         payload,
       ),
     ).toEqual(payload);
+  });
+
+  it('proyecta el cambio de estado del pago sin exponer el usuario', () => {
+    const payload = {
+      paymentId,
+      orderId,
+      userId,
+      previousStatus: 'UNKNOWN',
+      newStatus: 'REJECTED',
+    };
+
+    expect(
+      projectOutboxPayload(
+        PAYMENT_STATUS_NOTIFICATION_JOB_TYPE,
+        1,
+        'PAYMENT',
+        paymentId,
+        payload,
+      ),
+    ).toEqual({
+      paymentId,
+      orderId,
+      previousStatus: 'UNKNOWN',
+      newStatus: 'REJECTED',
+    });
   });
 
   it('oculta tipos y versiones que no tienen una proyección registrada', () => {
