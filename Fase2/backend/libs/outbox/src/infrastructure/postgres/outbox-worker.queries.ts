@@ -167,7 +167,8 @@ export const FAIL_JOB_SQL = `
     "next_attempt_at" = CASE
       WHEN "attempts_in_cycle" >= $3 THEN "next_attempt_at"
       ELSE clock_timestamp() + (
-        random() * LEAST(
+        -- Jitter igual: evita esperas casi inmediatas y conserva variación aleatoria.
+        (0.5 + random() * 0.5) * LEAST(
           $4::double precision * POWER(
             2::double precision,
             LEAST("attempts_in_cycle" - 1, 30)

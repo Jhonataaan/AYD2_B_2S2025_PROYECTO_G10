@@ -228,7 +228,7 @@ describe('OutboxWorkerStore', () => {
     ]);
   });
 
-  it('schedules bounded-jitter retries without persisting arbitrary error messages', async () => {
+  it('schedules equal-jitter retries and sanitizes errors', async () => {
     const { store, query } = makeStore([
       [{ attempt_count: 1, status: 'RETRY_SCHEDULED' }],
       [{ id: 'attempt-123' }],
@@ -246,7 +246,7 @@ describe('OutboxWorkerStore', () => {
     ).resolves.toEqual({ status: 'RETRY_SCHEDULED', attemptCount: 1 });
 
     const [sql, parameters] = query.mock.calls[0] ?? [];
-    expect(sql).toContain('random() * LEAST');
+    expect(sql).toContain('(0.5 + random() * 0.5) * LEAST');
     expect(parameters).toEqual([
       claimedRow.id,
       claimedRow.lease_token,

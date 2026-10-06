@@ -49,7 +49,7 @@ import { OutboxWorkerService } from './outbox-worker.service.js';
         maxAttempts: config.get<number>('OUTBOX_WORKER_MAX_ATTEMPTS', 5),
         retryBaseDelayMs: config.get<number>(
           'OUTBOX_WORKER_RETRY_BASE_DELAY_MS',
-          1_000,
+          30_000,
         ),
         retryMaxDelayMs: config.get<number>(
           'OUTBOX_WORKER_RETRY_MAX_DELAY_MS',

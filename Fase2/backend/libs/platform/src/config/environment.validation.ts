@@ -49,7 +49,7 @@ export const environmentValidationSchema = Joi.object({
     .integer()
     .min(100)
     .max(3_600_000)
-    .default(1_000),
+    .default(30_000),
   OUTBOX_WORKER_RETRY_MAX_DELAY_MS: Joi.number()
     .integer()
     .min(Joi.ref('OUTBOX_WORKER_RETRY_BASE_DELAY_MS'))
