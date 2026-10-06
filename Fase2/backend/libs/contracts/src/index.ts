@@ -28,3 +28,4 @@ export * from './orders/order.contracts.js';
 export * from './orders/checkout.contracts.js';
 export * from './incidents/incident.contracts.js';
 export * from './fiscal/index.js';
+export * from './credit/index.js';
