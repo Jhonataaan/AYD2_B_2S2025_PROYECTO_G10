@@ -1,88 +1,51 @@
-# ADR-025: Modalidad de Crédito Propio ("Compra ahora, paga en 30 días") y Doble Ruta de Pago en Checkout
+# ADR-025: Modalidad de crédito propio y doble ruta de checkout
 
+> **Estado:** aceptado tras revisión de dos integrantes del equipo.
 
----
+## 1. Contexto
 
-## 1. Contexto y Problema
+La Fase 3 incorpora el requisito de una modalidad de crédito propio (“Compra ahora, paga en 30 días”) además de la ruta de pago existente con PayKlik. Las reglas de elegibilidad, límites, estados y respuesta observable para el cliente deben provenir de acuerdos de negocio y contratos; este ADR no fija una meta comercial ni una política de riesgo.
 
-MegaStore requiere lanzar una nueva línea de negocio antes de finalizar el trimestre: la campaña comercial **"Compra ahora, paga en 30 días"** (Crédito Propio). El objetivo comercial es incrementar el ticket promedio en un 40% ofreciendo una alternativa de financiamiento directo al cliente en la etapa de checkout.
+## 2. Alternativas de diseño
 
-### Restricciones del Negocio y Técnicas:
-1. **No interferencia**: La ruta tradicional de pago mediante la pasarela **PayKlik** no debe verse afectada, degradada ni alterada por la incorporación del crédito.
-2. **No congelar el Checkout**: La decisión de elegibilidad y evaluación crediticia debe responder en milisegundos o resolverse de forma asíncrona no bloqueante. Bajo ninguna circunstancia el hilo HTTP del usuario debe quedar suspendido esperando respuestas lentas del ERP heredado o del motor de crédito.
-3. **Aislamiento de Fallas**: Si el servicio de evaluación crediticia o el ERP experimentan indisponibilidad o timeout, el sistema debe degradar suavemente deshabilitando la opción de crédito propio (`UNAVAILABLE`) y garantizando que el usuario pueda completar su compra vía **PayKlik**.
-4. **Idempotencia y Auditoría Financiera**: Toda solicitud de crédito debe estar protegida contra duplicados (`idempotencyKey`) y contar con trazabilidad auditable de la decisión de negocio.
+| Alternativa | Ventaja | Riesgo / costo | Estado |
+| --- | --- | --- | --- |
+| Evaluar crédito dentro de la petición del checkout | Flujo fácil de visualizar | La latencia y disponibilidad del ERP/módulo de crédito se trasladan a la petición; podría bloquear checkout | No recomendada como supuesto sin pruebas |
+| Unificar/reemplazar PayKlik y crédito bajo un flujo nuevo | Un punto de coordinación | Refactoriza una ruta ya existente y aumenta el riesgo de regresión | No recomendada para el primer incremento |
+| Mantener rutas diferenciadas y modelar crédito con estados explícitos | Aísla mejor los cambios y permite documentar la transición | Requiere completar el contrato de estado, idempotencia y actualización del cliente | **Elegida y aceptada** |
 
----
+## 3. Decisión aceptada y flujo
 
-## 2. Alternativas Evaluadas
+Se adopta mantener PayKlik como ruta existente y agregar crédito como flujo independiente, con resultado pendiente y no bloqueante. Para que la API no declare un crédito aprobado antes de evaluarlo, el `POST /api/checkout` de crédito responderá `202 Accepted` con el identificador de la solicitud/orden y su estado pendiente. La decisión final se consultará desde el estado persistido y se comunicará por la notificación de ADR-027.
 
-### Opción A: Evaluación Sincronizada Bloqueante en Checkout (Descartada)
-* **Descripción**: Al momento de procesar el checkout, la API realiza una llamada HTTP síncrona al ERP para obtener el historial, calcula la elegibilidad en el mismo request y procesa el crédito antes de retornar respuesta al cliente.
-* **Desventajas**:
-  * Si el ERP tarda 3-5 segundos, el checkout se congela.
-  * Si el ERP cae, el checkout falla por completo, afectando también las compras con PayKlik.
-  * Violación directa de los escenarios de calidad de latencia y resiliencia.
+La selección de `202 Accepted` es para el flujo de crédito asíncrono; no cambia la respuesta del checkout PayKlik. El contrato v1 debe definir los campos exactos de la respuesta y los nombres definitivos de los estados.
 
-### Opción B: Modelo de Pasarela Única / Migración Total (Descartada)
-* **Descripción**: Reemplazar la pasarela PayKlik por un orquestador unificado que maneje internamente ambas modalidades bajo una misma interfaz rígida.
-* **Desventajas**:
-  * Requiere refactorizar el módulo de checkout existente de la Fase 2, violando la regla de preservar lo construido.
-  * Incrementa el acoplamiento y el riesgo de regresiones en la ruta de PayKlik ya validada.
+### Ruta PayKlik
 
-### Opción C: Doble Ruta Independiente en Checkout con Pre-Elegibilidad y Transición de Estado No Bloqueante
-* **Descripción**: El checkout expone explícitamente dos rutas independientes:
-  1. **Ruta A (Pago Tradicional - PayKlik)**: Flujo síncrono/asíncrono directo existente (`PENDING_PAYMENT` -> Pasarela PayKlik -> `PAYMENT_COMPLETED`).
-  2. **Ruta B (Crédito Propio)**: 
-     - **Pre-elegibilidad al cargar el checkout**: Consulta ligera acotada con caché que determina si el botón "Crédito a 30 días" se muestra activado (`ELIGIBLE`), desactivado (`INELIGIBLE`) u oculto/deshabilitado con aviso (`UNAVAILABLE`).
-     - **Solicitud de Crédito al Confirmar**: Al seleccionar crédito, el checkout genera la orden en estado `CREDIT_PENDING` emitiendo la solicitud con clave de idempotencia (`idempotencyKey`). La solicitud se evalúa de manera asíncrona/no bloqueante, confirmando la orden (`PAYMENT_COMPLETED` / `CREDIT_GRANTED`) o rechazando la solicitud (`REJECTED`).
-* **Ventajas**:
-  * **Cero congelamiento**: La experiencia de usuario es fluida y predecible.
-  * **Aislamiento total**: PayKlik sigue funcionando al 100% aun si el módulo de crédito o ERP sufren caídas.
-  * **Compatibilidad completa con Fase 2**: Reutiliza la estructura existente de pedidos (`libs/contracts/src/orders`) y el patrón Outbox.
+Se conserva el comportamiento actual de Fase 2. Antes de modificarlo, la implementación debe cotejarse con `payment-provider.port.ts`, Checkout y las pruebas existentes. Este ADR no promete disponibilidad absoluta ni añade envío real de email/SMS.
 
----
+### Ruta de crédito
 
-## 3. Decisión Aceptada
+1. El cliente consulta la elegibilidad mediante el contrato compartido. La política y los motivos públicos los define el Product Owner.
+2. El cliente solicita el checkout con una clave de idempotencia. La orden queda en estado pendiente (`CREDIT_PENDING`) y la solicitud de crédito inicia con `PENDING_EVALUATION`, como estados de entidades distintas.
+3. El `POST` responde `202 Accepted`; no afirma que el crédito haya sido aprobado. El estado final se consulta desde la solicitud persistida y puede comunicarse mediante SSE de ADR-027.
+4. Un resultado aprobado o rechazado se persiste en la frontera de dominio responsable. El estado del pedido, el estado de la solicitud y la obligación financiera deben actualizarse conforme a las reglas aprobadas; no se duplican productores entre Checkout y Crédito.
+5. La creación de una obligación y la transición de la orden deben ser idempotentes. Los eventos de notificación se encolan solo cuando se persiste el resultado real.
 
-Se aprueba la **Opción C: Doble Ruta Independiente en Checkout con Pre-Elegibilidad y Transición de Estado No Bloqueante**.
+## 4. Estados que debe consolidar el contrato v1
 
-### Máquina de Estados y Autoridad de Datos:
+Los nombres deben quedar consistentes entre los contratos iniciales y el módulo de negocio; los enum finales se documentan en el contrato v1:
 
-1. **Estado del Pedido (`OrderState`)**:
-   - `PENDING_PAYMENT`: Creado para la ruta PayKlik.
-   - `CREDIT_PENDING`: Creado para la ruta de Crédito Propio mientras se valida la autorización formal de la obligación.
-   - `PAYMENT_COMPLETED`: Orden confirmada y pagada (ya sea por autorización PayKlik o aprobación de crédito).
-   - `CANCELLED`: Orden cancelada por rechazo de pago, rechazo de crédito o expiración.
+- Pedido: estados actuales de PayKlik y un estado pendiente de crédito (`CREDIT_PENDING`), además de estados terminales acordados con Checkout.
+- Solicitud de crédito: `PENDING_EVALUATION`, `APPROVED` y `REJECTED` según el contrato inicial; el efecto de indisponibilidad del ERP y su posibilidad de reintento se definen con Crédito y Product Owner sin inventar un estado contractual adicional.
 
-2. **Estado de la Solicitud de Crédito (`CreditApplicationState`)**:
-   - `SUBMITTED`: Solicitud recibida en el checkout con `orderId`, `customerId` y `snapshot`.
-   - `EVALUATING`: Proceso de verificación de historial y reglas de negocio.
-   - `APPROVED`: Crédito autorizado. Genera la obligación financiera a 30 días.
-   - `REJECTED`: Crédito denegado por política de riesgo (no elegible, mora previa o límite superado).
-   - `UNAVAILABLE`: Imposibilidad técnica de evaluar por falla en ERP/servicios. No genera deuda.
+La expiración, la alternativa ofrecida al cliente, el tratamiento `UNAVAILABLE` y los campos exactos de la respuesta se definen en el contrato v1 y con el Product Owner antes de exponer la API estable.
 
----
+## 5. Consecuencias y verificación propuestas
 
-## 4. Diagramas de Secuencia UML 2.5 (Código Mermaid)
+- La ruta existente de PayKlik se prueba antes y después de integrar crédito.
+- Una repetición con la misma clave no crea órdenes ni obligaciones duplicadas.
+- Se prueban aprobación, rechazo, indisponibilidad del ERP, repetición de petición y reconexión del cliente a notificaciones.
+- Los estados financieros se verifican contra el contrato v1 y la política aprobada; no se presentan valores de ejemplo como reglas finales.
 
-
-### Ruta A: Pago Tradicional (PayKlik)
-![Ruta de Pago Tradicional (PayKlik)](./images/Ruta_A.png)
-
-
-### Ruta B: Crédito Propio ("Compra ahora, paga en 30 días")
-![Ruta de Crédito Propio ("Compra ahora, paga en 30 días")](./images/Ruta_B.png)
-
----
-
-## 5. Consecuencias y Verificación
-
-### Consecuencias Positivas:
-* Cumple estrictamente con la independencia de ambas rutas de pago.
-* La falla de la infraestructura crediticia o del ERP no bloquea las ventas tradicionales por PayKlik.
-* Trazabilidad total de la decisión crediticia con códigos de razón pública (`INSUFFICIENT_HISTORY`, `CREDIT_LIMIT_EXCEEDED`, `UNAVAILABLE`).
-
-### Verificación y Evidencia:
-* **Pruebas de Contrato en `libs/contracts/src/credit`**: Validación de tipos e interfaces de request/response.
-* **Pruebas de Integración con `FakeCreditHistoryReader`**: Simulación de casos de éxito, rechazo e indisponibilidad.
+Los diagramas PNG `Ruta_A.png` y `Ruta_B.png` se conservan como borradores, pero no se enlazan como diagramas vigentes porque mezclan una respuesta síncrona final con un flujo asíncrono y muestran email/SMS que no forman parte de esta decisión. El flujo de notificaciones aceptado y editable está en [ADR-027](./ADR-027-estilo-event-driven-notificaciones-outbox.md); los diagramas de ruta se actualizarán al finalizar el contrato v1.
