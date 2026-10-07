@@ -48,4 +48,3 @@ La expiración, la alternativa ofrecida al cliente, el tratamiento `UNAVAILABLE`
 - Se prueban aprobación, rechazo, indisponibilidad del ERP, repetición de petición y reconexión del cliente a notificaciones.
 - Los estados financieros se verifican contra el contrato v1 y la política aprobada; no se presentan valores de ejemplo como reglas finales.
 
-Los diagramas PNG `Ruta_A.png` y `Ruta_B.png` se conservan como borradores, pero no se enlazan como diagramas vigentes porque mezclan una respuesta síncrona final con un flujo asíncrono y muestran email/SMS que no forman parte de esta decisión. El flujo de notificaciones aceptado y editable está en [ADR-027](./ADR-027-estilo-event-driven-notificaciones-outbox.md); los diagramas de ruta se actualizarán al finalizar el contrato v1.

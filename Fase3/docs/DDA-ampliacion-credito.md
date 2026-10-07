@@ -28,29 +28,14 @@ La Fase 3 extiende la solución de Fase 2 con una modalidad de crédito propio y
 
 ## 3. Contexto del sistema
 
-```mermaid
-flowchart LR
-    Cliente["Cliente web"] -->|Checkout, consulta y SSE| SGO["SGO-Logic"]
-    SGO -->|Solicitud de pago| PayKlik["Simulador PayKlik"]
-    SGO -->|Consulta factual de historial| ERP["Simulador ERP"]
-```
+
+![Diagrama C4 Nivel 1: Contexto del Sistema](./images_DDA/contexto.png)
 
 ## 4. Contenedores y distribución de notificaciones aceptada
 
-```mermaid
-flowchart LR
-    Cliente["Cliente web"] -->|HTTP / SSE| Nginx["Nginx"]
-    Nginx --> API1["API NestJS · réplica 1"]
-    Nginx --> API2["API NestJS · réplica 2"]
-    API1 -->|Transacción de negocio + Outbox| DB[("PostgreSQL compartido")]
-    API2 -->|Transacción de negocio + Outbox| DB
-    Worker -->|Consulta de trabajos pendientes| DB
-    Worker -->|Actualiza historial durable + NOTIFY(id)| DB
-    DB -.->|LISTEN · señal de despertar| API1
-    DB -.->|LISTEN · señal de despertar| API2
-    API1 -->|SSE · señal de cambio / resincronización| Cliente
-    API2 -->|SSE · señal de cambio / resincronización| Cliente
-```
+![Diagrama C4 Nivel 2: Contenedores](./images_DDA/contenedores.png) 
+
+Este diagrama representa también la vista lógica de despliegue. La infraestructura cloud concreta, los secretos, redes, health checks y recursos del proveedor serán definidos e implementados por SGO3-18.
 
 El worker actualiza de forma idempotente la fila correspondiente en `notifications.notification_history`, que ya conserva el estado sanitizado por usuario y canal. Cada API escucha PostgreSQL y, al recibir un aviso, notifica solo a la conexión SSE autenticada de ese usuario; el cliente vuelve a consultar el endpoint de historial ya existente. Al abrir o reanudar SSE, la API manda una señal de resincronización, de modo que el cliente recupera el estado actual persistido aunque se haya perdido un `NOTIFY`. No se promete reproducir estados transitorios mientras el cliente estuvo desconectado. No se necesita memoria compartida ni afinidad de sesión entre las dos réplicas.
 
@@ -58,27 +43,7 @@ SGO3-15 implementa el contrato de SSE, la autenticación, la resincronización y
 
 ### 4.1 Componentes aceptados para notificaciones
 
-```mermaid
-flowchart LR
-    subgraph API["Cada réplica de API"]
-        Negocio["Productor de estado de negocio"] --> Escritor["Escritor Outbox"]
-        SSE["Controlador SSE"] --> Repositorio["Repositorio de notificaciones"]
-    end
-    subgraph Worker["Worker"]
-        Poller["Polling de integración.outbox_jobs"] --> Handler["Consumidor idempotente"]
-    end
-    subgraph PG["PostgreSQL compartido"]
-        Jobs[("integration.outbox_jobs")]
-        Feed[("notifications.notification_history · existente")]
-    end
-    Escritor -->|Misma transacción local| Jobs
-    Poller -->|Reclamar trabajo| Jobs
-    Handler -->|Actualizar por clave idempotente| Feed
-    Handler -->|NOTIFY solo como señal| PG
-    PG -.->|LISTEN| SSE
-    Repositorio -->|Leer historial por usuario| Feed
-    SSE -->|Stream autorizado| Cliente["Cliente web"]
-```
+![Diagrama C4 Nivel 3: Componentes](./images_DDA/componentes.png)
 
 ## 5. Flujos de checkout aceptados a nivel arquitectónico
 
@@ -86,9 +51,13 @@ flowchart LR
 
 Se conserva el flujo actual de PayKlik. Los cambios de Fase 3 deben evitar alterar sus estados y efectos secundarios sin acuerdo explícito. El comportamiento exacto se valida contra el código actual y las pruebas de regresión; no se promete que una caída externa jamás afecte el checkout.
 
+![Diagrama C4 Nivel 4: Flujo](./images_DDA/Payklik.png)
+
 ### 5.2 Crédito propio
 
 El diseño acordado mantiene separados los medios de pago y hace asíncrono el resultado de crédito. La política financiera y los campos exactos del contrato v1 se implementan según las responsabilidades de Checkout, Crédito y Product Owner:
+
+![Diagrama C4 Nivel 4: Flujo](./images_DDA/Crédito.png) 
 
 1. La interfaz consulta la elegibilidad usando el contrato de crédito que se acuerde. No se fija aquí un TTL, límite de crédito ni SLA de consulta.
 2. Al seleccionar crédito, se registra una solicitud idempotente; la orden queda en `CREDIT_PENDING` y la solicitud de crédito inicia en `PENDING_EVALUATION`, conforme al contrato inicial.

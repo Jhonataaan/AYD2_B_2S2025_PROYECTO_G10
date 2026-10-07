@@ -30,28 +30,7 @@ No se incorpora RabbitMQ. PostgreSQL `NOTIFY` no se tratará como cola ni como r
 
 La fila persistida y la consulta de historial son la fuente de verdad; `NOTIFY` y SSE solo aceleran la actualización de la interfaz. Tras una desconexión se recupera el estado actual de las filas retenidas, no cada estado transitorio ocurrido mientras el cliente estaba desconectado. Si se necesitara reproducir cada transición, haría falta un registro append-only y una decisión de alcance distinta. No se fija un SLA numérico en este ADR; se mide en las pruebas de Fase 3.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant API as API (réplica 1 o 2)
-    participant DB as PostgreSQL compartido
-    participant W as Worker Outbox
-    participant UI as Cliente web (SSE)
-
-    API->>DB: Transacción de negocio + INSERT integration.outbox_jobs
-    DB-->>API: COMMIT
-    W->>DB: Reclama trabajo pendiente (polling existente)
-    W->>DB: Actualiza notifications.notification_history + NOTIFY(id)
-    Note over DB: NOTIFY despierta listeners tras COMMIT; no es almacenamiento durable
-    DB-->>API: Señal LISTEN con identificador opaco
-    API->>DB: Resuelve propietario y autoriza la conexión SSE
-    API-->>UI: Señal de historial actualizado
-    UI->>API: GET /account/notifications con Bearer
-    API->>DB: Consulta paginada, limitada al usuario autenticado
-    DB-->>API: Estado durable actual del historial
-    API-->>UI: Historial actualizado
-    Note over API,UI: Al reconectar, la API envía resincronización y el cliente consulta de nuevo
-```
+![Diagrama C4 Nivel 4: Flujo](./images/flujo.png)
 
 ## 4. Garantías y límites
 
