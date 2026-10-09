@@ -68,13 +68,17 @@ export function PaymentResultPanel({
     );
   }
 
-  return (
-    <Panel tone="slate" title="Esta orden no admite pagos" description={view.reason}>
-      <Link href="/orders" className={ORDER_LINK_CLASS}>
-        Volver a mis pedidos
-      </Link>
-    </Panel>
-  );
+  if (view.kind === 'NOT_PAYABLE') {
+    return (
+      <Panel tone="slate" title="Esta orden no admite pagos" description={view.reason}>
+        <Link href="/orders" className={ORDER_LINK_CLASS}>
+          Volver a mis pedidos
+        </Link>
+      </Panel>
+    );
+  }
+
+  return null;
 }
 
 const TONES = {

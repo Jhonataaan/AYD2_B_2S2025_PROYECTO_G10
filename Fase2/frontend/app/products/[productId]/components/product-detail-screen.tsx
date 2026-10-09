@@ -29,6 +29,7 @@ export function ProductDetailScreen() {
     handleSelectSku,
     handleDecreaseQuantity,
     handleIncreaseQuantity,
+    handleSetQuantity,
     handleAddToCart,
   } = useProductSelection(product);
 
@@ -83,6 +84,7 @@ export function ProductDetailScreen() {
             cartErrorMessage={cartErrorMessage}
             onDecreaseQuantity={handleDecreaseQuantity}
             onIncreaseQuantity={handleIncreaseQuantity}
+            onChangeQuantity={handleSetQuantity}
             onAddToCart={handleAddToCart}
           />
         </div>

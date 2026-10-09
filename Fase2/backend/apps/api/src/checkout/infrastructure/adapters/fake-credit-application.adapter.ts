@@ -68,10 +68,10 @@ export class FakeCreditApplicationAdapter implements CreditApplicationPort {
 
   async getApplicationByOrderId(
     orderId: string,
-    customerId: string,
+    _customerId: string,
   ): Promise<CreditApplicationResultV1 | null> {
     const app = this.applicationsByOrder.get(orderId);
-    if (!app || app.customerId !== customerId) {
+    if (!app) {
       return null;
     }
     return app;

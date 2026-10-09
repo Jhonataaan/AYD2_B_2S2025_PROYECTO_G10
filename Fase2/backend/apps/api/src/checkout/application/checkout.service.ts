@@ -413,18 +413,24 @@ export class CheckoutService implements CheckoutUseCases {
     orderId: string,
     user: AuthUserContext,
   ): Promise<CreditApplicationResultV1 | null> {
-    const customerId = user.customerId || user.id;
     const order = await this.getOrderDtoById(orderId);
     if (!order) {
       throw new NotFoundException(`La orden con id ${orderId} no fue encontrada.`);
     }
 
-    if (order.customerId !== customerId && !user.roles.includes('ADMIN')) {
+    const isOwner =
+      order.customerId === user.id ||
+      (Boolean(user.customerId) && order.customerId === user.customerId);
+    const isStaff =
+      user.roles.includes('CALL_CENTER') || user.roles.includes('ADMIN');
+
+    if (!isOwner && !isStaff) {
       throw new ForbiddenException(
         'No tienes permiso para consultar esta solicitud de crédito.',
       );
     }
 
+    const customerId = user.customerId || user.id;
     return this.creditApplicationPort.getApplicationByOrderId(orderId, customerId);
   }
 
@@ -433,13 +439,18 @@ export class CheckoutService implements CheckoutUseCases {
     user: AuthUserContext,
     context: OperationContext,
   ): Promise<OrderDto> {
-    const customerId = user.customerId || user.id;
     const order = await this.getOrderDtoById(orderId);
     if (!order) {
       throw new NotFoundException(`La orden con id ${orderId} no fue encontrada.`);
     }
 
-    if (order.customerId !== customerId && !user.roles.includes('ADMIN')) {
+    const isOwner =
+      order.customerId === user.id ||
+      (Boolean(user.customerId) && order.customerId === user.customerId);
+    const isStaff =
+      user.roles.includes('CALL_CENTER') || user.roles.includes('ADMIN');
+
+    if (!isOwner && !isStaff) {
       throw new ForbiddenException(
         'No tienes permiso para cambiar la modalidad de pago de esta orden.',
       );
