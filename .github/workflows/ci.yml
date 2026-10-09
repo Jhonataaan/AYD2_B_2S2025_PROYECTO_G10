@@ -1,0 +1,103 @@
+# CI de SGO-Logic (SGO3-11): build, lint, typecheck y pruebas unitarias.
+# Las pruebas de integración, la publicación de imágenes y el deploy van en
+# etapas posteriores; este workflow no usa secretos.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+  # Permite relanzar el CI a mano desde una rama de feature sin abrir PR.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un push nuevo a la misma rama o PR cancela la ejecución anterior.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Backend y simuladores (NestJS + Vitest): scripts lint, typecheck, build y test.
+          - project: backend
+            lint: true
+            lint-blocking: true
+            typecheck: true
+            unit-tests: true
+          - project: simulators
+            lint: true
+            lint-blocking: true
+            typecheck: true
+            unit-tests: true
+          # Frontend (Next.js): no tiene scripts typecheck ni test; `next build` ya typechequea.
+          - project: frontend
+            lint: true
+            lint-blocking: false
+            typecheck: false
+            unit-tests: false
+    defaults:
+      run:
+        working-directory: Fase2/${{ matrix.project }}
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      # Instala la versión de pnpm declarada en "packageManager" del proyecto.
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: Fase2/${{ matrix.project }}/package.json
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: Fase2/.nvmrc
+          cache: pnpm
+          cache-dependency-path: Fase2/${{ matrix.project }}/pnpm-lock.yaml
+
+      - name: Versiones de herramientas
+        run: |
+          node --version
+          pnpm --version
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      # El frontend tiene deuda de lint preexistente en develop (58 errores /
+      # 20 advertencias al 2026-10-08), por eso su lint es informativo y no
+      # bloquea el job. Se vuelve bloqueante (lint-blocking: true) cuando se corrija.
+      - name: Lint
+        if: matrix.lint
+        continue-on-error: ${{ !matrix.lint-blocking }}
+        run: pnpm run lint
+
+      - name: Typecheck
+        if: matrix.typecheck
+        run: pnpm run typecheck
+
+      - name: Build
+        run: pnpm run build
+
+      # Solo pruebas unitarias (*.spec.ts); las e2e usan otra configuración de Vitest.
+      - name: Pruebas unitarias
+        if: matrix.unit-tests
+        run: pnpm run test --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
+
+      - name: Publicar reporte JUnit
+        if: always() && matrix.unit-tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-${{ matrix.project }}
+          path: Fase2/${{ matrix.project }}/reports/junit.xml
+          if-no-files-found: warn
+          retention-days: 14

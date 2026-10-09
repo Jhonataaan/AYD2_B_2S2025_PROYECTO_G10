@@ -1,0 +1,4 @@
+# Archivos que se ejecutan en runners Linux: siempre con fin de línea LF.
+.github/** text eol=lf
+*.sh text eol=lf
+.nvmrc text eol=lf

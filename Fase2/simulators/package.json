@@ -59,5 +59,9 @@
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^4.1.2",
     "webpack-node-externals": "3.0.0"
-  }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.3.4"
 }
