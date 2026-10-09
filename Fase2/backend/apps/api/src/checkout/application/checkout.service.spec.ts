@@ -38,6 +38,17 @@ describe('CheckoutService', () => {
     authorize: ReturnType<typeof vi.fn>;
     refund: ReturnType<typeof vi.fn>;
   };
+  let mockCreditEligibilityPort: {
+    evaluateEligibility: ReturnType<typeof vi.fn>;
+  };
+  let mockCreditApplicationPort: {
+    createApplication: ReturnType<typeof vi.fn>;
+    getApplicationByOrderId: ReturnType<typeof vi.fn>;
+    getApplicationById: ReturnType<typeof vi.fn>;
+  };
+  let mockOrdersService: {
+    transitionOrderStatus: ReturnType<typeof vi.fn>;
+  };
   let mockOutboxService: {
     enqueue: ReturnType<typeof vi.fn>;
   };
@@ -212,6 +223,36 @@ describe('CheckoutService', () => {
       refund: vi.fn().mockResolvedValue(undefined),
     };
 
+    mockCreditEligibilityPort = {
+      evaluateEligibility: vi.fn().mockResolvedValue({
+        status: 'ELIGIBLE',
+        policyVersion: 'v1.0.0-mock',
+        evaluatedAt: new Date().toISOString(),
+        publicReasonCodes: [],
+      }),
+    };
+
+    mockCreditApplicationPort = {
+      createApplication: vi.fn().mockResolvedValue({
+        applicationId: 'app-test-1',
+        orderId: 'ord-test-1',
+        status: 'PENDING_EVALUATION',
+        requestedAmount: { amountMinor: 25000, currency: 'GTQ' },
+        repaymentPeriodDays: 30,
+        createdAt: new Date().toISOString(),
+        publicReasonCodes: [],
+      }),
+      getApplicationByOrderId: vi.fn().mockResolvedValue(null),
+      getApplicationById: vi.fn().mockResolvedValue(null),
+    };
+
+    mockOrdersService = {
+      transitionOrderStatus: vi.fn().mockResolvedValue({
+        id: 'ord-123',
+        status: 'PENDING_PAYMENT',
+      }),
+    };
+
     mockOutboxService = {
       enqueue: vi.fn().mockResolvedValue('outbox-job-1'),
     };
@@ -221,6 +262,9 @@ describe('CheckoutService', () => {
       mockCartService as any,
       mockReservationPort as any,
       mockPaymentPort as any,
+      mockCreditEligibilityPort as any,
+      mockCreditApplicationPort as any,
+      mockOrdersService as any,
       mockOutboxService as any,
     );
   });
@@ -416,6 +460,213 @@ describe('CheckoutService', () => {
       expect(mockQueryRunner.commitTransaction).not.toHaveBeenCalled();
       expect(mockQueryRunner.release).toHaveBeenCalledTimes(1);
       expect(mockReservationPort.consume).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Credit Payment Mode & Double Route (Fase 3 / ADR-025)', () => {
+    const creditCheckoutDto: CreateCheckoutDto = {
+      ...sampleDeliveryDto,
+      paymentMode: 'CREDIT_30_DAYS',
+    };
+
+    it('creates order with CREDIT_PENDING status and enqueues credit application', async () => {
+      mockDataSource.query.mockResolvedValueOnce([]); // No existing order
+      // mock query for getOrderDtoById
+      mockDataSource.query
+        .mockResolvedValueOnce([
+          {
+            id: 'ord-credit-1',
+            order_number: 'ORD-202610-CR1',
+            customer_id: 'cust-123',
+            channel: 'WEB',
+            reservation_id: 'res-1',
+            total_amount: '250.00',
+            total_currency: 'GTQ',
+            status: 'CREDIT_PENDING',
+            created_at: new Date(),
+            updated_at: new Date(),
+          },
+        ]) // order
+        .mockResolvedValueOnce([]) // items
+        .mockResolvedValueOnce([]); // history
+
+      const result = await service.processCheckout(
+        sampleUser,
+        creditCheckoutDto,
+        sampleContext,
+      );
+
+      expect(result.paymentMode).toBe('CREDIT_30_DAYS');
+      expect(result.order.status).toBe('CREDIT_PENDING');
+      expect(result.paymentRedirectUrl).toContain('/orders/');
+      expect(result.paymentRedirectUrl).not.toContain('/payment');
+      expect(result.creditApplication).toBeDefined();
+      expect(result.creditApplication?.status).toBe('PENDING_EVALUATION');
+      expect(mockCreditEligibilityPort.evaluateEligibility).toHaveBeenCalledTimes(1);
+      expect(mockCreditApplicationPort.createApplication).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects checkout when customer is INELIGIBLE for credit', async () => {
+      mockDataSource.query.mockResolvedValueOnce([]); // No existing order
+      mockCreditEligibilityPort.evaluateEligibility.mockResolvedValueOnce({
+        status: 'INELIGIBLE',
+        policyVersion: 'v1.0.0',
+        evaluatedAt: new Date().toISOString(),
+        publicReasonCodes: ['POLICY_CRITERIA_NOT_MET'],
+      });
+
+      await expect(
+        service.processCheckout(sampleUser, creditCheckoutDto, sampleContext),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockQueryRunner.startTransaction).not.toHaveBeenCalled();
+      expect(mockCreditApplicationPort.createApplication).not.toHaveBeenCalled();
+    });
+
+    it('rejects checkout when credit evaluation is INDETERMINATE (service unavailable)', async () => {
+      mockDataSource.query.mockResolvedValueOnce([]); // No existing order
+      mockCreditEligibilityPort.evaluateEligibility.mockResolvedValueOnce({
+        status: 'INDETERMINATE',
+        policyVersion: 'v1.0.0',
+        evaluatedAt: new Date().toISOString(),
+        publicReasonCodes: ['HISTORY_UNAVAILABLE'],
+      });
+
+      await expect(
+        service.processCheckout(sampleUser, creditCheckoutDto, sampleContext),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockQueryRunner.startTransaction).not.toHaveBeenCalled();
+    });
+
+    it('replays existing credit order when idempotency key collides', async () => {
+      mockDataSource.query
+        .mockResolvedValueOnce([
+          {
+            id: 'ord-credit-idem',
+            order_number: 'ORD-CR-IDEM',
+            customer_id: 'cust-123',
+            channel: 'WEB',
+            reservation_id: 'res-idem',
+            total_amount: '250.00',
+            total_currency: 'GTQ',
+            status: 'CREDIT_PENDING',
+            idempotency_key: 'idem-key-100',
+            created_at: new Date(),
+            updated_at: new Date(),
+          },
+        ]) // findExistingCheckoutResult order query
+        .mockResolvedValueOnce([
+          {
+            id: 'ord-credit-idem',
+            order_number: 'ORD-CR-IDEM',
+            customer_id: 'cust-123',
+            channel: 'WEB',
+            reservation_id: 'res-idem',
+            total_amount: '250.00',
+            total_currency: 'GTQ',
+            status: 'CREDIT_PENDING',
+            created_at: new Date(),
+            updated_at: new Date(),
+          },
+        ]) // getOrderDtoById
+        .mockResolvedValueOnce([]) // items
+        .mockResolvedValueOnce([]) // history
+        .mockResolvedValueOnce([]) // deliveries
+        .mockResolvedValueOnce([{ id: 'outbox-cr-1' }]); // outbox jobs
+
+      mockCreditApplicationPort.getApplicationByOrderId.mockResolvedValueOnce({
+        applicationId: 'app-cr-idem',
+        orderId: 'ord-credit-idem',
+        status: 'PENDING_EVALUATION',
+        requestedAmount: { amountMinor: 25000, currency: 'GTQ' },
+        repaymentPeriodDays: 30,
+        createdAt: new Date().toISOString(),
+        publicReasonCodes: [],
+      });
+
+      const result = await service.processCheckout(
+        sampleUser,
+        creditCheckoutDto,
+        sampleContext,
+      );
+
+      expect(result.paymentMode).toBe('CREDIT_30_DAYS');
+      expect(result.order.status).toBe('CREDIT_PENDING');
+      expect(result.creditApplication?.applicationId).toBe('app-cr-idem');
+      expect(mockQueryRunner.startTransaction).not.toHaveBeenCalled();
+    });
+
+    it('switches an order from CREDIT_PENDING to PENDING_PAYMENT via switchToPayklik', async () => {
+      mockDataSource.query
+        .mockResolvedValueOnce([
+          {
+            id: 'ord-to-switch',
+            order_number: 'ORD-SW-1',
+            customer_id: 'cust-123',
+            channel: 'WEB',
+            reservation_id: 'res-1',
+            total_amount: '250.00',
+            total_currency: 'GTQ',
+            status: 'CREDIT_PENDING',
+            created_at: new Date(),
+            updated_at: new Date(),
+          },
+        ]) // getOrderDtoById
+        .mockResolvedValueOnce([]) // items
+        .mockResolvedValueOnce([]); // history
+
+      mockOrdersService.transitionOrderStatus.mockResolvedValueOnce({
+        id: 'ord-to-switch',
+        status: 'PENDING_PAYMENT',
+      });
+
+      const switched = await service.switchToPayklik(
+        'ord-to-switch',
+        sampleUser,
+        sampleContext,
+      );
+
+      expect(switched.status).toBe('PENDING_PAYMENT');
+      expect(mockOrdersService.transitionOrderStatus).toHaveBeenCalledWith(
+        'ord-to-switch',
+        'PENDING_PAYMENT',
+        sampleContext,
+        expect.stringContaining('PayKlik'),
+      );
+    });
+
+    it('rejects switchToPayklik if the order is not in CREDIT_PENDING', async () => {
+      mockDataSource.query
+        .mockResolvedValueOnce([
+          {
+            id: 'ord-already-paid',
+            order_number: 'ORD-PAID-1',
+            customer_id: 'cust-123',
+            channel: 'WEB',
+            reservation_id: 'res-1',
+            total_amount: '250.00',
+            total_currency: 'GTQ',
+            status: 'PAID',
+            created_at: new Date(),
+            updated_at: new Date(),
+          },
+        ]) // getOrderDtoById
+        .mockResolvedValueOnce([]) // items
+        .mockResolvedValueOnce([]); // history
+
+      await expect(
+        service.switchToPayklik('ord-already-paid', sampleUser, sampleContext),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockOrdersService.transitionOrderStatus).not.toHaveBeenCalled();
+    });
+
+    it('evaluates credit eligibility for the current cart', async () => {
+      const eligibility = await service.checkCreditEligibility(sampleUser, 'WEB');
+
+      expect(eligibility.status).toBe('ELIGIBLE');
+      expect(mockCreditEligibilityPort.evaluateEligibility).toHaveBeenCalledTimes(1);
     });
   });
 });

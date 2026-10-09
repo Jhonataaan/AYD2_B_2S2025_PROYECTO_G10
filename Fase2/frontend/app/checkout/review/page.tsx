@@ -7,7 +7,8 @@ import { useCart } from '../../lib/cart-context';
 import { useSession } from '../../features/auth';
 import { apiClient } from '@/app/shared/http/api-client';
 import axios from 'axios';
-import type { CheckoutResultDto, DeliveryDetails } from '../types';
+import type { CheckoutPaymentMode, CheckoutResultDto, DeliveryDetails } from '../types';
+import { PaymentModeSelector } from '../components/payment-mode-selector';
 
 export default function CheckoutReviewPage() {
   const router = useRouter();
@@ -16,6 +17,7 @@ export default function CheckoutReviewPage() {
 
   const [delivery, setDelivery] = useState<DeliveryDetails | null>(null);
   const [reservationId, setReservationId] = useState<string | null>(null);
+  const [paymentMode, setPaymentMode] = useState<CheckoutPaymentMode>('PAYKLIK');
   const [idempotencyKey, setIdempotencyKey] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -100,6 +102,7 @@ export default function CheckoutReviewPage() {
         delivery,
         reservationId: reservationId || undefined,
         channel: 'WEB',
+        paymentMode,
       };
 
       const res = await apiClient.post<CheckoutResultDto>('/checkouts', payload, {
@@ -117,8 +120,12 @@ export default function CheckoutReviewPage() {
       // Actualizar estado del carrito en contexto
       await refreshCart();
 
-      // Redirigir a pasarela de pago / orden creada
-      const redirectUrl = res.data.paymentRedirectUrl || `/orders/${res.data.order.id}/payment`;
+      // Redirigir según modalidad (crédito responde 202 con orden pendiente)
+      const redirectUrl =
+        res.data.paymentRedirectUrl ||
+        (res.data.paymentMode === 'CREDIT_30_DAYS'
+          ? `/orders/${res.data.order.id}`
+          : `/orders/${res.data.order.id}/payment`);
       router.push(redirectUrl);
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
@@ -282,6 +289,15 @@ export default function CheckoutReviewPage() {
               )}
             </div>
           </div>
+
+          {/* Tarjeta de Selección de Modalidad de Pago (PayKlik vs Crédito 30 días) */}
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm">
+            <PaymentModeSelector
+              selectedMode={paymentMode}
+              onSelectMode={setPaymentMode}
+              disabled={isSubmitting}
+            />
+          </div>
         </div>
 
         {/* Columna Derecha: Resumen de Totales y Acción */}
@@ -306,6 +322,27 @@ export default function CheckoutReviewPage() {
               </div>
             </div>
 
+            {/* Modalidad elegida en el resumen */}
+            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3.5 space-y-1 text-xs">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 font-medium">Modalidad:</span>
+                <span className="font-bold text-slate-900">
+                  {paymentMode === 'CREDIT_30_DAYS'
+                    ? 'Crédito a 30 días'
+                    : 'Tarjeta (PayKlik)'}
+                </span>
+              </div>
+              {paymentMode === 'CREDIT_30_DAYS' ? (
+                <p className="text-[11px] text-violet-700 font-medium leading-relaxed">
+                  Compra ahora, paga dentro de 30 días calendario.
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Cobro inmediato a través de pasarela de pago.
+                </p>
+              )}
+            </div>
+
             <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3 text-[11px] text-slate-500 space-y-1">
               <p className="font-semibold text-slate-700">Garantía de Idempotencia</p>
               <p>Tu orden cuenta con un identificador único seguro para evitar cobros dobles si tu conexión se interrumpe.</p>
@@ -318,7 +355,9 @@ export default function CheckoutReviewPage() {
               className={`w-full rounded-xl py-3 px-4 text-xs font-bold uppercase tracking-wider text-white transition shadow-sm ${
                 isSubmitting
                   ? 'bg-slate-400 cursor-not-allowed'
-                  : 'bg-slate-900 hover:bg-slate-800'
+                  : paymentMode === 'CREDIT_30_DAYS'
+                    ? 'bg-violet-800 hover:bg-violet-900'
+                    : 'bg-slate-900 hover:bg-slate-800'
               }`}
             >
               {isSubmitting ? (
@@ -326,6 +365,8 @@ export default function CheckoutReviewPage() {
                   <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
                   Procesando orden...
                 </span>
+              ) : paymentMode === 'CREDIT_30_DAYS' ? (
+                'Solicitar Crédito y Confirmar Pedido'
               ) : (
                 'Confirmar y Proceder al Pago'
               )}

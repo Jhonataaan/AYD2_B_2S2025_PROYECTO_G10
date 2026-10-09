@@ -10,6 +10,7 @@ import { useOrderPayments, usePayableOrder } from '../hooks/use-order-payments';
 import { usePaymentOperationKey } from '../hooks/use-payment-operation-key';
 import { derivePaymentView } from '../lib/payment-view';
 import type { CreatePaymentInput } from '../model/payment.types';
+import { CreditEvaluationPanel } from './credit-evaluation-panel';
 import { PaymentMethodForm } from './payment-method-form';
 import { PaymentResultPanel } from './payment-result-panel';
 import { PaymentStatusBadge } from './payment-status-badge';
@@ -146,7 +147,12 @@ export function PaymentScreen({ orderId }: { orderId: string }) {
           </div>
         </div>
 
-        {view.kind === 'PAYABLE' ? (
+        {view.kind === 'CREDIT_EVALUATION' ? (
+          <CreditEvaluationPanel
+            orderId={orderId}
+            onRefreshOrder={refreshState}
+          />
+        ) : view.kind === 'PAYABLE' ? (
           isClient ? (
             <div className="space-y-5">
               {view.lastRejected && (

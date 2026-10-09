@@ -48,3 +48,21 @@ export interface CreditApplicationResultV1 {
 export interface GetCreditApplicationQueryV1 {
   applicationId: string;
 }
+
+export const CREDIT_APPLICATION_PORT = Symbol('CREDIT_APPLICATION_PORT');
+
+export interface CreditApplicationPort {
+  createApplication(
+    command: CreateCreditApplicationCommandV1,
+  ): Promise<CreditApplicationResultV1>;
+
+  getApplicationByOrderId(
+    orderId: string,
+    customerId: string,
+  ): Promise<CreditApplicationResultV1 | null>;
+
+  getApplicationById(
+    applicationId: string,
+    customerId: string,
+  ): Promise<CreditApplicationResultV1 | null>;
+}

@@ -104,7 +104,22 @@ export function QuickAddProductModal({
               >
                 -
               </button>
-              <span className="w-10 text-center text-sm font-bold text-slate-900">{quantity}</span>
+              <input
+                type="number"
+                min={1}
+                max={999}
+                value={quantity}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  if (!isNaN(val) && val >= 1) {
+                    setQuantity(() => Math.min(999, val));
+                  } else if (e.target.value === '') {
+                    setQuantity(() => 1);
+                  }
+                }}
+                aria-label="Cantidad a agregar"
+                className="h-10 w-16 text-center text-sm font-bold text-slate-900 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-slate-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
               <button
                 type="button"
                 onClick={() => setQuantity((q) => q + 1)}

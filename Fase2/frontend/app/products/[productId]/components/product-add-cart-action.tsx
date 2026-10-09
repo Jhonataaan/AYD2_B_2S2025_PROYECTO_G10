@@ -10,6 +10,7 @@ interface ProductAddCartActionProps {
   cartErrorMessage: string | null;
   onDecreaseQuantity: () => void;
   onIncreaseQuantity: () => void;
+  onChangeQuantity?: (quantity: number) => void;
   onAddToCart: () => void;
 }
 
@@ -20,6 +21,7 @@ export function ProductAddCartAction({
   cartErrorMessage,
   onDecreaseQuantity,
   onIncreaseQuantity,
+  onChangeQuantity,
   onAddToCart,
 }: ProductAddCartActionProps) {
   return (
@@ -50,6 +52,7 @@ export function ProductAddCartAction({
           quantity={quantity}
           onDecrease={onDecreaseQuantity}
           onIncrease={onIncreaseQuantity}
+          onChangeQuantity={onChangeQuantity}
         />
 
         <button

@@ -1,5 +1,6 @@
 import type { Money } from '../common/operation-context.js';
 import type { OrderDto } from './order.contracts.js';
+import type { CreditApplicationResultV1 } from '../credit/credit-application.contracts.js';
 
 export const ORDER_PLACED_JOB_TYPE = 'orders.order-placed.v1';
 
@@ -23,10 +24,13 @@ export interface DeliveryDetailsDto {
   notes?: string;
 }
 
+export type CheckoutPaymentMode = 'PAYKLIK' | 'CREDIT_30_DAYS';
+
 export interface CreateCheckoutDto {
   delivery: DeliveryDetailsDto;
   reservationId?: string;
   channel?: 'WEB' | 'CALL_CENTER';
+  paymentMode?: CheckoutPaymentMode;
 }
 
 export interface CheckoutResultDto {
@@ -34,4 +38,6 @@ export interface CheckoutResultDto {
   delivery: DeliveryDetailsDto;
   paymentRedirectUrl: string;
   outboxMessageId: string | null;
+  paymentMode: CheckoutPaymentMode;
+  creditApplication?: CreditApplicationResultV1 | null;
 }
