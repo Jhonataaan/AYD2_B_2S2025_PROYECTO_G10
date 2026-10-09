@@ -42,6 +42,8 @@ export interface CreditEligibilityResultV1 {
   publicReasonCodes: readonly CreditPublicReasonCode[];
 }
 
+export const CREDIT_ELIGIBILITY_PORT = Symbol('CREDIT_ELIGIBILITY_PORT');
+
 export interface CreditEligibilityPort {
   evaluateEligibility(
     query: CreditEligibilityQueryV1,

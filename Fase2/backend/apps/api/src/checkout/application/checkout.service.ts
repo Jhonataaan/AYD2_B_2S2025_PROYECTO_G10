@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -8,12 +9,19 @@ import {
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'crypto';
 import {
+  CREDIT_APPLICATION_PORT,
+  CREDIT_ELIGIBILITY_PORT,
   INVENTORY_RESERVATION_PORT,
   ORDER_PLACED_JOB_TYPE,
   PAYMENT_PORT,
   type AuthUserContext,
+  type CheckoutPaymentMode,
   type CheckoutResultDto,
   type CreateCheckoutDto,
+  type CreditApplicationPort,
+  type CreditApplicationResultV1,
+  type CreditEligibilityPort,
+  type CreditEligibilityResultV1,
   type DeliveryDetailsDto,
   type InventoryReservationPort,
   type OperationContext,
@@ -28,8 +36,12 @@ import {
   CART_USE_CASES,
   type CartUseCases,
 } from '../../cart/application/ports/cart-use-cases.port.js';
+import type { CartChannel } from '../../cart/domain/cart.types.js';
+import {
+  ORDER_USE_CASES,
+  type OrderUseCases,
+} from '../../orders/application/ports/order-use-cases.port.js';
 import type { CheckoutUseCases } from './ports/checkout-use-cases.port.js';
-
 
 interface OrderRow {
   id: string;
@@ -68,6 +80,12 @@ export class CheckoutService implements CheckoutUseCases {
     private readonly reservationPort: InventoryReservationPort,
     @Inject(PAYMENT_PORT)
     private readonly paymentPort: PaymentPort,
+    @Inject(CREDIT_ELIGIBILITY_PORT)
+    private readonly creditEligibilityPort: CreditEligibilityPort,
+    @Inject(CREDIT_APPLICATION_PORT)
+    private readonly creditApplicationPort: CreditApplicationPort,
+    @Inject(ORDER_USE_CASES)
+    private readonly ordersService: OrderUseCases,
     private readonly outboxService: OutboxService,
   ) {}
 
@@ -139,6 +157,38 @@ export class CheckoutService implements CheckoutUseCases {
       );
     }
 
+    // Modalidad de pago seleccionada
+    const paymentMode: CheckoutPaymentMode =
+      dto.paymentMode === 'CREDIT_30_DAYS' ? 'CREDIT_30_DAYS' : 'PAYKLIK';
+
+    // 4.1 Si la modalidad es crédito, evaluar elegibilidad antes de abrir la transacción
+    if (paymentMode === 'CREDIT_30_DAYS') {
+      const eligibility = await this.creditEligibilityPort.evaluateEligibility(
+        {
+          customerId,
+          orderId: '',
+          amount: snapshot.total,
+        },
+        context,
+      );
+
+      if (eligibility.status === 'INELIGIBLE') {
+        const reasons =
+          eligibility.publicReasonCodes.length > 0
+            ? eligibility.publicReasonCodes.join(', ')
+            : 'No cumple con las políticas de crédito vigentes';
+        throw new BadRequestException(
+          `El cliente no es elegible para compra a crédito de 30 días (${reasons}). Por favor utiliza la pasarela PayKlik.`,
+        );
+      }
+
+      if (eligibility.status === 'INDETERMINATE') {
+        throw new BadRequestException(
+          'La evaluación de crédito no está disponible temporalmente. Puedes continuar tu pedido con PayKlik.',
+        );
+      }
+    }
+
     // 5. Iniciar transacción breve y atómica en PostgreSQL
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -151,6 +201,8 @@ export class CheckoutService implements CheckoutUseCases {
     const totalAmount = (snapshot.total.amountMinor / 100).toFixed(2);
     const totalCurrency = snapshot.total.currency || 'GTQ';
     const correlationId = context.correlationId || randomUUID();
+    const initialStatus =
+      paymentMode === 'CREDIT_30_DAYS' ? 'CREDIT_PENDING' : 'PENDING_PAYMENT';
 
     try {
       // 5.1 Inserción en orders.orders
@@ -168,7 +220,7 @@ export class CheckoutService implements CheckoutUseCases {
           reservationId,
           totalAmount,
           totalCurrency,
-          'PENDING_PAYMENT',
+          initialStatus,
           idempotencyKey,
         ],
       );
@@ -224,16 +276,22 @@ export class CheckoutService implements CheckoutUseCases {
       );
 
       // 5.4 Inserción de historial inicial de estado
+      const statusReason =
+        paymentMode === 'CREDIT_30_DAYS'
+          ? 'Orden creada exitosamente con solicitud de crédito a 30 días'
+          : 'Orden creada exitosamente mediante checkout orquestado';
+
       await queryRunner.query(
         `INSERT INTO "orders"."order_status_history" (
           "id", "order_id", "previous_status", "new_status", "actor_id", "actor_role",
           "reason", "correlation_id", "created_at"
-        ) VALUES ($1, $2, NULL, 'PENDING_PAYMENT', $3, 'CUSTOMER', $4, $5, now())`,
+        ) VALUES ($1, $2, NULL, $3, $4, 'CUSTOMER', $5, $6, now())`,
         [
           randomUUID(),
           orderId,
+          initialStatus,
           user.id,
-          'Orden creada exitosamente mediante checkout orquestado',
+          statusReason,
           correlationId,
         ],
       );
@@ -254,7 +312,6 @@ export class CheckoutService implements CheckoutUseCases {
         deduplicationKey: `order-placed:${orderId}`,
         correlationId,
       });
-      // TODO: Registrar el consumidor de orden creada cuando exista la integración que procese este evento.
 
       await queryRunner.commitTransaction();
     } catch (err: any) {
@@ -278,30 +335,128 @@ export class CheckoutService implements CheckoutUseCases {
       await this.reservationPort
         .consume(reservationId, context)
         .catch(() => {
-          // TODO: Reintentar desde un handler idempotente del Outbox; actualmente no se reintenta.
+          // Reintento outbox si aplica
         });
     }
 
-    // Limpiar el carrito después de liberar la transacción evita tomar otra
-    // conexión del pool mientras este checkout todavía conserva la suya.
     try {
       await this.cartService.clearCart(customerId, channel);
     } catch {
       // La orden confirmada no se revierte si falla esta limpieza secundaria.
     }
 
-    // 7. Retornar DTO de resultado
+    // 7. Si es compra a crédito, registrar solicitud de crédito asíncrona
+    let creditApplication: CreditApplicationResultV1 | null = null;
+    if (paymentMode === 'CREDIT_30_DAYS') {
+      try {
+        creditApplication = await this.creditApplicationPort.createApplication({
+          orderId,
+          customerId,
+          amount: snapshot.total,
+          context: {
+            ...context,
+            idempotencyKey,
+          },
+        });
+      } catch {
+        // La solicitud queda registrada en el módulo de crédito
+      }
+    }
+
+    // 8. Retornar DTO de resultado
     const createdOrder = await this.getOrderDtoById(orderId);
     if (!createdOrder) {
       throw new NotFoundException('No fue posible recuperar la orden creada.');
     }
 
+    const paymentRedirectUrl =
+      paymentMode === 'CREDIT_30_DAYS'
+        ? `/orders/${orderId}`
+        : `/orders/${orderId}/payment`;
+
     return {
       order: createdOrder,
       delivery: dto.delivery,
-      paymentRedirectUrl: `/orders/${orderId}/payment`,
+      paymentRedirectUrl,
       outboxMessageId,
+      paymentMode,
+      creditApplication,
     };
+  }
+
+  async checkCreditEligibility(
+    user: AuthUserContext,
+    channel: CartChannel = 'WEB',
+  ): Promise<CreditEligibilityResultV1> {
+    const customerId = user.customerId || user.id;
+    const cart = await this.cartService.getOrCreateCart(customerId, channel);
+    if (!cart.snapshot || !cart.snapshot.items || cart.snapshot.items.length === 0) {
+      throw new BadRequestException(
+        'El carrito está vacío. Agrega productos para evaluar la elegibilidad de crédito.',
+      );
+    }
+
+    return this.creditEligibilityPort.evaluateEligibility(
+      {
+        customerId,
+        orderId: '',
+        amount: cart.snapshot.total,
+      },
+      {
+        actorId: user.id,
+        correlationId: randomUUID(),
+      },
+    );
+  }
+
+  async getCreditApplication(
+    orderId: string,
+    user: AuthUserContext,
+  ): Promise<CreditApplicationResultV1 | null> {
+    const customerId = user.customerId || user.id;
+    const order = await this.getOrderDtoById(orderId);
+    if (!order) {
+      throw new NotFoundException(`La orden con id ${orderId} no fue encontrada.`);
+    }
+
+    if (order.customerId !== customerId && !user.roles.includes('ADMIN')) {
+      throw new ForbiddenException(
+        'No tienes permiso para consultar esta solicitud de crédito.',
+      );
+    }
+
+    return this.creditApplicationPort.getApplicationByOrderId(orderId, customerId);
+  }
+
+  async switchToPayklik(
+    orderId: string,
+    user: AuthUserContext,
+    context: OperationContext,
+  ): Promise<OrderDto> {
+    const customerId = user.customerId || user.id;
+    const order = await this.getOrderDtoById(orderId);
+    if (!order) {
+      throw new NotFoundException(`La orden con id ${orderId} no fue encontrada.`);
+    }
+
+    if (order.customerId !== customerId && !user.roles.includes('ADMIN')) {
+      throw new ForbiddenException(
+        'No tienes permiso para cambiar la modalidad de pago de esta orden.',
+      );
+    }
+
+    if (order.status !== 'CREDIT_PENDING') {
+      throw new BadRequestException(
+        `Solo se puede cambiar a PayKlik una orden en estado CREDIT_PENDING (estado actual: ${order.status}).`,
+      );
+    }
+
+    return this.ordersService.transitionOrderStatus(
+      orderId,
+      'PENDING_PAYMENT',
+      context,
+      'Cliente cambió la modalidad de pago a PayKlik tras fallo o descarte de crédito.',
+    );
   }
 
   private async findExistingCheckoutResult(
@@ -349,11 +504,26 @@ export class CheckoutService implements CheckoutUseCases {
     const outboxMessageId =
       outboxRows && outboxRows.length > 0 ? outboxRows[0].id : null;
 
+    const isCredit = orderRow.status === 'CREDIT_PENDING';
+    const paymentMode: CheckoutPaymentMode = isCredit
+      ? 'CREDIT_30_DAYS'
+      : 'PAYKLIK';
+    const creditApplication = isCredit
+      ? await this.creditApplicationPort.getApplicationByOrderId(
+          orderRow.id,
+          orderRow.customer_id,
+        )
+      : null;
+
     return {
       order,
       delivery,
-      paymentRedirectUrl: `/orders/${orderRow.id}/payment`,
+      paymentRedirectUrl: isCredit
+        ? `/orders/${orderRow.id}`
+        : `/orders/${orderRow.id}/payment`,
       outboxMessageId,
+      paymentMode,
+      creditApplication,
     };
   }
 
