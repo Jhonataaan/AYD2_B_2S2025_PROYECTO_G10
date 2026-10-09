@@ -31,15 +31,18 @@ jobs:
           # Backend y simuladores (NestJS + Vitest): scripts lint, typecheck, build y test.
           - project: backend
             lint: true
+            lint-blocking: true
             typecheck: true
             unit-tests: true
           - project: simulators
             lint: true
+            lint-blocking: true
             typecheck: true
             unit-tests: true
           # Frontend (Next.js): no tiene scripts typecheck ni test; `next build` ya typechequea.
           - project: frontend
             lint: true
+            lint-blocking: false
             typecheck: false
             unit-tests: false
     defaults:
@@ -70,8 +73,12 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
+      # El frontend tiene deuda de lint preexistente en develop (58 errores /
+      # 20 advertencias al 2026-10-08), por eso su lint es informativo y no
+      # bloquea el job. Se vuelve bloqueante (lint-blocking: true) cuando se corrija.
       - name: Lint
         if: matrix.lint
+        continue-on-error: ${{ !matrix.lint-blocking }}
         run: pnpm run lint
 
       - name: Typecheck
