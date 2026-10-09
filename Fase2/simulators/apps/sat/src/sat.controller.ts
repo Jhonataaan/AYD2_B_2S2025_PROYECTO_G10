@@ -21,7 +21,10 @@ export class SatController {
 
   // --- Endpoints de Monitoreo y Administracion ---
 
-  @Get(["health", "health/live", "health/ready"])
+  // Solo /health: devuelve el estado detallado (uptime, escenario y facturas)
+  // que consume el proxy de la API. /health/live y /health/ready los atiende
+  // SimulatorCoreModule con el contrato compartido de los simuladores.
+  @Get("health")
   getHealth() {
     return this.satService.getHealth();
   }
