@@ -72,6 +72,93 @@ pnpm typecheck
 
 Resultado observado: 4 pruebas de contrato pasan, Oxlint informa 0 advertencias/errores y `pnpm typecheck` finaliza correctamente. Estas verificaciones no prueban integración ERP/PostgreSQL, reglas de negocio, Docker o despliegue. No se ejecutaron dichas pruebas.
 
+
+
+## Mapeo de Fuentes, Semántica y Contrato de Historial ERP (SGO3-7)
+
+En cumplimiento de la revisión pendiente de fuentes y señales para la evaluación de crédito en checkout ("Compra ahora, paga en 30 días"), se formaliza la especificación técnica de integración con el ERP-Core heredado.
+
+### 1. Matriz de Fuentes y Mapeo Semántico
+
+| Bloque / Señal | Origen / Fuente de verdad | Representación técnica | Ventana temporal | Tratamiento de ausencia / indisponibilidad |
+| :--- | :--- | :--- | :--- | :--- |
+| **Purchases** (`orderCount`, `totalAmount`) | **ERP-Core** | `CreditHistoryPurchasesV1` (`amountMinor`, `currency: 'GTQ'`) | Ventana fija de 6 meses (`HISTORY_PERIOD`) | Si el cliente no existe en ERP: `status: 'NO_HISTORY'`. No se interpreta como buen/mal comprador. |
+| **Payments** (`dueCount`, `paidOnTimeCount`, `paidLateCount`, `unpaidCount`) | **ERP-Core** (Módulo facturas/cuentas por cobrar) | `CreditHistoryPaymentsV1` | Ventana fija de 6 meses (`HISTORY_PERIOD`) | Si no hay registros de pago: `status: 'NO_HISTORY'`. |
+| **Returns** (`returnCount`, `returnedAmount`) | **ERP-Core** (Devoluciones históricas) | `CreditHistoryReturnsV1` (`amountMinor`, `currency: 'GTQ'`) | Ventana fija de 6 meses (`HISTORY_PERIOD`) | Si no hay devoluciones: `status: 'NO_HISTORY'`. |
+| **Incidents** (`incidentCount`) | **SGO-Logic** (Tabla local de incidencias de Fase 2) | `CreditHistoryIncidentsV1` | Ventana activa local | Se resuelve directamente en la plataforma SGO; no se solicita al ERP. Ausencia de incidentes reporta `incidentCount: 0` con `status: 'AVAILABLE'`. |
+
+---
+
+### 2. Contrato de Integración HTTP (ERP-Core Simulator)
+
+* **Ruta de consulta:** `GET /customers/:customerId/credit-history`
+* **Método:** `GET` (idempotente y de solo lectura)
+* **Headers requeridos:** `x-correlation-id` (opcional, para trazabilidad con `OperationContext`)
+
+#### Ejemplo de respuesta exitosa (`200 OK` — Cliente con historial):
+```json
+{
+  "customerId": "customer-fixture-001",
+  "hasHistory": true,
+  "observedAt": "2026-10-01T12:00:00.000Z",
+  "period": {
+    "from": "2026-04-01T00:00:00.000Z",
+    "to": "2026-10-01T00:00:00.000Z"
+  },
+  "purchases": {
+    "orderCount": 4,
+    "totalAmount": { "amountMinor": 120000, "currency": "GTQ" }
+  },
+  "payments": {
+    "dueCount": 4,
+    "paidOnTimeCount": 3,
+    "paidLateCount": 1,
+    "unpaidCount": 0
+  },
+  "returns": {
+    "returnCount": 1,
+    "returnedAmount": { "amountMinor": 10000, "currency": "GTQ" }
+  }
+}
+
+```
+
+#### Ejemplo de cliente nuevo (`200 OK` — Sin historial previo):
+
+```json
+{
+  "customerId": "customer-fixture-no-history",
+  "hasHistory": false,
+  "observedAt": "2026-10-01T12:00:00.000Z",
+  "period": {
+    "from": "2026-04-01T00:00:00.000Z",
+    "to": "2026-10-01T00:00:00.000Z"
+  }
+}
+
+```
+
+---
+
+### 3. Fixtures Deterministas para Desarrollo Paralelo
+
+Ubicados en `Fase2/backend/libs/contracts/test-support/credit/erp-simulator-credit.fixtures.ts`:
+
+* **`customer-fixture-001` (Elegible):** Historial con 4 órdenes (1,200.00 GTQ), 3 pagos a tiempo, 1 atraso menor y 1 devolución. Permite probar evaluación favorable.
+* **`customer-fixture-no-history` (Sin Historial):** Cliente reconocido en SGO pero sin antecedentes en ERP (`hasHistory: false`). Valida la política neutral para usuarios nuevos.
+* **`customer-fixture-risky` (Mal Comportamiento):** Registro con múltiples pagos vencidos (`unpaidCount: 2`) y tasa elevada de devoluciones. Permite validar el rechazo financiero por política.
+* **`customer-fixture-500` (Falla de Servidor):** Fuerza respuesta `HTTP 500 Internal Server Error` en el simulador para validar degradación elegante.
+* **`customer-fixture-timeout` (Latencia / Timeout):** El simulador aplica una demora superior a 3500 ms para probar la cancelación por timeout (límite configurado en 3000 ms).
+
+---
+
+### 4. Decisiones de Diseño y Límites de Seguridad
+
+1. **Consulta bajo demanda vs. Read Model:** Se adopta la consulta directa vía `GET` sincronizado bajo demanda con timeout estricto (3000 ms). Se descarta sincronización por réplica de base de datos en esta fase debido a que el ERP es un sistema externo simulado y la tasa de checkout actual no justifica duplicar almacenamiento local.
+2. **Aislamiento transaccional:** La llamada HTTP al ERP en el adaptador se realiza **fuera de transacciones abiertas de PostgreSQL**. Si el ERP se degrada o experimenta latencia, no se retienen bloqueos de conexión en la base de datos de órdenes.
+3. **Seguridad y privacidad:** Este payload es de uso interno del backend (`SGO-Logic`). El DTO expuesto hacia el frontend en el checkout solo recibe la decisión (`ELIGIBLE`, `INELIGIBLE`) y códigos públicos generales; ningún detalle crudo del ERP ni saldos del cliente se transmiten al navegador.
+
+
 ## Pendientes para cierre completo de SGO3-6
 
 1. Recibir revisión de contratos de Jaqueline (fuentes/semántica de señales), Edison (requisitos de evaluación/solicitud) y Salvatierra (pedido/checkout), y acordar versión compatible sin fijar valores de política no aprobados.
