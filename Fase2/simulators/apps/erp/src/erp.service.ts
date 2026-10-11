@@ -53,6 +53,62 @@ export class ErpService {
   private readonly idempotencyIndex: Map<string, string> = new Map();
   private readonly checksumIndex: Map<string, string> = new Map();
 
+  // Fixtures de clientes para consulta de historial crediticio
+  private readonly customerCreditHistory: Map<string, any> = new Map([
+    [
+      'customer-fixture-001',
+      {
+        customerId: 'customer-fixture-001',
+        hasHistory: true,
+        observedAt: '2026-10-01T12:00:00.000Z',
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 4,
+          totalAmount: { amountMinor: 120000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 4,
+          paidOnTimeCount: 3,
+          paidLateCount: 1,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 1,
+          returnedAmount: { amountMinor: 10000, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
+      'customer-fixture-risky',
+      {
+        customerId: 'customer-fixture-risky',
+        hasHistory: true,
+        observedAt: '2026-10-01T12:00:00.000Z',
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 5,
+          totalAmount: { amountMinor: 350000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 6,
+          paidOnTimeCount: 1,
+          paidLateCount: 3,
+          unpaidCount: 2,
+        },
+        returns: {
+          returnCount: 3,
+          returnedAmount: { amountMinor: 80000, currency: 'GTQ' },
+        },
+      },
+    ],
+  ]);
+
   getHealth() {
     return {
       status: "ok",
@@ -312,4 +368,47 @@ export class ErpService {
 
     return record;
   }
+
+  //Consulta el historial crediticio de un cliente
+  async getCustomerCreditHistory(customerId: string) {
+    // 1. Simulacion de errores configurados en __admin/scenario
+    if (this.scenario === 'HTTP_500' || customerId === 'customer-fixture-500') {
+      throw new InternalServerErrorException({
+        statusCode: 500,
+        message: 'ERP AS/400 database connection error (simulated)',
+      });
+    }
+
+    if (this.scenario === 'FAIL_FIRST_N') {
+      if (this.currentFailCount < this.failFirstNCount) {
+        this.currentFailCount++;
+        throw new InternalServerErrorException({
+          statusCode: 500,
+          message: `Simulated intermittent failure (${this.currentFailCount}/${this.failFirstNCount})`,
+        });
+      }
+    }
+
+    if (customerId === 'customer-fixture-timeout') {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+    }
+
+    // 2. Consulta de cliente con historial
+    const record = this.customerCreditHistory.get(customerId);
+    if (record) {
+      return record;
+    }
+
+    // 3. Cliente sin historial 
+    return {
+      customerId,
+      hasHistory: false,
+      observedAt: new Date().toISOString(),
+      period: {
+        from: '2026-04-01T00:00:00.000Z',
+        to: '2026-10-01T00:00:00.000Z',
+      },
+    };
+  }
+
 }
