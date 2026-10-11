@@ -69,11 +69,17 @@ test('rechaza una confirmación distinta del hostname (incluido YES)', () => {
   }
 });
 
-test('rechaza destinos marcados como producción', () => {
-  for (const marker of ['production', 'PROD', 'prd', 'producción']) {
-    const problems = problemsOf({ ...base, LOAD_TARGET_ENV: marker });
-    assert.equal(problems.length, 1);
-    assert.match(problems[0], /marcado como producción/);
+test('acepta solo los entornos de la lista blanca, sin distinguir mayúsculas', () => {
+  for (const value of ['local', 'dev', 'staging', 'test', ' STAGING ']) {
+    assert.equal(assertSafeTarget({ ...base, LOAD_TARGET_ENV: value }).targetEnv, value.trim().toLowerCase());
+  }
+});
+
+test('rechaza producción y cualquier entorno fuera de la lista blanca', () => {
+  for (const value of ['production', 'PROD', 'prd', 'producción', 'live', 'ci', 'qa', 'local2', 'dev,prod']) {
+    const problems = problemsOf({ ...base, LOAD_TARGET_ENV: value });
+    assert.equal(problems.length, 1, value);
+    assert.match(problems[0], /no está permitido: usa local, dev, staging, test/);
   }
 });
 

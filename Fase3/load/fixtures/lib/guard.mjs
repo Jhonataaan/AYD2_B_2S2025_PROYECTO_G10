@@ -7,8 +7,8 @@
  *     (coincidencia exacta, sin comodines).
  *   - LOAD_TEST_CONFIRM: debe ser exactamente el hostname destino, para que la
  *     confirmación no se pueda reutilizar contra otro entorno.
- *   - LOAD_TARGET_ENV: tipo de entorno declarado (local, ci, staging, test...).
- *     Se rechaza cualquier entorno marcado como producción.
+ *   - LOAD_TARGET_ENV: tipo de entorno declarado. Lista blanca: local, dev,
+ *     staging o test. Cualquier otro valor (incluida producción) se rechaza.
  * Si además se usa una base remota, su host también debe estar en la lista.
  *
  * Es un módulo puro (sin efectos): recibe las variables y lanza GuardError con
@@ -26,8 +26,8 @@ export class GuardError extends Error {
   }
 }
 
-// Valores de LOAD_TARGET_ENV que se consideran producción.
-const PRODUCTION_MARKERS = new Set(['production', 'prod', 'prd', 'produccion', 'producción', 'live']);
+// Únicos valores de LOAD_TARGET_ENV aceptados: entornos no productivos.
+export const ALLOWED_TARGET_ENVS = Object.freeze(['local', 'dev', 'staging', 'test']);
 
 /** Normaliza un hostname: minúsculas, sin corchetes de IPv6 ni punto final. */
 export function normalizeHost(host) {
@@ -97,9 +97,12 @@ export function assertSafeTarget(env = process.env, { extraHosts = [] } = {}) {
 
   const targetEnv = String(env.LOAD_TARGET_ENV ?? '').trim().toLowerCase();
   if (!targetEnv) {
-    problems.push('Falta LOAD_TARGET_ENV: declara el tipo de entorno (local, ci, staging o test).');
-  } else if (PRODUCTION_MARKERS.has(targetEnv)) {
-    problems.push(`LOAD_TARGET_ENV="${targetEnv}" está marcado como producción: el harness de carga no se ejecuta contra producción.`);
+    problems.push(`Falta LOAD_TARGET_ENV: declara el tipo de entorno (${ALLOWED_TARGET_ENVS.join(', ')}).`);
+  } else if (!ALLOWED_TARGET_ENVS.includes(targetEnv)) {
+    problems.push(
+      `LOAD_TARGET_ENV="${targetEnv}" no está permitido: usa ${ALLOWED_TARGET_ENVS.join(', ')}. `
+      + 'El harness de carga no se ejecuta contra producción ni contra entornos no declarados.',
+    );
   }
 
   if (problems.length > 0) throw new GuardError(problems);
