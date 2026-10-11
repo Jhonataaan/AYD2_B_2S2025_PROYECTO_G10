@@ -153,6 +153,8 @@ services:
         condition: service_healthy
       messaging:
         condition: service_healthy
+      erp:
+        condition: service_healthy
     networks:
       - internal
     restart: 'no'
