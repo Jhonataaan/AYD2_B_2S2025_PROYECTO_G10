@@ -1,0 +1,94 @@
+/**
+ * Manifest JSON por corrida: registro de lo planeado y de lo creado, para que
+ * cleanup pueda deshacerlo aunque prepare falle a medias.
+ *
+ * Nunca contiene secretos: ni contraseñas, ni tokens, ni hashes. Antes de cada
+ * escritura se revisa el contenido (assertNoSecrets) y se escribe de forma
+ * atómica (archivo temporal + rename) para no dejar un JSON truncado.
+ */
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { assertRunId } from './plan.mjs';
+
+const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
+export const DEFAULT_RUNS_DIR = path.resolve(LIB_DIR, '..', '..', 'runs');
+
+// Claves que no pueden aparecer en el manifest, y formatos de hash/token conocidos.
+const FORBIDDEN_KEYS = /pass(word)?|hash|secret|token|authorization|cookie|database_?url/i;
+const FORBIDDEN_VALUES = [/\$argon2/i, /\$2[aby]\$\d\d\$/, /^eyJ[\w-]+\.[\w-]+\./, /postgres(ql)?:\/\/[^\s@]+:[^\s@]+@/i];
+
+export class ManifestError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ManifestError';
+  }
+}
+
+export function runsDir(env = process.env) {
+  return env.LOAD_RUNS_DIR ? path.resolve(env.LOAD_RUNS_DIR) : DEFAULT_RUNS_DIR;
+}
+
+export function manifestPath(runId, env = process.env) {
+  return path.join(runsDir(env), assertRunId(runId), 'manifest.json');
+}
+
+/**
+ * Lanza ManifestError si encuentra claves o valores sensibles, o alguno de los
+ * valores secretos indicados (por ejemplo, contraseñas leídas del entorno).
+ */
+export function assertNoSecrets(manifest, secretValues = []) {
+  const secrets = secretValues.filter((value) => typeof value === 'string' && value.length >= 4);
+  const problems = [];
+  const visit = (value, where) => {
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => visit(item, `${where}[${index}]`));
+    } else if (value !== null && typeof value === 'object') {
+      for (const [key, child] of Object.entries(value)) {
+        if (FORBIDDEN_KEYS.test(key)) problems.push(`clave sensible "${where}.${key}"`);
+        visit(child, `${where}.${key}`);
+      }
+    } else if (typeof value === 'string') {
+      if (FORBIDDEN_VALUES.some((pattern) => pattern.test(value))) problems.push(`valor con formato de secreto en ${where}`);
+      if (secrets.some((secret) => value.includes(secret))) problems.push(`valor secreto en ${where}`);
+    }
+  };
+  visit(manifest, '$');
+  if (problems.length > 0) {
+    throw new ManifestError(`El manifest contendría datos sensibles: ${problems.join('; ')}.`);
+  }
+}
+
+/** Reemplaza formatos de secreto y los valores secretos indicados por "[omitido]". */
+export function redact(text, secretValues = []) {
+  let result = String(text);
+  for (const secret of secretValues.filter((value) => typeof value === 'string' && value.length >= 4)) {
+    result = result.split(secret).join('[omitido]');
+  }
+  return result
+    .replace(/\$argon2[^\s,)'"]*/gi, '[omitido]')
+    .replace(/\$2[aby]\$\d\d\$[^\s,)'"]*/g, '[omitido]')
+    .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, '[omitido]')
+    .replace(/(postgres(?:ql)?:\/\/)[^\s@/]+@/gi, '$1[credenciales omitidas]@');
+}
+
+export function writeManifest(manifest, { env = process.env, secretValues = [] } = {}) {
+  assertNoSecrets(manifest, secretValues);
+  const file = manifestPath(manifest.runId, env);
+  mkdirSync(path.dirname(file), { recursive: true });
+  const next = { ...manifest, updatedAt: new Date().toISOString() };
+  const temporary = `${file}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`, { encoding: 'utf8' });
+  renameSync(temporary, file);
+  return next;
+}
+
+export function manifestExists(runId, env = process.env) {
+  return existsSync(manifestPath(runId, env));
+}
+
+export function readManifest(runId, env = process.env) {
+  const file = manifestPath(runId, env);
+  if (!existsSync(file)) throw new ManifestError(`No existe el manifest de la corrida ${runId} (${file}).`);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}

@@ -162,6 +162,20 @@ export function buildInvocation(env = process.env) {
   throw new DbError(`LOAD_DB_MODE="${mode}" no es válido: usa compose o url.`);
 }
 
+/**
+ * Quita de un error de PostgreSQL lo que puede traer datos de filas: las líneas
+ * "DETAIL: Failing row contains (...)" / "Key (...)=(...)" y cualquier hash.
+ * Así un fallo al insertar usuarios no expone el hash copiado.
+ */
+export function redactSqlError(text) {
+  return String(text)
+    .split(/\r?\n/)
+    .map((line) => (/^\s*DETAIL:/.test(line) ? '  DETAIL: [omitido por seguridad]' : line))
+    .join('\n')
+    .replace(/\$argon2[^\s,)'"]*/gi, '[hash omitido]')
+    .replace(/\$2[aby]\$\d\d\$[^\s,)'"]*/g, '[hash omitido]');
+}
+
 function run(invocation, sqlText, params) {
   const result = spawnSync(invocation.command, [...invocation.args, ...PSQL_OPTIONS, ...paramArgs(params)], {
     cwd: invocation.cwd,
@@ -181,7 +195,7 @@ function run(invocation, sqlText, params) {
     throw new DbError(`No se pudo ejecutar SQL (${invocation.describe}): ${result.error.message}`);
   }
   if (result.status !== 0) {
-    const detail = (result.stderr || '').trim().slice(0, 2000);
+    const detail = redactSqlError(result.stderr || '').trim().slice(0, 2000);
     throw new DbError(`SQL falló (${invocation.describe}), código ${result.status}: ${detail}`);
   }
   return result.stdout;
