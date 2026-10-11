@@ -29,3 +29,6 @@ export * from './orders/checkout.contracts.js';
 export * from './incidents/incident.contracts.js';
 export * from './fiscal/index.js';
 export * from './credit/index.js';
+
+
+export * from './erp/erp-credit-history.port.js';
