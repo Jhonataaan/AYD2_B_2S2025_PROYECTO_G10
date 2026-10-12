@@ -14,7 +14,7 @@ async function bootstrap(): Promise<void> {
     await context.get(InventorySeedService).run();
   } catch (error) {
     logger.error(
-      'Falló la carga local de inventario.',
+      'Falló la carga de inventario.',
       error instanceof Error ? error.stack : String(error),
     );
     process.exitCode = 1;
