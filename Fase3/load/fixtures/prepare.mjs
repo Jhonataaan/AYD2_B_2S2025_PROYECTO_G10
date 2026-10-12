@@ -16,8 +16,9 @@
  *      Idempotency-Key determinista: reintentarlo no duplica unidades.
  *
  * El manifest se escribe antes de cada paso (lo planeado) y después (lo
- * creado). Si algo falla, queda con status "failed" y lo necesario para que
- * cleanup.mjs deshaga la corrida.
+ * creado). Si algo falla, se desactivan de inmediato los SKU/productos ya
+ * creados (best-effort) y el manifest queda con status "failed" y lo necesario
+ * para que cleanup.mjs complete la limpieza.
  *
  * Variables: las de la salvaguarda (TARGET_URL, LOAD_ALLOWED_HOSTS,
  * LOAD_TEST_CONFIRM, LOAD_TARGET_ENV), las de lib/db.mjs, y además:
@@ -32,6 +33,7 @@ import { createDb, DbError } from './lib/db.mjs';
 import { createApi, ApiError } from './lib/api.mjs';
 import { buildPlan, normalizeOptions, PlanError } from './lib/plan.mjs';
 import { manifestExists, manifestPath, ManifestError, redact, writeManifest } from './lib/manifest.mjs';
+import { deactivateRunFixtures } from './lib/cleanup-core.mjs';
 
 const env = process.env;
 
@@ -252,11 +254,21 @@ async function main() {
     const failed = manifest.steps.at(-1);
     if (failed?.status === 'started') failed.status = 'failed';
     const message = redact(error.message, secretValues);
+    // Best-effort: que los productos de una corrida fallida no queden visibles.
+    // Si esto también falla, se registra y se sigue: el error que se propaga es el original.
+    let failureCleanup;
     try {
-      save({ status: 'failed', error: { step: failed?.name ?? null, message } });
+      failureCleanup = deactivateRunFixtures(db, plan.runId);
+      console.error(`  SKU desactivados tras el fallo: ${failureCleanup.skus.deactivated}; productos: ${failureCleanup.products.deactivated}`);
+    } catch (cleanupError) {
+      failureCleanup = { error: redact(cleanupError.message, secretValues) };
+      console.error(`  No se pudieron desactivar los SKU tras el fallo: ${failureCleanup.error}`);
+    }
+    try {
+      save({ status: 'failed', error: { step: failed?.name ?? null, message }, failureCleanup });
     } catch {
       // Si el mensaje aún no pasara la revisión, se guarda sin él: lo importante es lo creado.
-      save({ status: 'failed', error: { step: failed?.name ?? null, message: '[omitido: el mensaje no pasó la revisión de secretos]' } });
+      save({ status: 'failed', error: { step: failed?.name ?? null, message: '[omitido: el mensaje no pasó la revisión de secretos]' }, failureCleanup: { omitted: true } });
     }
     console.error(`Corrida ${plan.runId} falló en "${failed?.name}". Manifest parcial: ${manifestPath(plan.runId, env)}`);
     console.error(`Para deshacer lo creado: node Fase3/load/fixtures/cleanup.mjs --run-id ${plan.runId}`);

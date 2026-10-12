@@ -72,9 +72,10 @@ export function redact(text, secretValues = []) {
     .replace(/(postgres(?:ql)?:\/\/)[^\s@/]+@/gi, '$1[credenciales omitidas]@');
 }
 
-export function writeManifest(manifest, { env = process.env, secretValues = [] } = {}) {
+/** `file` permite escribir en una ruta explícita (cleanup --manifest); por defecto, runs/<runId>/. */
+export function writeManifest(manifest, { env = process.env, secretValues = [], file: target } = {}) {
   assertNoSecrets(manifest, secretValues);
-  const file = manifestPath(manifest.runId, env);
+  const file = target ? path.resolve(target) : manifestPath(manifest.runId, env);
   mkdirSync(path.dirname(file), { recursive: true });
   const next = { ...manifest, updatedAt: new Date().toISOString() };
   const temporary = `${file}.tmp`;
@@ -87,8 +88,8 @@ export function manifestExists(runId, env = process.env) {
   return existsSync(manifestPath(runId, env));
 }
 
-export function readManifest(runId, env = process.env) {
-  const file = manifestPath(runId, env);
+export function readManifest(runId, env = process.env, { file: source } = {}) {
+  const file = source ? path.resolve(source) : manifestPath(runId, env);
   if (!existsSync(file)) throw new ManifestError(`No existe el manifest de la corrida ${runId} (${file}).`);
   return JSON.parse(readFileSync(file, 'utf8'));
 }

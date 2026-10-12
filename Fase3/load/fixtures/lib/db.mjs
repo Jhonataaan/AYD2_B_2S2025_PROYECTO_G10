@@ -206,6 +206,10 @@ function run(invocation, sqlText, params) {
  *   - query(sql, params): una sola sentencia SELECT, o INSERT/UPDATE/DELETE con
  *     RETURNING; devuelve las filas como objetos (vía json_agg, conserva NULL y tipos JSON).
  *   - exec(sql, params): script sin resultado, en una sola transacción.
+ *   - scriptJson(sql, params): script en una sola transacción cuya última
+ *     sentencia devuelve un único valor jsonb (una línea); se devuelve ya
+ *     parseado. Sirve para sentencias con CTE que modifican datos y para
+ *     bloqueos previos (SELECT ... FOR UPDATE), cuya salida se descarta.
  */
 export function createDb(env = process.env) {
   const invocation = buildInvocation(env);
@@ -229,6 +233,15 @@ export function createDb(env = process.env) {
     },
     exec(sqlText, params = {}) {
       run(invocation, `${String(sqlText).trim()}\n`, params);
+    },
+    scriptJson(sqlText, params = {}) {
+      const out = run(invocation, `${String(sqlText).trim()}\n`, params);
+      const last = out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).at(-1);
+      try {
+        return JSON.parse(last);
+      } catch {
+        throw new DbError(`Respuesta SQL inesperada (${invocation.describe}): la última línea no es JSON.`);
+      }
     },
   };
 }
