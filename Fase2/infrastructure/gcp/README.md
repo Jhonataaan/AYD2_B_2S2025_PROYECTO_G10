@@ -186,3 +186,24 @@ tiempo de ejecución, por lo que no necesita recompilarse por entorno.
 
 No se utiliza `latest` como referencia de promoción. Cada release debe señalar un
 digest o una etiqueta derivada de un commit probado.
+
+## Evidencia de staging (12/10/2026)
+
+- API y frontend respondieron HTTP 200; el proxy del frontend entregó
+  `/api/health/ready` desde la API sin URL fijada durante el build.
+- El job `sgo-smoke-simulators-staging-h9bvf` obtuvo tokens OIDC y recibió
+  HTTP 200 de los seis simuladores. Sus políticas IAM no incluyen `allUsers`.
+- El job `sgo-smoke-payklik-staging-h6mln` consultó el listado de pagos usando
+  simultáneamente OIDC y la clave de PayKlik desde Secret Manager; recibió
+  HTTP 200 y el contrato esperado. Es una prueba de integración de lectura,
+  **no** una compra completa ni una prueba de pagos con caída y reintentos.
+- Se creó una revisión de prueba de la API y otra del frontend; ambas
+  respondieron HTTP 200 y se restauró el 100 % del tráfico a las revisiones
+  estables `sgo-api-staging-00002-p8j` y `sgo-frontend-staging-00001-2fs`.
+  No se probó rollback del worker ni del estado en memoria de los simuladores.
+
+La revisión inicial de la API no adjuntaba OIDC. No debe usarse como objetivo
+de rollback mientras los simuladores exijan IAM: el rollback seguro debe
+apuntar a una revisión compatible. La prueba anterior valida el mecanismo de
+tráfico, no declara listo el release ni sustituye una prueba end-to-end de
+checkout y notificaciones.
