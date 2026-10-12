@@ -102,6 +102,8 @@ try {
     "-e",
     `MESSAGING_BASE_URL=http://${messagingAlias}:3000`,
     "-e",
+    "RUN_CREDIT_NOTIFICATIONS_E2E=true",
+    "-e",
     "CREDIT_BROWSER_BRIDGE_DIR=/bridge",
     "-v",
     volume(bridge, "/bridge"),
