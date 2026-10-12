@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { SessionBootstrap } from './features/auth';
+import { NotificationRealtime } from './features/notifications/components/notification-realtime';
 import { CartProvider } from './lib/cart-context';
 import { QueryProvider } from './shared/query/query-provider';
 import { AppShell } from './ui/app-shell';
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full bg-slate-50 text-slate-950">
         <QueryProvider>
           <SessionBootstrap>
+            <NotificationRealtime />
             <CartProvider>
               <AppShell>{children}</AppShell>
             </CartProvider>

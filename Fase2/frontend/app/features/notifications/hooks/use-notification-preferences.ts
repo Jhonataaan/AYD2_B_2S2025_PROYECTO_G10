@@ -7,21 +7,33 @@ import {
   updateNotificationPreferences,
 } from '../api/notifications.api';
 import type { NotificationPreferencesInput } from '../model/notifications.types';
-
-const PREFERENCES_QUERY_KEY = ['notifications', 'preferences'];
+import { useSession } from '../../auth/session/hooks/use-session';
 
 export function useNotificationPreferences() {
   const queryClient = useQueryClient();
+  const { user, isAuthenticated } = useSession();
+  const preferencesQueryKey = [
+    'notifications',
+    'preferences',
+    user?.id ?? null,
+  ];
   const query = useQuery({
-    queryKey: PREFERENCES_QUERY_KEY,
+    queryKey: preferencesQueryKey,
     queryFn: fetchNotificationPreferences,
+    enabled: isAuthenticated && Boolean(user?.roles.includes('CLIENT')),
   });
 
   const mutation = useMutation({
+    onMutate: () => ({ userId: user?.id }),
     mutationFn: (preferences: NotificationPreferencesInput) =>
       updateNotificationPreferences(preferences),
-    onSuccess: (preferences) => {
-      queryClient.setQueryData(PREFERENCES_QUERY_KEY, preferences);
+    onSuccess: (preferences, _input, context) => {
+      if (context?.userId) {
+        queryClient.setQueryData(
+          ['notifications', 'preferences', context.userId],
+          preferences,
+        );
+      }
     },
   });
 
