@@ -1,4 +1,4 @@
-﻿import {
+import {
   Body,
   Controller,
   Get,
@@ -109,5 +109,13 @@ export class ErpController {
   @Get("customers/:customerId/credit-history")
   async getCustomerCreditHistory(@Param("customerId") customerId: string) {
     return this.erpService.getCustomerCreditHistory(customerId);
+  }
+
+  @Post("customers/:customerId/record-sale")
+  async recordSale(
+    @Param("customerId") customerId: string,
+    @Body() body?: any
+  ) {
+    return this.erpService.recordCustomerSale(customerId, body);
   }
 }
