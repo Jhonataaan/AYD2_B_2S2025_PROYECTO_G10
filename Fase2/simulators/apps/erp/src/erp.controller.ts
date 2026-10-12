@@ -1,4 +1,4 @@
-﻿import {
+import {
   Body,
   Controller,
   Get,
@@ -102,5 +102,21 @@ export class ErpController {
       `attachment; filename="erp-export-${record.importId}.${extension}"`
     );
     res.send(record.rawContent);
+  }
+
+  // --- Consulta de Historial Crediticio ---
+
+  @Get("customers/:customerId/credit-history")
+  async getCustomerCreditHistory(@Param("customerId") customerId: string) {
+    return this.erpService.getCustomerCreditHistory(customerId);
+  }
+
+  @Post("customers/:customerId/record-sale")
+  async recordSale(
+    @Param("customerId") customerId: string,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Body() body?: unknown
+  ) {
+    return this.erpService.recordCustomerSale(customerId, body, idempotencyKey);
   }
 }

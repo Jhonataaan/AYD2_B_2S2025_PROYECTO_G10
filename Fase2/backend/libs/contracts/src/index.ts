@@ -22,9 +22,14 @@ export * from './logistics/shipments.contracts.js';
 export * from './notifications/notification.port.js';
 export * from './notifications/notification.contracts.js';
 export * from './erp/erp-export.port.js';
+export * from './erp/erp-sale.contracts.js';
 export * from './pos-simulator/pos-simulator.contracts.js';
 export * from './pos-simulator/pos-delivery.contracts.js';
 export * from './orders/order.contracts.js';
 export * from './orders/checkout.contracts.js';
 export * from './incidents/incident.contracts.js';
 export * from './fiscal/index.js';
+export * from './credit/index.js';
+
+
+export * from './erp/erp-credit-history.port.js';

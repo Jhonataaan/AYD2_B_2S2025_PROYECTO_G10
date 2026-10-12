@@ -26,7 +26,11 @@ export function useProductSelection(product: ProductDetail | null) {
   };
 
   const handleIncreaseQuantity = () => {
-    setQuantity((q) => q + 1);
+    setQuantity((q) => Math.min(999, q + 1));
+  };
+
+  const handleSetQuantity = (val: number) => {
+    setQuantity(Math.max(1, Math.min(999, Math.floor(val) || 1)));
   };
 
   const handleAddToCart = async () => {
@@ -67,6 +71,7 @@ export function useProductSelection(product: ProductDetail | null) {
     handleSelectSku,
     handleDecreaseQuantity,
     handleIncreaseQuantity,
+    handleSetQuantity,
     handleAddToCart,
   };
 }

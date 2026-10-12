@@ -1,0 +1,1075 @@
+{
+  "title": "SGO2-30: carga 8x, observabilidad y fallas",
+  "runId": "20260924054947e8b557",
+  "startedAt": "2026-09-24T05:49:47.662Z",
+  "finishedAt": "2026-09-24T05:51:45.615Z",
+  "durationSeconds": 118,
+  "config": {
+    "baseUrl": "http://localhost:8080/api",
+    "baselineVUs": 25,
+    "loadVUs": 200,
+    "contentionClients": 100,
+    "contentionUnits": 10,
+    "clientSetupLogin": {
+      "concurrency": 1,
+      "login": {
+        "count": 200,
+        "p50Ms": 42.8,
+        "p95Ms": 50.5,
+        "p99Ms": 100.7,
+        "maxMs": 122.1
+      }
+    },
+    "throughputFixture": {
+      "skuCode": "SGO230-checkout-5E85ED74",
+      "seededUnits": 400
+    },
+    "contentionFixture": {
+      "skuCode": "SGO230-stock-D46213BB",
+      "seededUnits": 10
+    },
+    "rampUpMs": 0,
+    "requestTimeoutMs": 20000,
+    "locationId": "STORE-01",
+    "passwordConfigured": true
+  },
+  "host": {
+    "operatingSystem": "Docker Desktop",
+    "cpuCount": 8,
+    "totalMemoryGiB": 5.61,
+    "nodeVersion": "v24.13.1"
+  },
+  "phases": [
+    {
+      "phase": "baseline-25",
+      "elapsedSeconds": 2.59,
+      "requests": 200,
+      "requestsPerSecond": 77.22,
+      "failedRequests": 0,
+      "requestErrorRate": 0,
+      "endpoints": {
+        "authSession": {
+          "count": 25,
+          "p50Ms": 161.8,
+          "p95Ms": 444.2,
+          "p99Ms": 526.2,
+          "maxMs": 526.2
+        },
+        "catalog": {
+          "count": 25,
+          "p50Ms": 187,
+          "p95Ms": 293.5,
+          "p99Ms": 519,
+          "maxMs": 519
+        },
+        "cart": {
+          "count": 50,
+          "p50Ms": 189.8,
+          "p95Ms": 326.2,
+          "p99Ms": 499,
+          "maxMs": 499
+        },
+        "checkout": {
+          "count": 25,
+          "p50Ms": 627.2,
+          "p95Ms": 1290.7,
+          "p99Ms": 1409.6,
+          "maxMs": 1409.6
+        },
+        "payment": {
+          "count": 25,
+          "p50Ms": 400.8,
+          "p95Ms": 614.3,
+          "p99Ms": 690.4,
+          "maxMs": 690.4
+        },
+        "orderStatus": {
+          "count": 25,
+          "p50Ms": 75.5,
+          "p95Ms": 100.5,
+          "p99Ms": 109.4,
+          "maxMs": 109.4
+        },
+        "orderPayments": {
+          "count": 25,
+          "p50Ms": 71.3,
+          "p95Ms": 111.3,
+          "p99Ms": 111.6,
+          "maxMs": 111.6
+        }
+      },
+      "virtualClients": 25,
+      "rampUpMs": 0,
+      "completedOrders": 25,
+      "reservedOrders": 0,
+      "stockConflicts": 0,
+      "flowFailures": 0,
+      "duplicateApprovedCharges": 0,
+      "sampleFailures": [],
+      "resources": {
+        "api-2": {
+          "samples": 2,
+          "maxCpuPercent": 0.06,
+          "peakMemory": {
+            "value": 105.5,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "api": {
+          "samples": 2,
+          "maxCpuPercent": 0.06,
+          "peakMemory": {
+            "value": 109.6,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "nginx": {
+          "samples": 2,
+          "maxCpuPercent": 0.09,
+          "peakMemory": {
+            "value": 3.918,
+            "unit": "MiB",
+            "limit": "128MiB"
+          }
+        },
+        "worker": {
+          "samples": 2,
+          "maxCpuPercent": 0.18,
+          "peakMemory": {
+            "value": 57.5,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "postgres": {
+          "samples": 4,
+          "maxCpuPercent": 3.43,
+          "peakMemory": {
+            "value": 93.09,
+            "unit": "MiB",
+            "limit": "1GiB"
+          }
+        }
+      }
+    },
+    {
+      "phase": "carga-8x-200",
+      "elapsedSeconds": 12.7,
+      "requests": 1600,
+      "requestsPerSecond": 125.98,
+      "failedRequests": 0,
+      "requestErrorRate": 0,
+      "endpoints": {
+        "authSession": {
+          "count": 200,
+          "p50Ms": 697,
+          "p95Ms": 911.7,
+          "p99Ms": 942.5,
+          "maxMs": 951.3
+        },
+        "catalog": {
+          "count": 200,
+          "p50Ms": 484,
+          "p95Ms": 536.7,
+          "p99Ms": 573.4,
+          "maxMs": 582.3
+        },
+        "cart": {
+          "count": 400,
+          "p50Ms": 738,
+          "p95Ms": 1173.8,
+          "p99Ms": 1203.5,
+          "maxMs": 1266.1
+        },
+        "checkout": {
+          "count": 200,
+          "p50Ms": 3937.6,
+          "p95Ms": 4755.1,
+          "p99Ms": 4969.8,
+          "maxMs": 5080.9
+        },
+        "payment": {
+          "count": 200,
+          "p50Ms": 3319,
+          "p95Ms": 5011.1,
+          "p99Ms": 5108.4,
+          "maxMs": 5123.6
+        },
+        "orderStatus": {
+          "count": 200,
+          "p50Ms": 488.4,
+          "p95Ms": 854.3,
+          "p99Ms": 1084.3,
+          "maxMs": 1096.9
+        },
+        "orderPayments": {
+          "count": 200,
+          "p50Ms": 515,
+          "p95Ms": 1795.7,
+          "p99Ms": 1882.4,
+          "maxMs": 1904.4
+        }
+      },
+      "virtualClients": 200,
+      "rampUpMs": 0,
+      "completedOrders": 200,
+      "reservedOrders": 0,
+      "stockConflicts": 0,
+      "flowFailures": 0,
+      "duplicateApprovedCharges": 0,
+      "sampleFailures": [],
+      "resources": {
+        "api-2": {
+          "samples": 22,
+          "maxCpuPercent": 100.95,
+          "peakMemory": {
+            "value": 125.4,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "api": {
+          "samples": 22,
+          "maxCpuPercent": 99.27,
+          "peakMemory": {
+            "value": 127.8,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "nginx": {
+          "samples": 22,
+          "maxCpuPercent": 17.41,
+          "peakMemory": {
+            "value": 8.391,
+            "unit": "MiB",
+            "limit": "128MiB"
+          }
+        },
+        "worker": {
+          "samples": 22,
+          "maxCpuPercent": 30.61,
+          "peakMemory": {
+            "value": 74.48,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "postgres": {
+          "samples": 44,
+          "maxCpuPercent": 108.12,
+          "peakMemory": {
+            "value": 132.1,
+            "unit": "MiB",
+            "limit": "1GiB"
+          }
+        }
+      }
+    },
+    {
+      "phase": "una-replica-api-25",
+      "elapsedSeconds": 6.84,
+      "requests": 200,
+      "requestsPerSecond": 29.23,
+      "failedRequests": 0,
+      "requestErrorRate": 0,
+      "endpoints": {
+        "authSession": {
+          "count": 25,
+          "p50Ms": 114.8,
+          "p95Ms": 5086.3,
+          "p99Ms": 5088.6,
+          "maxMs": 5088.6
+        },
+        "catalog": {
+          "count": 25,
+          "p50Ms": 102.8,
+          "p95Ms": 5105.5,
+          "p99Ms": 5109.3,
+          "maxMs": 5109.3
+        },
+        "cart": {
+          "count": 50,
+          "p50Ms": 181,
+          "p95Ms": 5119.1,
+          "p99Ms": 5179.2,
+          "maxMs": 5179.2
+        },
+        "checkout": {
+          "count": 25,
+          "p50Ms": 675.2,
+          "p95Ms": 785.6,
+          "p99Ms": 5577.1,
+          "maxMs": 5577.1
+        },
+        "payment": {
+          "count": 25,
+          "p50Ms": 381.1,
+          "p95Ms": 487.1,
+          "p99Ms": 5632.7,
+          "maxMs": 5632.7
+        },
+        "orderStatus": {
+          "count": 25,
+          "p50Ms": 48.4,
+          "p95Ms": 59.8,
+          "p99Ms": 59.9,
+          "maxMs": 59.9
+        },
+        "orderPayments": {
+          "count": 25,
+          "p50Ms": 59.5,
+          "p95Ms": 107.6,
+          "p99Ms": 138.9,
+          "maxMs": 138.9
+        }
+      },
+      "virtualClients": 25,
+      "rampUpMs": 0,
+      "completedOrders": 25,
+      "reservedOrders": 0,
+      "stockConflicts": 0,
+      "flowFailures": 0,
+      "duplicateApprovedCharges": 0,
+      "sampleFailures": [],
+      "resources": {
+        "api": {
+          "samples": 10,
+          "maxCpuPercent": 48.39,
+          "peakMemory": {
+            "value": 127,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "nginx": {
+          "samples": 10,
+          "maxCpuPercent": 9.42,
+          "peakMemory": {
+            "value": 4.844,
+            "unit": "MiB",
+            "limit": "128MiB"
+          }
+        },
+        "worker": {
+          "samples": 10,
+          "maxCpuPercent": 70.29,
+          "peakMemory": {
+            "value": 94.27,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "postgres": {
+          "samples": 20,
+          "maxCpuPercent": 80.17,
+          "peakMemory": {
+            "value": 106,
+            "unit": "MiB",
+            "limit": "1GiB"
+          }
+        }
+      }
+    },
+    {
+      "phase": "payklik-timeout_after_processing",
+      "elapsedSeconds": 2,
+      "requests": 40,
+      "requestsPerSecond": 19.98,
+      "failedRequests": 0,
+      "requestErrorRate": 0,
+      "endpoints": {
+        "authSession": {
+          "count": 5,
+          "p50Ms": 48.7,
+          "p95Ms": 124.2,
+          "p99Ms": 124.2,
+          "maxMs": 124.2
+        },
+        "catalog": {
+          "count": 5,
+          "p50Ms": 52.6,
+          "p95Ms": 77.7,
+          "p99Ms": 77.7,
+          "maxMs": 77.7
+        },
+        "cart": {
+          "count": 10,
+          "p50Ms": 20.4,
+          "p95Ms": 67.8,
+          "p99Ms": 67.8,
+          "maxMs": 67.8
+        },
+        "checkout": {
+          "count": 5,
+          "p50Ms": 202.2,
+          "p95Ms": 262.9,
+          "p99Ms": 262.9,
+          "maxMs": 262.9
+        },
+        "payment": {
+          "count": 5,
+          "p50Ms": 1555.8,
+          "p95Ms": 1645.9,
+          "p99Ms": 1645.9,
+          "maxMs": 1645.9
+        },
+        "orderStatus": {
+          "count": 5,
+          "p50Ms": 6.5,
+          "p95Ms": 9.3,
+          "p99Ms": 9.3,
+          "maxMs": 9.3
+        },
+        "orderPayments": {
+          "count": 5,
+          "p50Ms": 7,
+          "p95Ms": 11.5,
+          "p99Ms": 11.5,
+          "maxMs": 11.5
+        }
+      },
+      "virtualClients": 5,
+      "rampUpMs": 0,
+      "completedOrders": 0,
+      "reservedOrders": 0,
+      "stockConflicts": 0,
+      "flowFailures": 0,
+      "duplicateApprovedCharges": 0,
+      "sampleFailures": [],
+      "resources": {
+        "api-2": {
+          "samples": 1,
+          "maxCpuPercent": 0.02,
+          "peakMemory": {
+            "value": 99.93,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "api": {
+          "samples": 1,
+          "maxCpuPercent": 0.15,
+          "peakMemory": {
+            "value": 130.1,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "nginx": {
+          "samples": 1,
+          "maxCpuPercent": 0.1,
+          "peakMemory": {
+            "value": 3.809,
+            "unit": "MiB",
+            "limit": "128MiB"
+          }
+        },
+        "worker": {
+          "samples": 1,
+          "maxCpuPercent": 0.25,
+          "peakMemory": {
+            "value": 95.06,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "postgres": {
+          "samples": 2,
+          "maxCpuPercent": 0.74,
+          "peakMemory": {
+            "value": 78.45,
+            "unit": "MiB",
+            "limit": "5.613GiB"
+          }
+        }
+      }
+    },
+    {
+      "phase": "payklik-timeout_before_processing",
+      "elapsedSeconds": 5.37,
+      "requests": 40,
+      "requestsPerSecond": 7.45,
+      "failedRequests": 0,
+      "requestErrorRate": 0,
+      "endpoints": {
+        "authSession": {
+          "count": 5,
+          "p50Ms": 16.1,
+          "p95Ms": 23.8,
+          "p99Ms": 23.8,
+          "maxMs": 23.8
+        },
+        "catalog": {
+          "count": 5,
+          "p50Ms": 7.6,
+          "p95Ms": 20.9,
+          "p99Ms": 20.9,
+          "maxMs": 20.9
+        },
+        "cart": {
+          "count": 10,
+          "p50Ms": 24.6,
+          "p95Ms": 62,
+          "p99Ms": 62,
+          "maxMs": 62
+        },
+        "checkout": {
+          "count": 5,
+          "p50Ms": 135.9,
+          "p95Ms": 206,
+          "p99Ms": 206,
+          "maxMs": 206
+        },
+        "payment": {
+          "count": 5,
+          "p50Ms": 5056.5,
+          "p95Ms": 5112.8,
+          "p99Ms": 5112.8,
+          "maxMs": 5112.8
+        },
+        "orderStatus": {
+          "count": 5,
+          "p50Ms": 12.4,
+          "p95Ms": 39.2,
+          "p99Ms": 39.2,
+          "maxMs": 39.2
+        },
+        "orderPayments": {
+          "count": 5,
+          "p50Ms": 13.7,
+          "p95Ms": 14.8,
+          "p99Ms": 14.8,
+          "maxMs": 14.8
+        }
+      },
+      "virtualClients": 5,
+      "rampUpMs": 0,
+      "completedOrders": 0,
+      "reservedOrders": 0,
+      "stockConflicts": 0,
+      "flowFailures": 0,
+      "duplicateApprovedCharges": 0,
+      "sampleFailures": [],
+      "resources": {
+        "api-2": {
+          "samples": 8,
+          "maxCpuPercent": 0.08,
+          "peakMemory": {
+            "value": 101.4,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "api": {
+          "samples": 8,
+          "maxCpuPercent": 2.05,
+          "peakMemory": {
+            "value": 130.3,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "nginx": {
+          "samples": 8,
+          "maxCpuPercent": 0.1,
+          "peakMemory": {
+            "value": 4.059,
+            "unit": "MiB",
+            "limit": "128MiB"
+          }
+        },
+        "worker": {
+          "samples": 8,
+          "maxCpuPercent": 1.39,
+          "peakMemory": {
+            "value": 95.74,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "postgres": {
+          "samples": 16,
+          "maxCpuPercent": 3.22,
+          "peakMemory": {
+            "value": 101.6,
+            "unit": "MiB",
+            "limit": "1GiB"
+          }
+        }
+      }
+    },
+    {
+      "phase": "contencion-100-clientes-10-unidades",
+      "elapsedSeconds": 4.21,
+      "requests": 500,
+      "requestsPerSecond": 118.76,
+      "failedRequests": 0,
+      "requestErrorRate": 0,
+      "endpoints": {
+        "authSession": {
+          "count": 100,
+          "p50Ms": 582.1,
+          "p95Ms": 1464.1,
+          "p99Ms": 1527.2,
+          "maxMs": 1547.8
+        },
+        "catalog": {
+          "count": 100,
+          "p50Ms": 560.7,
+          "p95Ms": 1299,
+          "p99Ms": 1409.3,
+          "maxMs": 1442.5
+        },
+        "cart": {
+          "count": 200,
+          "p50Ms": 769.1,
+          "p95Ms": 1890.1,
+          "p99Ms": 1953.4,
+          "maxMs": 1993.1
+        },
+        "checkout": {
+          "count": 100,
+          "p50Ms": 561.2,
+          "p95Ms": 2046.4,
+          "p99Ms": 2639.4,
+          "maxMs": 2669.2
+        }
+      },
+      "virtualClients": 100,
+      "rampUpMs": 0,
+      "completedOrders": 0,
+      "reservedOrders": 10,
+      "stockConflicts": 90,
+      "flowFailures": 0,
+      "duplicateApprovedCharges": 0,
+      "sampleFailures": [],
+      "resources": {
+        "api-2": {
+          "samples": 5,
+          "maxCpuPercent": 104.84,
+          "peakMemory": {
+            "value": 105.5,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "api": {
+          "samples": 5,
+          "maxCpuPercent": 96.43,
+          "peakMemory": {
+            "value": 130.7,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "nginx": {
+          "samples": 5,
+          "maxCpuPercent": 15.39,
+          "peakMemory": {
+            "value": 5.957,
+            "unit": "MiB",
+            "limit": "128MiB"
+          }
+        },
+        "worker": {
+          "samples": 5,
+          "maxCpuPercent": 2.05,
+          "peakMemory": {
+            "value": 95.6,
+            "unit": "MiB",
+            "limit": "768MiB"
+          }
+        },
+        "postgres": {
+          "samples": 10,
+          "maxCpuPercent": 108.89,
+          "peakMemory": {
+            "value": 97.23,
+            "unit": "MiB",
+            "limit": "1GiB"
+          }
+        }
+      },
+      "stockBefore": {
+        "physical": 10,
+        "reserved": 0,
+        "available": 10
+      },
+      "stockAfter": {
+        "physical": 10,
+        "reserved": 10,
+        "available": 0
+      },
+      "noSobreventa": true
+    }
+  ],
+  "measurements": {
+    "postgresConnections": 2,
+    "postgresIdleInTransaction": 0,
+    "baselineDatabase": {
+      "connections": 31,
+      "idleInTransaction": 0
+    },
+    "baselineApiReadiness": 200,
+    "outboxSql": {
+      "active": 538,
+      "deadLetter": 0,
+      "maxAttempts": 1,
+      "oldestPendingSeconds": 477
+    },
+    "outboxPanel": {
+      "pendingCount": 538,
+      "retryScheduledCount": 0,
+      "deadLetterCount": 0,
+      "oldestActiveJobCreatedAt": "2026-09-24T05:43:44.179Z",
+      "asOf": "2026-09-24T05:51:45.000Z"
+    },
+    "circuitBreaker": {
+      "available": false,
+      "reason": "No hay un componente/endpoint de circuit breaker en la implementación actual; se prueban los escenarios de PayKlik, pero no se reporta un estado que el sistema no expone."
+    },
+    "testStock": {
+      "physical": 140,
+      "reserved": 0,
+      "available": 140
+    },
+    "correlationSamples": [
+      {
+        "phase": "baseline-25",
+        "orderId": "bd84455c-d70b-41b8-97f6-d818caf012d7",
+        "correlationId": "f30b1693-e25d-4c2e-a3bb-6c6445152903",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "baseline-25",
+        "orderId": "604b86b4-3896-4279-84fa-c3ff214ffd85",
+        "correlationId": "121df27e-9d4a-47b5-92d4-3d7497eaee1d",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "baseline-25",
+        "orderId": "a50082c6-5948-4ca3-ad91-1480cfe3a1f7",
+        "correlationId": "b0af42f2-1cb8-41ae-ae31-6cbd9757f79f",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "baseline-25",
+        "orderId": "93c6fd9a-8559-46fd-b029-18066bfff8a1",
+        "correlationId": "1865f0e8-0bfd-42f4-b32d-73444af34b1a",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "baseline-25",
+        "orderId": "294b0f68-8b76-4a84-a131-cdad4d296d1f",
+        "correlationId": "f2d6d20c-5f53-4c26-a774-4d3fb0417b80",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "baseline-25",
+        "orderId": "b817acca-09b0-42d8-99a5-fb9797b07f50",
+        "correlationId": "016a7db7-70c7-4d2d-a6b9-82b19ca6520e",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "baseline-25",
+        "orderId": "64bf3420-a5ce-46e7-959c-b9b69dc01da8",
+        "correlationId": "71ca68bd-b43d-4b67-9238-810649b0b268",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "baseline-25",
+        "orderId": "fc4f7e23-3dd8-4f75-8849-dd73066858ff",
+        "correlationId": "27c060a7-d44d-485e-9544-3f170f08768f",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "baseline-25",
+        "orderId": "7d283646-7c12-44c1-a498-363f4ecf6b04",
+        "correlationId": "a7e13ecf-5daf-4f38-9ba1-a48c1a3ce739",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "baseline-25",
+        "orderId": "306ac11e-5a5f-4bf1-ab91-b4986f09aef2",
+        "correlationId": "c15ddf67-c059-4b3d-8890-85a527e3e5ea",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "0342f089-28fe-4de3-91cd-edce16509841",
+        "correlationId": "f1b5f123-21ed-498f-bcf1-ebc9f1c24519",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "e88ecce7-a743-486b-8fa7-ea95b3594fd2",
+        "correlationId": "80e6fe57-bd09-4d94-8b3b-b1a2546b200a",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "399e9186-deed-43ad-bc81-2463d03ecbfc",
+        "correlationId": "3b9e79cc-3695-4655-959f-4547af782fc7",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "8f266bcc-f28f-4cd2-8927-1ab06b473b67",
+        "correlationId": "e34575aa-5f77-4988-891f-5082338e5fef",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "362d3f10-640a-4804-a04d-78df60e6d325",
+        "correlationId": "58966a3b-b214-4191-bc2f-490d023cbf6c",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "7cab338a-d3ba-4d04-8767-efc9bf26fd1b",
+        "correlationId": "086035c1-2954-4d92-bf41-07e2392e2a60",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "323fb242-f5e4-4410-9c17-a23c281362d1",
+        "correlationId": "576e5925-60cd-4b05-87ff-ed855a35e706",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "27632708-135c-4ea3-98ea-4f64d959d0fd",
+        "correlationId": "f95c38b6-0cd8-4160-b6db-5e25b221e054",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "8e6dfefa-3b63-4055-b252-8d8f0da96ae0",
+        "correlationId": "c391962e-979a-47bc-8599-faffbd53653d",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "carga-8x-200",
+        "orderId": "9b1a68ff-f4a8-413b-a99b-55924502c2b2",
+        "correlationId": "095dd671-2226-49da-be8a-fda92eb289df",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "ddf0b018-0e85-41a0-b9f9-0fb9458c9cb4",
+        "correlationId": "a5f91282-b4e3-43e1-90ee-0f99a076949a",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "cb74cc02-c43e-40c3-97f5-d0f5572ef522",
+        "correlationId": "62ca2c8d-1348-4376-9d3b-a9d819b04d40",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "96578357-c0f8-47de-97c9-f0e697c5727c",
+        "correlationId": "48e774ee-da7c-4554-a4e7-ab96efc42b77",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "6539d86f-3d2d-4aa7-9a1e-938bfb91e916",
+        "correlationId": "cd4a1842-c1a0-4486-bed1-27a06431fef5",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "70c8bdee-1bdc-437c-90db-8b38dd8959fc",
+        "correlationId": "8c5612bf-3297-477f-9302-86df9eca19a4",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "87f9d363-3b7c-485f-a3e4-a8c3a99f2d0b",
+        "correlationId": "f04ce158-426d-4438-9f36-f9eba69df6a0",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "48c63252-a729-4224-84f2-004b0c5ad10d",
+        "correlationId": "13c65405-be51-44f9-ac85-12e9048f8ebd",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "41d38dcf-1f62-49d9-bfc5-3417d6eb1608",
+        "correlationId": "d08cd02f-79df-4834-81d6-7e989ce1f2a9",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "19c47576-5fe3-4dcc-950d-62d670c70ddd",
+        "correlationId": "49a6d6d9-a721-4e51-9295-a4be30b5bbd9",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "una-replica-api-25",
+        "orderId": "b6621c7b-6912-49f1-b436-18a2bbf19b13",
+        "correlationId": "a3c8b011-285a-46fa-a35c-00ea465dc3fd",
+        "status": "PAID",
+        "paymentStatus": "APPROVED",
+        "approvedCharges": 1
+      },
+      {
+        "phase": "payklik-timeout_after_processing",
+        "orderId": "f18d6c7a-9a71-4a4f-8d6c-81705e97d132",
+        "correlationId": "6272aa7d-7b52-4e39-9562-69022a4619d7",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      },
+      {
+        "phase": "payklik-timeout_after_processing",
+        "orderId": "b4cef6d0-a4dc-4a6a-a3ec-ce363ddf1776",
+        "correlationId": "0b630d77-6fa5-4af9-a79a-9338c1b3bebe",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      },
+      {
+        "phase": "payklik-timeout_after_processing",
+        "orderId": "ed764b28-3598-47f2-b97c-36b7f14b63e8",
+        "correlationId": "b23d1efc-1ee4-4238-9ce1-db051a083d8c",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      },
+      {
+        "phase": "payklik-timeout_after_processing",
+        "orderId": "4e4df0b7-519c-4fca-ba77-e35de4d827f8",
+        "correlationId": "b627c5bc-e797-4c2b-a481-39dbe2dd44b7",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      },
+      {
+        "phase": "payklik-timeout_after_processing",
+        "orderId": "5da0a906-ae50-4bcb-af65-02fdcecaf4a0",
+        "correlationId": "ca56c6a2-5af4-4cff-aa5f-ebde9eb0c2bd",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      },
+      {
+        "phase": "payklik-timeout_before_processing",
+        "orderId": "b2d20089-9bff-4714-a9ba-64aa08cdc34f",
+        "correlationId": "e75adfcf-8cd6-459e-96ef-630d03046227",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      },
+      {
+        "phase": "payklik-timeout_before_processing",
+        "orderId": "ca500e93-3860-4df9-bd9d-75d90cc2016a",
+        "correlationId": "892f6252-4746-4326-8f87-69517b765e50",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      },
+      {
+        "phase": "payklik-timeout_before_processing",
+        "orderId": "109e6066-034e-45d4-884d-986276c0fa34",
+        "correlationId": "2f13f7dd-0801-487a-b8a5-b46387c666bc",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      },
+      {
+        "phase": "payklik-timeout_before_processing",
+        "orderId": "d82151ca-bcd9-48d2-bd67-e00e0acac4fc",
+        "correlationId": "2f52a910-b620-4377-9449-ba3628b989e9",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      },
+      {
+        "phase": "payklik-timeout_before_processing",
+        "orderId": "76086397-336e-4130-84f3-c27b3ecd80e5",
+        "correlationId": "310745ca-5f62-44f7-b8b9-0773abb51efd",
+        "status": "PENDING_PAYMENT",
+        "paymentStatus": "UNKNOWN",
+        "approvedCharges": 0
+      }
+    ]
+  },
+  "checks": {
+    "baselineFlowsHealthy": true,
+    "checkoutP95Under5s": true,
+    "orderStatusP95Under1s": true,
+    "noDuplicateApprovedCharges": true,
+    "noStockOversell": true,
+    "noIdleTransactions": true,
+    "api2Restored": true,
+    "orderCorrelationRecorded": true
+  },
+  "failures": [],
+  "exitCode": 0,
+  "headline": "Se cumplieron los umbrales automatizados."
+}

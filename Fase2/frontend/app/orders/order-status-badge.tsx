@@ -18,6 +18,12 @@ const STATUS_CONFIG: Record<
     text: 'text-amber-800',
     border: 'border-amber-200',
   },
+  CREDIT_PENDING: {
+    label: 'Evaluación de crédito pendiente',
+    bg: 'bg-violet-50',
+    text: 'text-violet-800',
+    border: 'border-violet-200',
+  },
   PAYMENT_UNKNOWN: {
     label: 'Pago en verificación',
     bg: 'bg-orange-50',

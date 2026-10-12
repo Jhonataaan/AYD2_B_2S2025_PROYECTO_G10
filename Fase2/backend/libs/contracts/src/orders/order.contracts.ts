@@ -2,6 +2,7 @@ import type { Money } from '../common/operation-context.js';
 
 export type OrderStatus =
   | 'PENDING_PAYMENT'
+  | 'CREDIT_PENDING'
   | 'PAYMENT_UNKNOWN'
   | 'PAID'
   | 'PENDING_FISCAL'

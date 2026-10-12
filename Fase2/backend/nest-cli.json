@@ -55,6 +55,15 @@
         "tsConfigPath": "apps/identity-seed/tsconfig.app.json"
       }
     },
+    "inventory-seed": {
+      "type": "application",
+      "root": "apps/identity-seed",
+      "entryFile": "inventory-main",
+      "sourceRoot": "apps/identity-seed/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/identity-seed/tsconfig.app.json"
+      }
+    },
     "migrate": {
       "type": "application",
       "root": "apps/migrate",
@@ -71,6 +80,15 @@
       "sourceRoot": "libs/notifications/src",
       "compilerOptions": {
         "tsConfigPath": "libs/notifications/tsconfig.lib.json"
+      }
+    },
+    "credit": {
+      "type": "library",
+      "root": "libs/credit",
+      "entryFile": "index",
+      "sourceRoot": "libs/credit/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/credit/tsconfig.lib.json"
       }
     },
     "payments": {

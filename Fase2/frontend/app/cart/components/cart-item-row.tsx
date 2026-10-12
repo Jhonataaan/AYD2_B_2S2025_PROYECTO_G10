@@ -19,6 +19,7 @@ export function CartItemRow({
   isUpdating,
 }: CartItemRowProps) {
   const [isRowBusy, setIsRowBusy] = useState(false);
+  const [typedQty, setTypedQty] = useState<string | null>(null);
 
   const handleDecrease = async () => {
     if (item.quantity <= 1) {
@@ -113,19 +114,41 @@ export function CartItemRow({
             disabled={isRowBusy || isUpdating}
             onClick={handleDecrease}
             aria-label="Disminuir cantidad"
-            className="flex h-8 w-8 items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg disabled:opacity-30"
+            className="flex h-8 w-8 items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg disabled:opacity-30 transition"
           >
             -
           </button>
-          <span className="w-7 text-center text-xs font-bold text-slate-900">
-            {item.quantity}
-          </span>
+          <input
+            type="number"
+            min={1}
+            max={999}
+            disabled={isRowBusy || isUpdating}
+            value={typedQty !== null ? typedQty : item.quantity}
+            onChange={(e) => setTypedQty(e.target.value)}
+            onBlur={async () => {
+              if (typedQty === null) return;
+              const parsed = parseInt(typedQty, 10);
+              setTypedQty(null);
+              if (!isNaN(parsed) && parsed >= 1 && parsed !== item.quantity) {
+                setIsRowBusy(true);
+                await onUpdateQuantity(item.skuCode || item.skuId, Math.min(999, parsed));
+                setIsRowBusy(false);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.currentTarget.blur();
+              }
+            }}
+            aria-label="Cantidad en el carrito"
+            className="w-10 text-center text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-violet-500 rounded py-0.5 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          />
           <button
             type="button"
             disabled={isRowBusy || isUpdating}
             onClick={handleIncrease}
             aria-label="Aumentar cantidad"
-            className="flex h-8 w-8 items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg disabled:opacity-30"
+            className="flex h-8 w-8 items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg disabled:opacity-30 transition"
           >
             +
           </button>

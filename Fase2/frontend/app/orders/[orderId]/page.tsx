@@ -157,6 +157,31 @@ export default function OrderDetailPage({ params }: PageProps) {
         </div>
       </div>
 
+      {/* Alerta de Crédito a 30 días pendiente */}
+      {order.status === 'CREDIT_PENDING' && (
+        <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-5 mb-6 text-xs text-violet-950 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider bg-violet-200 text-violet-900 px-2 py-0.5 rounded">
+                Crédito a 30 Días
+              </span>
+              <h3 className="font-bold text-sm text-violet-950">
+                Solicitud de crédito en evaluación
+              </h3>
+            </div>
+            <p className="text-violet-800 leading-relaxed max-w-2xl">
+              Esta orden fue registrada bajo la modalidad de compra ahora y paga en 30 días. Puedes consultar el estado del trámite en vivo o cambiar a pago con tarjeta en caso de requerirlo.
+            </p>
+          </div>
+          <Link
+            href={`/orders/${orderId}/payment`}
+            className="inline-flex items-center justify-center shrink-0 rounded-xl bg-violet-800 hover:bg-violet-900 text-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition shadow-sm"
+          >
+            Gestionar Crédito / Pago →
+          </Link>
+        </div>
+      )}
+
       {/* Alerta Destacada de Incidencia en Despacho */}
       {shipment?.status === 'INCIDENT' && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 mb-6 text-xs text-rose-900 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">

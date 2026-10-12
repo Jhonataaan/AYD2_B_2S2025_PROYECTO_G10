@@ -130,6 +130,10 @@ reconciliationDescribe('Conciliación de cobros con PostgreSQL y PayKlik reales'
         [userId],
       );
       await dataSource.query(
+        `DELETE FROM "billing"."invoices" WHERE "customer_id" = $1`,
+        [userId],
+      );
+      await dataSource.query(
         `DELETE FROM "orders"."orders" WHERE "customer_id" = $1`,
         [userId],
       );
@@ -225,6 +229,17 @@ reconciliationDescribe('Conciliación de cobros con PostgreSQL y PayKlik reales'
     expect(jobs).toHaveLength(1);
     expect(jobs[0].status).toBe('PENDING');
     expect(jobs[0].payload).toEqual({ paymentId: unknown.id, orderId });
+    const [notification] = await jobsFor(
+      unknown.id,
+      'notifications.payment-status.v1',
+    );
+    expect(notification.payload).toEqual({
+      paymentId: unknown.id,
+      orderId,
+      userId,
+      previousStatus: 'PENDING',
+      newStatus: 'UNKNOWN',
+    });
 
     const result = await reconcile(unknown.id);
 
@@ -320,13 +335,22 @@ reconciliationDescribe('Conciliación de cobros con PostgreSQL y PayKlik reales'
     ]);
   });
 
-  it('un rechazo descubierto al conciliar deja la orden pendiente y permite pagar de nuevo', async () => {
+  it('notifica el rechazo descubierto al conciliar y deja la orden pendiente', async () => {
     await newOrder();
+    await setScenario({ scenario: 'FAIL_FIRST_N', failFirstN: 1 });
+    const unknown = await pay('rec-key-0004');
+    expect(unknown.status).toBe('UNKNOWN');
+
     await setScenario({ scenario: 'REJECTED' });
-    const rejected = await pay('rec-key-0004');
-    expect(rejected.status).toBe('REJECTED');
-    // Un cobro ya resuelto no se reabre.
-    expect((await reconcile(rejected.id)).outcome).toBe('ALREADY_RESOLVED');
+    expect((await reconcile(unknown.id)).outcome).toBe('REJECTED');
+    const notifications = await jobsFor(
+      unknown.id,
+      'notifications.payment-status.v1',
+    );
+    expect(notifications).toHaveLength(2);
+    expect(
+      notifications.map((job) => job.payload.newStatus).sort(),
+    ).toEqual(['REJECTED', 'UNKNOWN']);
     expect(await orderStatus()).toBe('PENDING_PAYMENT');
   });
 

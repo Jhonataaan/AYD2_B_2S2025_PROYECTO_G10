@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 import { OutboxJobError } from '@sgo/outbox';
 import type {
   NotificationDeliveryContext,
@@ -46,7 +47,7 @@ export class MessagingHttpAdapter implements NotificationPort {
     });
 
     try {
-      const response = await fetch(`${this.baseUrl}/messages`, {
+      const response = await fetchSimulator(`${this.baseUrl}/messages`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',

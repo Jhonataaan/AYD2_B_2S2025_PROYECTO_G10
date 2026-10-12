@@ -13,12 +13,12 @@ export function OutboxPanelMetrics({
   if (isLoading && !metrics) {
     return (
       <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5"
         role="status"
         aria-busy="true"
       >
         <span className="sr-only">Cargando métricas de Outbox</span>
-        {Array.from({ length: 4 }, (_, index) => (
+        {Array.from({ length: 5 }, (_, index) => (
           <div
             key={index}
             className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white"
@@ -30,18 +30,28 @@ export function OutboxPanelMetrics({
 
   const values = [
     {
+      key: 'pending',
       label: 'Pendientes',
       status: 'PENDING',
       value: metrics ? String(metrics.pendingCount) : '—',
       color: 'text-slate-800',
     },
     {
-      label: 'Reprogramados',
+      key: 'retry-scheduled',
+      label: 'En espera de reintento',
       status: 'RETRY_SCHEDULED',
       value: metrics ? String(metrics.retryScheduledCount) : '—',
       color: 'text-amber-800',
     },
     {
+      key: 'retry-attempts',
+      label: 'Reprogramaciones acumuladas',
+      status: 'RETRY_SCHEDULED',
+      value: metrics ? String(metrics.retryAttemptCount) : '—',
+      color: 'text-orange-800',
+    },
+    {
+      key: 'dead-letter',
       label: 'Dead letter',
       status: 'DEAD_LETTER',
       value: metrics ? String(metrics.deadLetterCount) : '—',
@@ -56,10 +66,10 @@ export function OutboxPanelMetrics({
           No se pudieron actualizar los contadores del panel.
         </p>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {values.map((item) => (
           <article
-            key={item.status}
+            key={item.key}
             className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">

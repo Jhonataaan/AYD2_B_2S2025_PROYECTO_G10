@@ -3,12 +3,15 @@ import { DataSource } from 'typeorm';
 import {
   ORDER_STATUS_NOTIFICATION_JOB_TYPE,
   PAYMENT_RECONCILIATION_JOB_TYPE,
+  PAYMENT_STATUS_NOTIFICATION_JOB_TYPE,
   paymentReconciliationDeduplicationKey,
+  paymentStatusNotificationDeduplicationKey,
   INVOICE_GENERATION_JOB_TYPE,
   type OrderStatusNotificationPayload,
   type PaymentReconciliationEntryDto,
   type PaymentReconciliationItemDto,
   type PaymentReconciliationJobPayload,
+  type PaymentStatusNotificationPayload,
   type PaymentReconciliationOutcome,
   type PaymentReconciliationSummaryDto,
   type PaymentReconciliationTrigger,
@@ -148,9 +151,13 @@ export class PaymentReconciliationStore {
     await queryRunner.connect();
     await queryRunner.startTransaction();
     try {
-      const locked: Array<{ status: PaymentStatus; order_id: string }> =
+      const locked: Array<{
+        status: PaymentStatus;
+        order_id: string;
+        customer_id: string;
+      }> =
         await queryRunner.query(
-          `SELECT "status", "order_id" FROM "payments"."payments"
+          `SELECT "status", "order_id", "customer_id" FROM "payments"."payments"
             WHERE "id" = $1 FOR UPDATE`,
           [input.paymentId],
         );
@@ -204,6 +211,32 @@ export class PaymentReconciliationStore {
           current.order_id,
           input.correlationId,
         );
+      }
+
+      if (
+        current.status !== resolution.paymentStatus &&
+        (resolution.paymentStatus === 'UNKNOWN' ||
+          resolution.paymentStatus === 'REJECTED')
+      ) {
+        const payload: PaymentStatusNotificationPayload = {
+          paymentId: input.paymentId,
+          orderId: current.order_id,
+          userId: current.customer_id,
+          previousStatus: current.status as 'PENDING' | 'UNKNOWN',
+          newStatus: resolution.paymentStatus,
+        };
+        await this.outbox.enqueue(queryRunner.manager, {
+          jobType: PAYMENT_STATUS_NOTIFICATION_JOB_TYPE,
+          aggregateType: 'PAYMENT',
+          aggregateId: input.paymentId,
+          payloadVersion: 1,
+          payload,
+          deduplicationKey: paymentStatusNotificationDeduplicationKey(
+            input.paymentId,
+            payload.newStatus,
+          ),
+          correlationId: input.correlationId,
+        });
       }
 
       await queryRunner.query(

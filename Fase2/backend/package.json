@@ -28,7 +28,9 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "test:unit:credit": "vitest run libs/credit apps/worker/src/credit --reporter=default --reporter=junit --outputFile.junit=reports/junit-credit.xml",
     "test:security": "vitest run --config ./vitest.config.e2e.ts apps/api/test/security",
+    "seed:inventory": "nest start identity-seed --entryFile inventory-main",
     "load:sgo2-30": "node ../scripts/load/sgo2-30-load.mjs"
   },
   "dependencies": {
@@ -44,6 +46,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
+    "google-auth-library": "^11.2.0",
     "helmet": "^8.3.0",
     "joi": "^18.2.8",
     "nestjs-pino": "^5.1.0",
@@ -73,5 +76,9 @@
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^4.1.2",
     "webpack-node-externals": "^3.0.0"
-  }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.3.4"
 }

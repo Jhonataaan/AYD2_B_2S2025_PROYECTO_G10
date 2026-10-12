@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   HttpException,
   HttpStatus,
@@ -44,6 +44,19 @@ export interface SalesImportPayload {
   declaredTotal?: number;
 }
 
+interface CustomerSalePayload {
+  orderId: string;
+  amountMinor: number;
+  currency: string;
+  occurredAt: string;
+}
+
+export interface CustomerSaleResponse {
+  customerId: string;
+  orderId: string;
+  duplicate: boolean;
+}
+
 @Injectable()
 export class ErpService {
   private scenario: ErpScenario = "ACCEPTED";
@@ -52,6 +65,167 @@ export class ErpService {
   private readonly imports: Map<string, ErpImportRecord> = new Map();
   private readonly idempotencyIndex: Map<string, string> = new Map();
   private readonly checksumIndex: Map<string, string> = new Map();
+  private readonly processedCustomerSales: Set<string> = new Set();
+
+  // Fixtures de clientes para consulta de historial crediticio
+  private readonly customerCreditHistory: Map<string, any> = new Map([
+    [
+      'customer-fixture-001',
+      {
+        customerId: 'customer-fixture-001',
+        hasHistory: true,
+        observedAt: '2026-10-01T12:00:00.000Z',
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 4,
+          totalAmount: { amountMinor: 120000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 4,
+          paidOnTimeCount: 3,
+          paidLateCount: 1,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 1,
+          returnedAmount: { amountMinor: 10000, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
+      '5d125bae-612f-443e-9f05-0552823f5904',
+      {
+        customerId: '5d125bae-612f-443e-9f05-0552823f5904',
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 4,
+          totalAmount: { amountMinor: 120000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 4,
+          paidOnTimeCount: 3,
+          paidLateCount: 1,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 1,
+          returnedAmount: { amountMinor: 10000, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
+      'ebb7f5f9-ffea-4cbc-b1ff-e2d5d41e6c6b',
+      {
+        customerId: 'ebb7f5f9-ffea-4cbc-b1ff-e2d5d41e6c6b',
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 4,
+          totalAmount: { amountMinor: 120000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 4,
+          paidOnTimeCount: 3,
+          paidLateCount: 1,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 1,
+          returnedAmount: { amountMinor: 10000, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
+      '8981b82f-ad1b-49a6-b146-143aa1b8fec9',
+      {
+        customerId: '8981b82f-ad1b-49a6-b146-143aa1b8fec9',
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 5,
+          totalAmount: { amountMinor: 250000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 5,
+          paidOnTimeCount: 5,
+          paidLateCount: 0,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 0,
+          returnedAmount: { amountMinor: 0, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
+      '71741daa-bded-4297-b1c8-fb77ca787d8e',
+      {
+        customerId: '71741daa-bded-4297-b1c8-fb77ca787d8e',
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 5,
+          totalAmount: { amountMinor: 250000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 5,
+          paidOnTimeCount: 5,
+          paidLateCount: 0,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 0,
+          returnedAmount: { amountMinor: 0, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
+      'customer-fixture-risky',
+      {
+        customerId: 'customer-fixture-risky',
+        hasHistory: true,
+        observedAt: '2026-10-01T12:00:00.000Z',
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 5,
+          totalAmount: { amountMinor: 350000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 6,
+          paidOnTimeCount: 1,
+          paidLateCount: 3,
+          unpaidCount: 2,
+        },
+        returns: {
+          returnCount: 3,
+          returnedAmount: { amountMinor: 80000, currency: 'GTQ' },
+        },
+      },
+    ],
+  ]);
 
   getHealth() {
     return {
@@ -89,6 +263,7 @@ export class ErpService {
     this.imports.clear();
     this.idempotencyIndex.clear();
     this.checksumIndex.clear();
+    this.processedCustomerSales.clear();
     this.scenario = "ACCEPTED";
     this.failFirstNCount = 0;
     this.currentFailCount = 0;
@@ -311,5 +486,147 @@ export class ErpService {
     }
 
     return record;
+  }
+
+  //Consulta el historial crediticio de un cliente
+  async getCustomerCreditHistory(customerId: string) {
+    // 1. Simulacion de errores configurados en __admin/scenario
+    if (this.scenario === 'HTTP_500' || customerId === 'customer-fixture-500') {
+      throw new InternalServerErrorException({
+        statusCode: 500,
+        message: 'ERP AS/400 database connection error (simulated)',
+      });
+    }
+
+    if (this.scenario === 'FAIL_FIRST_N') {
+      if (this.currentFailCount < this.failFirstNCount) {
+        this.currentFailCount++;
+        throw new InternalServerErrorException({
+          statusCode: 500,
+          message: `Simulated intermittent failure (${this.currentFailCount}/${this.failFirstNCount})`,
+        });
+      }
+    }
+
+    if (customerId === 'customer-fixture-timeout') {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+    }
+
+    // 2. Consulta de cliente con historial
+    const record = this.customerCreditHistory.get(customerId);
+    if (record) {
+      return record;
+    }
+
+    // 3. Cliente sin historial 
+    return {
+      customerId,
+      hasHistory: false,
+      observedAt: new Date().toISOString(),
+      period: {
+        from: '2026-04-01T00:00:00.000Z',
+        to: '2026-10-01T00:00:00.000Z',
+      },
+    };
+  }
+
+  async recordCustomerSale(
+    customerId: string,
+    body: unknown,
+    idempotencyKey?: string
+  ): Promise<CustomerSaleResponse> {
+    const payload = this.parseCustomerSale(body);
+    if (!customerId.trim() || !idempotencyKey?.trim()) {
+      throw new BadRequestException(
+        "customerId e Idempotency-Key son obligatorios"
+      );
+    }
+
+    const expectedKey = `erp-sale:${payload.orderId}:${customerId}`;
+    if (idempotencyKey !== expectedKey) {
+      throw new BadRequestException("Idempotency-Key no corresponde a la venta");
+    }
+    if (this.processedCustomerSales.has(idempotencyKey)) {
+      return { customerId, orderId: payload.orderId, duplicate: true };
+    }
+
+    if (this.scenario === "HTTP_500") {
+      throw new InternalServerErrorException(
+        "Simulated ERP failure while recording customer sale"
+      );
+    }
+    if (
+      this.scenario === "FAIL_FIRST_N" &&
+      this.currentFailCount < this.failFirstNCount
+    ) {
+      this.currentFailCount++;
+      throw new InternalServerErrorException(
+        "Simulated ERP failure while recording customer sale"
+      );
+    }
+    if (this.scenario === "REJECTED_FORMAT") {
+      throw new BadRequestException("Simulated ERP sale rejection");
+    }
+
+    let record = this.customerCreditHistory.get(customerId);
+    if (!record) {
+      record = {
+        customerId,
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: new Date().toISOString(),
+        },
+        purchases: {
+          orderCount: 0,
+          totalAmount: { amountMinor: 0, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 0,
+          paidOnTimeCount: 0,
+          paidLateCount: 0,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 0,
+          returnedAmount: { amountMinor: 0, currency: 'GTQ' },
+        },
+      };
+      this.customerCreditHistory.set(customerId, record);
+    }
+    record.hasHistory = true;
+    record.purchases.orderCount += 1;
+    record.purchases.totalAmount.amountMinor += payload.amountMinor;
+    record.purchases.totalAmount.currency = payload.currency;
+    record.observedAt = new Date().toISOString();
+    record.period.to = payload.occurredAt;
+    this.processedCustomerSales.add(idempotencyKey);
+
+    if (this.scenario === "TIMEOUT_AFTER_IMPORT") {
+      await new Promise((resolve) => setTimeout(resolve, 15000));
+    }
+    return { customerId, orderId: payload.orderId, duplicate: false };
+  }
+
+  private parseCustomerSale(body: unknown): CustomerSalePayload {
+    if (!body || typeof body !== "object" || Object.keys(body).length !== 4) {
+      throw new BadRequestException("Payload de venta inválido");
+    }
+    const payload = body as Record<string, unknown>;
+    if (
+      typeof payload.orderId !== "string" ||
+      payload.orderId.trim().length === 0 ||
+      typeof payload.amountMinor !== "number" ||
+      !Number.isSafeInteger(payload.amountMinor) ||
+      payload.amountMinor <= 0 ||
+      typeof payload.currency !== "string" ||
+      !/^[A-Z]{3}$/.test(payload.currency) ||
+      typeof payload.occurredAt !== "string" ||
+      Number.isNaN(Date.parse(payload.occurredAt))
+    ) {
+      throw new BadRequestException("Payload de venta inválido");
+    }
+    return payload as unknown as CustomerSalePayload;
   }
 }

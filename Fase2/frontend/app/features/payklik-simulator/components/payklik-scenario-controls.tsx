@@ -15,7 +15,7 @@ const SCENARIO_LABELS: Record<PayklikScenarioType, string> = {
   TIMEOUT_BEFORE_PROCESSING: 'TIMEOUT — demora sin procesar el cobro',
   TIMEOUT_AFTER_PROCESSING: 'TIMEOUT_AFTER_PROCESSING — cobra y pierde la respuesta',
   INTERMITTENT_FAILURE: 'INTERMITTENT_FAILURE — falla una de cada tres',
-  FAIL_FIRST_N: 'FAIL_FIRST_N — fallos antes de aceptar',
+  FAIL_FIRST_N: 'FAIL_FIRST_N — fallan las primeras N solicitudes y luego acepta',
 };
 
 const TIMEOUT_SCENARIOS: readonly PayklikScenarioType[] = [
@@ -192,6 +192,11 @@ export function PayklikScenarioControls({
               onChange={(event) => setFormFailFirstN(event.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
             />
+            <span className="mt-1 block text-[11px] font-normal text-slate-500">
+              Para ver recuperación con Outbox: configura N=2. Falla el cobro inicial,
+              falla el primer intento del worker y el siguiente intento puede aprobar
+              el mismo pago con la misma llave de idempotencia.
+            </span>
           </label>
         )}
 

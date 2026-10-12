@@ -11,6 +11,7 @@ import {
 } from '@sgo/outbox';
 import { IncidentStatusNotificationHandler } from './incident-status-notification.handler.js';
 import { ShipmentIncidentNotificationHandler } from './shipment-incident-notification.handler.js';
+import { PaymentStatusNotificationHandler } from './payment-status-notification.handler.js';
 import { NotificationDeliveryService } from './notification-delivery.service.js';
 
 const ORDER_STATUSES = new Set([
@@ -102,12 +103,14 @@ export class NotificationOutboxHandlerRegistrar implements OnModuleInit {
     private readonly orderStatusHandler: OrderStatusNotificationHandler,
     private readonly incidentStatusHandler: IncidentStatusNotificationHandler,
     private readonly shipmentIncidentHandler: ShipmentIncidentNotificationHandler,
+    private readonly paymentStatusHandler: PaymentStatusNotificationHandler,
   ) {}
 
   onModuleInit(): void {
     this.registry.register(this.orderStatusHandler);
     this.registry.register(this.incidentStatusHandler);
     this.registry.register(this.shipmentIncidentHandler);
+    this.registry.register(this.paymentStatusHandler);
   }
 }
 

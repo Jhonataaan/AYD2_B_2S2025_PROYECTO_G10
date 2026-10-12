@@ -58,6 +58,12 @@ securityDescribe('Seguridad y resiliencia de pagos', () => {
         `DELETE FROM "payments"."payments" WHERE "order_id" = ANY($1::uuid[])`,
         [createdOrderIds],
       );
+      // La conciliación aprobada crea facturas (billing.invoices) con FK
+      // RESTRICT hacia la orden y el cliente; se borran antes que las órdenes.
+      await ctx.dataSource.query(
+        `DELETE FROM "billing"."invoices" WHERE "order_id" = ANY($1::uuid[])`,
+        [createdOrderIds],
+      );
       await ctx.dataSource.query(
         `DELETE FROM "orders"."orders" WHERE "id" = ANY($1::uuid[])`,
         [createdOrderIds],

@@ -4,7 +4,8 @@
  * log, trazas sintéticas). El hallazgo de PAN exige que el candidato de 13 a
  * 19 dígitos pase el checksum de Luhn, igual que una tarjeta real: así no se
  * marca cualquier corrida larga de dígitos (montos, timestamps, fragmentos de
- * UUID) como una fuga.
+ * UUID) como una fuga. Además exige límites (no pegado a identificadores) y
+ * descarta los PAN que empiezan por 0 o 1 (ver EXCLUDED_PAN_FIRST_DIGITS).
  */
 
 export type PciFindingKind = 'PAN_LIKE' | 'CVV_MENTION';
@@ -17,8 +18,28 @@ export interface PciFinding {
   source: string;
 }
 
-/** 13 a 19 dígitos consecutivos (posiblemente con espacios o guiones), como un PAN. */
-const PAN_CANDIDATE_PATTERN = /(?:\d[ -]?){13,19}/g;
+/**
+ * 13 a 19 dígitos (posiblemente agrupados con espacios o guiones), como un PAN.
+ * El candidato empieza y termina en dígito y no puede tener una letra, un
+ * dígito o un guion pegado antes ni después: así no se unen, a través de sus
+ * guiones, los dígitos de identificadores compuestos (claves idempotentes como
+ * `inv-ORD-<hex>-<timestamp>`, UUIDs). Decisión documentada: un PAN pegado a
+ * letras o guiones (`pan4111…`, `ref-4111…`) ya no se detecta; sí se detecta
+ * tras espacio, comilla, `:`, `=`, `_` o `/`.
+ */
+const PAN_CANDIDATE_PATTERN =
+  /(?<![A-Za-z0-9-])\d(?:[ -]?\d){12,18}(?![A-Za-z0-9-])/g;
+/**
+ * Primer dígito del PAN (MII, Major Industry Identifier) que se descarta:
+ * - 0: reservado por ISO/IEC 7812; ninguna marca de tarjeta lo usa.
+ * - 1: UATP (tarjetas de aerolíneas), ajeno a MegaStore y PayKlik. Se descarta
+ *   porque los timestamps en milisegundos (`Date.now()`) empiezan hoy por 1 y
+ *   aparecen sueltos o tras `:` en claves de reintento y deduplicación
+ *   (p. ej. `invoice-retry:<uuid>:<timestamp>`), donde ~10% pasa Luhn.
+ * REVISAR ANTES DE MAYO DE 2033: desde 2.000.000.000.000 ms los timestamps
+ * empiezan por 2 y esta regla deja de excluirlos.
+ */
+const EXCLUDED_PAN_FIRST_DIGITS = new Set(['0', '1']);
 /** Aparición de la palabra CVV/CVC junto a una secuencia de 3 o 4 dígitos. */
 const CVV_PATTERN = /\bcvv2?\b|\bcvc2?\b|\bsecurity[ _-]?code\b/gi;
 
@@ -52,6 +73,7 @@ export function scanText(text: string, source = 'texto'): PciFinding[] {
     const candidate = match[0];
     const digitsOnly = candidate.replace(/[ -]/g, '');
     if (digitsOnly.length < 13 || digitsOnly.length > 19) continue;
+    if (EXCLUDED_PAN_FIRST_DIGITS.has(digitsOnly[0])) continue;
     if (!passesLuhnChecksum(digitsOnly)) continue;
     findings.push({ kind: 'PAN_LIKE', excerpt: redact(digitsOnly), source });
   }

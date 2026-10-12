@@ -8,10 +8,18 @@ import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './application/checkout.service.js';
 import { CHECKOUT_USE_CASES } from './application/ports/checkout-use-cases.port.js';
 import { PAYMENT_PORT } from '@sgo/contracts';
+import { CreditModule } from '@sgo/credit';
 import { FakePaymentAdapter } from './infrastructure/adapters/fake-payment.adapter.js';
 
 @Module({
-  imports: [AuthModule, CartModule, OrdersModule, OutboxModule, ReservationsModule],
+  imports: [
+    AuthModule,
+    CartModule,
+    OrdersModule,
+    OutboxModule,
+    ReservationsModule,
+    CreditModule,
+  ],
   controllers: [CheckoutController],
   providers: [
     FakePaymentAdapter,
@@ -25,6 +33,11 @@ import { FakePaymentAdapter } from './infrastructure/adapters/fake-payment.adapt
       useExisting: CheckoutService,
     },
   ],
-  exports: [CHECKOUT_USE_CASES, CheckoutService, PAYMENT_PORT],
+  exports: [
+    CHECKOUT_USE_CASES,
+    CheckoutService,
+    PAYMENT_PORT,
+    CreditModule,
+  ],
 })
 export class CheckoutModule {}

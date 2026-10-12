@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 import type {
   LogiExpressScenarioState,
   LogiExpressShipmentStatus,
@@ -160,7 +161,7 @@ export class LogiexpressSimulatorProxyService {
 
     let response: Response;
     try {
-      response = await fetch(`${this.baseUrl}${path}`, {
+      response = await fetchSimulator(`${this.baseUrl}${path}`, {
         method,
         headers: body ? { 'Content-Type': 'application/json' } : undefined,
         body: body ? JSON.stringify(body) : undefined,

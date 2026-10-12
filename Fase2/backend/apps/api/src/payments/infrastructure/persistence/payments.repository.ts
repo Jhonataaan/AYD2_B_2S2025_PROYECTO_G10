@@ -9,7 +9,10 @@ import type {
 } from '@sgo/contracts';
 import {
   PAYMENT_RECONCILIATION_JOB_TYPE,
+  PAYMENT_STATUS_NOTIFICATION_JOB_TYPE,
   paymentReconciliationDeduplicationKey,
+  paymentStatusNotificationDeduplicationKey,
+  type PaymentStatusNotificationPayload,
   type PaymentReconciliationJobPayload,
 } from '@sgo/contracts';
 import { OutboxService } from '@sgo/outbox';
@@ -181,6 +184,14 @@ export class PaymentsRepository implements PaymentsRepositoryPort {
 
   async resolveCharge(input: ResolveChargeInput): Promise<PaymentRecord> {
     return this.inTransaction(async (queryRunner) => {
+      const lockedRows: Array<{ status: PaymentStatus }> =
+        await queryRunner.query(
+          `SELECT "status" FROM "payments"."payments" WHERE "id" = $1 FOR UPDATE`,
+          [input.paymentId],
+        );
+      if (!lockedRows[0]) throw new PaymentStateConflictError();
+      const previousStatus = lockedRows[0].status;
+
       await queryRunner.query(
         `UPDATE "payments"."payment_attempts"
             SET "status" = $2, "provider_reference" = $3, "error_code" = $4,
@@ -212,6 +223,17 @@ export class PaymentsRepository implements PaymentsRepositoryPort {
         ],
       );
       const payment = await this.requireById(queryRunner, input.paymentId);
+      if (
+        payment.status !== previousStatus &&
+        (payment.status === 'UNKNOWN' || payment.status === 'REJECTED')
+      ) {
+        await this.enqueuePaymentStatusNotification(
+          queryRunner,
+          payment,
+          previousStatus as 'PENDING' | 'UNKNOWN',
+          input.attemptId,
+        );
+      }
       if (payment.status === 'UNKNOWN') {
         await this.enqueueReconciliation(queryRunner, payment, input.attemptId);
       }
@@ -244,6 +266,37 @@ export class PaymentsRepository implements PaymentsRepositoryPort {
       payloadVersion: 1,
       payload,
       deduplicationKey: paymentReconciliationDeduplicationKey(payment.id),
+      correlationId: attempts[0]?.correlation_id,
+    });
+  }
+
+  private async enqueuePaymentStatusNotification(
+    queryRunner: QueryRunner,
+    payment: PaymentRecord,
+    previousStatus: 'PENDING' | 'UNKNOWN',
+    attemptId: string,
+  ): Promise<void> {
+    const attempts: Array<{ correlation_id: string }> = await queryRunner.query(
+      `SELECT "correlation_id" FROM "payments"."payment_attempts" WHERE "id" = $1`,
+      [attemptId],
+    );
+    const payload: PaymentStatusNotificationPayload = {
+      paymentId: payment.id,
+      orderId: payment.orderId,
+      userId: payment.customerId,
+      previousStatus,
+      newStatus: payment.status as 'UNKNOWN' | 'REJECTED',
+    };
+    await this.outbox.enqueue(queryRunner.manager, {
+      jobType: PAYMENT_STATUS_NOTIFICATION_JOB_TYPE,
+      aggregateType: 'PAYMENT',
+      aggregateId: payment.id,
+      payloadVersion: 1,
+      payload,
+      deduplicationKey: paymentStatusNotificationDeduplicationKey(
+        payment.id,
+        payload.newStatus,
+      ),
       correlationId: attempts[0]?.correlation_id,
     });
   }

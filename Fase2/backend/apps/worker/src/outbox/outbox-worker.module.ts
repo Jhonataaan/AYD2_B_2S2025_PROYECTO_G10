@@ -11,6 +11,7 @@ import {
 } from '../notifications/order-status-notification.handler.js';
 import { IncidentStatusNotificationHandler } from '../notifications/incident-status-notification.handler.js';
 import { ShipmentIncidentNotificationHandler } from '../notifications/shipment-incident-notification.handler.js';
+import { PaymentStatusNotificationHandler } from '../notifications/payment-status-notification.handler.js';
 import { NotificationDeliveryService } from '../notifications/notification-delivery.service.js';
 import { OutboxJobDispatcher } from './outbox-job-dispatcher.service.js';
 import { OUTBOX_WORKER_OPTIONS } from './outbox-worker.options.js';
@@ -25,6 +26,7 @@ import { OutboxWorkerService } from './outbox-worker.service.js';
     OrderStatusNotificationHandler,
     IncidentStatusNotificationHandler,
     ShipmentIncidentNotificationHandler,
+    PaymentStatusNotificationHandler,
     NotificationOutboxHandlerRegistrar,
     { provide: NOTIFICATION_PORT, useExisting: MessagingHttpAdapter },
     {
@@ -47,7 +49,7 @@ import { OutboxWorkerService } from './outbox-worker.service.js';
         maxAttempts: config.get<number>('OUTBOX_WORKER_MAX_ATTEMPTS', 5),
         retryBaseDelayMs: config.get<number>(
           'OUTBOX_WORKER_RETRY_BASE_DELAY_MS',
-          1_000,
+          30_000,
         ),
         retryMaxDelayMs: config.get<number>(
           'OUTBOX_WORKER_RETRY_MAX_DELAY_MS',
@@ -58,6 +60,6 @@ import { OutboxWorkerService } from './outbox-worker.service.js';
     OutboxJobDispatcher,
     OutboxWorkerService,
   ],
-  exports: [OutboxHandlerRegistry],
+  exports: [OutboxHandlerRegistry, OUTBOX_WORKER_OPTIONS],
 })
 export class OutboxWorkerModule {}

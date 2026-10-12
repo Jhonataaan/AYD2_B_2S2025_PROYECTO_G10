@@ -233,7 +233,7 @@ export function NotificationHistoryCard({
           <p className="mt-1 text-xs text-slate-500">
             {isOrderHistory
               ? 'Los resultados del procesamiento de sus avisos aparecerán aquí.'
-              : 'Cuando ocurra un cambio de estado en una orden, aparecerá aquí el resultado del procesamiento.'}
+              : 'Cuando ocurra un cambio de estado en una orden o un pago, aparecerá aquí el resultado del procesamiento.'}
           </p>
         </div>
       )}
@@ -303,6 +303,9 @@ const INCIDENT_EVENT_LABELS: Record<string, string> = {
 
 function getEventLabel(eventType: string): string {
   if (eventType === 'ORDER_STATUS_CHANGED') return 'Cambio de estado de orden';
+  if (eventType === 'PAYMENT_STATUS_UNKNOWN') return 'Pago en verificación';
+  if (eventType === 'PAYMENT_REJECTED') return 'Pago rechazado';
+  if (eventType === 'PAYMENT_STATUS_CHANGED') return 'Cambio de estado de pago';
   if (eventType === 'SHIPMENT_INCIDENT_REPORTED') return 'Incidencia de envío';
   if (INCIDENT_EVENT_LABELS[eventType]) return INCIDENT_EVENT_LABELS[eventType];
   return eventType;

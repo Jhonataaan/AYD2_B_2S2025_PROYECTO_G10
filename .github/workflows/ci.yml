@@ -1,0 +1,342 @@
+# CI de SGO-Logic (SGO3-11): build, lint, typecheck, pruebas unitarias,
+# pruebas de integración con PostgreSQL y simuladores, y publicación de
+# imágenes Docker en GHCR. El deploy va en una etapa posterior; este workflow
+# solo usa el GITHUB_TOKEN y secretos efímeros generados en cada ejecución.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+    # Los tags de release (v1, v2, ...) publican imágenes con ese nombre.
+    tags: ['v*']
+  # Permite relanzar el CI a mano desde una rama de feature sin abrir PR.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# En pull_request, un push nuevo cancela la ejecución anterior del mismo PR.
+# En push a develop y en tags cada ejecución tiene su propio grupo (run_id):
+# nunca se cancela ni se descarta, para no perder la publicación de imágenes.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-test:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Backend y simuladores (NestJS + Vitest): scripts lint, typecheck, build y test.
+          - project: backend
+            lint: true
+            lint-blocking: true
+            typecheck: true
+            unit-tests: true
+            # Las e2e del backend necesitan PostgreSQL y simuladores: van en el job integration.
+            e2e-tests: false
+          - project: simulators
+            lint: true
+            lint-blocking: true
+            typecheck: true
+            unit-tests: true
+            # Las e2e de simuladores corren en proceso (supertest), sin base de datos.
+            e2e-tests: true
+          # Frontend (Next.js): no tiene scripts typecheck ni test; `next build` ya typechequea.
+          - project: frontend
+            lint: true
+            lint-blocking: false
+            typecheck: false
+            unit-tests: false
+            e2e-tests: false
+    defaults:
+      run:
+        working-directory: Fase2/${{ matrix.project }}
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      # Instala la versión de pnpm declarada en "packageManager" del proyecto.
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: Fase2/${{ matrix.project }}/package.json
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: Fase2/.nvmrc
+          cache: pnpm
+          cache-dependency-path: Fase2/${{ matrix.project }}/pnpm-lock.yaml
+
+      - name: Versiones de herramientas
+        run: |
+          node --version
+          pnpm --version
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      # El frontend tiene deuda de lint preexistente en develop (58 errores /
+      # 20 advertencias al 2026-10-08), por eso su lint es informativo y no
+      # bloquea el job. Se vuelve bloqueante (lint-blocking: true) cuando se corrija.
+      - name: Lint
+        if: matrix.lint
+        continue-on-error: ${{ !matrix.lint-blocking }}
+        run: pnpm run lint
+
+      - name: Typecheck
+        if: matrix.typecheck
+        run: pnpm run typecheck
+
+      - name: Build
+        run: pnpm run build
+
+      # Solo pruebas unitarias (*.spec.ts); las e2e usan otra configuración de Vitest.
+      - name: Pruebas unitarias
+        if: matrix.unit-tests
+        run: pnpm run test --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
+
+      - name: Pruebas e2e en proceso
+        if: matrix.e2e-tests
+        run: pnpm run test:e2e --reporter=default --reporter=junit --outputFile.junit=reports/junit-e2e.xml
+
+      - name: Publicar reportes JUnit
+        if: always() && (matrix.unit-tests || matrix.e2e-tests)
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-${{ matrix.project }}
+          path: Fase2/${{ matrix.project }}/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Pruebas e2e del backend contra PostgreSQL real y los simuladores PayKlik y
+  # Messaging, reutilizando el servicio `backend-tests` de Fase2/compose.yaml.
+  # Playwright (Fase2/E2E) queda fuera: depende de un usuario que ningún seed crea.
+  integration:
+    name: integración backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: Fase2
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Preparar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Se construyen antes con cache de GitHub Actions y se cargan con los
+      # nombres que usa compose; así `compose run` no reconstruye sin cache.
+      - name: Construir imagen de pruebas del backend
+        uses: docker/build-push-action@v6
+        with:
+          context: Fase2/backend
+          target: test
+          tags: sgo-logic-backend-test:local
+          load: true
+          cache-from: |
+            type=gha,scope=backend-test
+            type=gha,scope=backend
+          cache-to: type=gha,scope=backend-test,mode=max
+
+      - name: Construir imagen de simuladores
+        uses: docker/build-push-action@v6
+        with:
+          context: Fase2/simulators
+          target: runtime
+          tags: sgo-logic-simulators:local
+          load: true
+          cache-from: type=gha,scope=simulators
+          cache-to: type=gha,scope=simulators,mode=max
+
+      # Secretos efímeros: se generan en cada ejecución, se enmascaran antes de
+      # exportarlos y nunca se imprimen. No se usa el valor de .env.example.
+      # compose.yaml exige JWT_SECRET y AUTH_SEED_PASSWORD para interpolar el
+      # archivo completo, aunque las pruebas solo usan JWT_SECRET.
+      - name: Generar secretos efímeros
+        run: |
+          jwt_secret="$(openssl rand -hex 48)"
+          echo "::add-mask::${jwt_secret}"
+          echo "JWT_SECRET=${jwt_secret}" >> "$GITHUB_ENV"
+          seed_password="$(openssl rand -hex 24)"
+          echo "::add-mask::${seed_password}"
+          echo "AUTH_SEED_PASSWORD=${seed_password}" >> "$GITHUB_ENV"
+
+      # Levanta postgres-outbox-test, payklik y messaging (depends_on con
+      # healthcheck) y ejecuta las e2e con reportes JUnit y JSON en un volumen.
+      - name: Pruebas de integración del backend
+        id: e2e
+        run: |
+          mkdir -p reports/backend-e2e
+          docker compose --profile tools run --rm \
+            -e RUN_OUTBOX_POSTGRES_E2E=true \
+            -e RUN_PAYKLIK_CONTRACT_E2E=true \
+            -e RUN_RESERVATIONS_POSTGRES_E2E=true \
+            -e RUN_MESSAGING_INTEGRATION_E2E=true \
+            -v "${PWD}/reports/backend-e2e:/workspace/reports" \
+            backend-tests \
+            pnpm run test:e2e \
+              --reporter=default --reporter=junit --reporter=json \
+              --outputFile.junit=reports/junit.xml \
+              --outputFile.json=reports/results.json
+
+      # Falla si no hubo pruebas ejecutadas o si alguna suite/prueba quedó
+      # saltada (por ejemplo, describe.skip por un flag RUN_*_E2E ausente).
+      - name: Verificar que las suites e2e se ejecutaron
+        if: always() && steps.e2e.outcome != 'skipped'
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+          const reportPath = 'reports/backend-e2e/results.json';
+          if (!fs.existsSync(reportPath)) {
+            console.log(`::error::No se generó el reporte ${reportPath}`);
+            process.exit(1);
+          }
+          const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+          const problems = [];
+          const rows = [];
+          for (const suite of report.testResults ?? []) {
+            const file = suite.name.replace(/^.*?\/workspace\//, '');
+            const results = suite.assertionResults ?? [];
+            const passed = results.filter((t) => t.status === 'passed').length;
+            const failed = results.filter((t) => t.status === 'failed').length;
+            const notRun = results.length - passed - failed;
+            rows.push(`| ${file} | ${passed} | ${failed} | ${notRun} |`);
+            if (results.length === 0 || passed + failed === 0) {
+              problems.push(`suite sin pruebas ejecutadas: ${file}`);
+            } else if (notRun > 0) {
+              problems.push(`${notRun} prueba(s) saltada(s) en ${file}`);
+            }
+          }
+          if (!report.numTotalTests || !report.numPassedTests) {
+            problems.push('el reporte no tiene pruebas ejecutadas');
+          }
+          const summary = [
+            '### Integración backend (Vitest e2e)',
+            '',
+            `Suites: ${report.numTotalTestSuites} · pruebas: ${report.numTotalTests} · ` +
+              `aprobadas: ${report.numPassedTests} · fallidas: ${report.numFailedTests} · ` +
+              `no ejecutadas: ${(report.numPendingTests ?? 0) + (report.numTodoTests ?? 0)}`,
+            '',
+            '| Suite | Aprobadas | Fallidas | No ejecutadas |',
+            '| --- | --- | --- | --- |',
+            ...rows,
+          ].join('\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
+          console.log(summary);
+          for (const problem of problems) console.log(`::error::${problem}`);
+          process.exit(problems.length > 0 ? 1 : 0);
+          EOF
+
+      # Los logs van a la salida del paso (donde aplican las máscaras), no a un artifact.
+      - name: Logs de dependencias si falla
+        if: failure()
+        # Valores de relleno solo para interpolar compose si se falló antes de generar los secretos.
+        run: |
+          JWT_SECRET="${JWT_SECRET:-sin-generar}" AUTH_SEED_PASSWORD="${AUTH_SEED_PASSWORD:-sin-generar}" \
+            docker compose --profile tools logs --no-color --tail=200 postgres-outbox-test payklik messaging
+
+      - name: Publicar reportes de integración
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-backend
+          path: Fase2/reports/backend-e2e/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Limpiar contenedores y volúmenes
+        if: always()
+        run: |
+          JWT_SECRET="${JWT_SECRET:-sin-generar}" AUTH_SEED_PASSWORD="${AUTH_SEED_PASSWORD:-sin-generar}" \
+            docker compose --profile tools down -v --remove-orphans
+
+  # Construye cada imagen una sola vez. Solo se publica en GHCR en push a
+  # develop y en tags v*; en pull_request se construye sin publicar para validar.
+  # El deploy futuro debe usar el digest publicado y no reconstruir.
+  images:
+    name: imagen ${{ matrix.service }}
+    needs: [build-test, integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, frontend, simulators]
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v')) }}
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      # GHCR exige nombres en minúsculas: ghcr.io/<owner>/<repo>/<servicio>.
+      - name: Nombre de la imagen
+        id: image
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/${SERVICE}" >> "$GITHUB_OUTPUT"
+
+      # Etiquetas: sha-<commit completo> siempre y el nombre del tag en tags v*.
+      # Labels OCI (revisión, fuente, fecha) sin modificar los Dockerfiles.
+      - name: Metadatos de la imagen
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=sha,prefix=sha-,format=long
+            type=ref,event=tag
+          labels: |
+            org.opencontainers.image.title=sgo-logic-${{ matrix.service }}
+
+      - name: Preparar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Iniciar sesión en GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construir y publicar
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: Fase2/${{ matrix.service }}
+          target: runtime
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: |
+            type=gha,scope=${{ matrix.service }}
+            type=gha,scope=${{ matrix.service }}-test
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+      # Deja el digest en el resumen del run; es la referencia que usará el deploy.
+      - name: Resumen de la imagen
+        if: env.PUBLISH == 'true'
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Imagen ${IMAGE}"
+            echo ""
+            echo "- Digest: \`${IMAGE}@${DIGEST}\`"
+            echo "- Etiquetas:"
+            echo "${TAGS}" | sed 's/^/  - /'
+          } >> "$GITHUB_STEP_SUMMARY"
