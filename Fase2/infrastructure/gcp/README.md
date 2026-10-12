@@ -30,6 +30,48 @@ reinicia su escenario. Persistencia adicional requiere una decisión separada.
 `config.example.ps1` solo contiene valores no sensibles. Los secretos se crearán
 en Secret Manager y se referenciarán por nombre.
 
+## Red e identidades
+
+Se usa una VPC personalizada con una subred regional para **Direct VPC egress**.
+Cloud Run enviará a la VPC el tráfico de la base privada, sin un conector Serverless
+VPC Access permanente. El tráfico hacia simuladores Cloud Run requiere configurar
+también una ruta que su ingress reconozca como interna; `private-ranges-only` por sí
+solo no enruta las URL `run.app` por la VPC. Ninguna credencial se almacena aquí.
+
+```powershell
+# Inspeccionar el plan sin crear recursos.
+./Fase2/infrastructure/gcp/scripts/Initialize-NetworkAndIdentities.ps1
+
+# Crear/verificar la red, subred y cuentas de ejecución.
+./Fase2/infrastructure/gcp/scripts/Initialize-NetworkAndIdentities.ps1 -Apply
+```
+
+Las identidades separan API, worker, migraciones, frontend y simuladores. Este
+paso **no concede roles**: el acceso a Cloud SQL, secretos e invocación de servicios
+se otorgará solo cuando existan esos recursos y se conozca la necesidad concreta.
+
+## PostgreSQL privado
+
+El siguiente script reserva un rango de acceso privado, conecta Service Networking
+a la VPC y crea una instancia zonal PostgreSQL 17 con IP exclusivamente privada,
+backups diarios, recuperación puntual y protección frente a eliminación. **La
+instancia consume crédito mientras esté encendida**; `db-f1-micro` no ofrece SLA.
+
+```powershell
+./Fase2/infrastructure/gcp/scripts/Initialize-PrivateSql.ps1
+./Fase2/infrastructure/gcp/scripts/Initialize-PrivateSql.ps1 -Apply
+```
+
+La base de datos se llama `sgo`. Las credenciales de aplicación y migración se
+configurarán en un bloque posterior con Secret Manager; no se usan contraseñas
+fijas del entorno local ni se establece una contraseña para `postgres` en scripts.
+
+**Estado verificado (11/10/2026):** `sgo-postgres-staging` está `RUNNABLE` en
+`us-central1`, con IP privada `10.144.0.3` y sin IP pública. La base `sgo` existe;
+están activos siete backups diarios, PITR, crecimiento de disco limitado a 20 GB y
+protección de eliminación. Aún no hay usuario de aplicación ni secretos; por eso
+todavía no se ejecutan migraciones ni se despliegan servicios.
+
 ## Validación local
 
 Desde la raíz del repositorio:
