@@ -79,7 +79,7 @@ describe('CreditApplicationService', () => {
     );
   });
 
-  it('repetir la misma llave devuelve el mismo recurso sin crear otro', async () => {
+  it('UNIT-05 repetir la misma llave devuelve el mismo recurso sin crear otro', async () => {
     store.findExisting.mockResolvedValue(record());
 
     const result = await service.createApplication(COMMAND);
@@ -88,7 +88,7 @@ describe('CreditApplicationService', () => {
     expect(store.createWithEvaluationJob).not.toHaveBeenCalled();
   });
 
-  it('la misma llave con otro monto se rechaza como conflicto', async () => {
+  it('UNIT-05 la misma llave con otro monto se rechaza como conflicto', async () => {
     store.findExisting.mockResolvedValue(record());
 
     await expect(
