@@ -1,0 +1,191 @@
+# Harness de carga compartido (SGO3-13 / SGO3-16)
+
+Harness común para las pruebas de carga (SGO3-13, LOAD-01..05) y de estrés (SGO3-16). El contrato de perfiles, métricas y SLO está en [`Fase3/docs/carga-contrato-y-perfiles.md`](../docs/carga-contrato-y-perfiles.md).
+
+Estado actual: preparación y limpieza de datos de prueba (`fixtures/`). El núcleo k6 y los perfiles se agregan después.
+
+## Requisitos
+
+- Node 24 (`Fase2/.nvmrc`). Solo se usan módulos integrados de Node; no hay dependencias npm.
+- Docker, para el modo `compose` o para ejecutar `psql` en un contenedor.
+- El stack de `Fase2/` levantado, migrado y con las cuentas semilla (`identity-seed`), o un entorno remoto equivalente.
+
+Los comandos se ejecutan desde la raíz del repositorio.
+
+## Estructura
+
+```
+Fase3/load/
+  README.md
+  .gitignore                 # ignora runs/
+  runs/<run-id>/manifest.json  # manifest de cada corrida (local, no se versiona)
+  fixtures/
+    prepare.mjs              # crea usuarios, SKU y stock de una corrida
+    cleanup.mjs              # limpieza idempotente de una corrida
+    lib/guard.mjs            # salvaguarda de destino
+    lib/db.mjs               # acceso SQL (modo compose o url)
+    lib/plan.mjs             # identificadores derivados del run-id
+    lib/manifest.mjs         # manifest atómico, sin secretos
+    lib/api.mjs              # cliente HTTP mínimo
+    lib/cleanup-core.mjs     # criterios exactos y funciones de limpieza
+    lib/failure.mjs          # manejo de un prepare fallido
+    test/*.test.mjs          # pruebas con node:test
+```
+
+## Salvaguarda de destino
+
+Antes de tocar datos, `prepare.mjs` y `cleanup.mjs` exigen las cuatro variables siguientes. Si falta alguna o no coincide, el proceso se detiene sin cambios y el error lista todo lo que falta.
+
+| Variable | Obligatoria | Descripción |
+| --- | --- | --- |
+| `TARGET_URL` | Sí | URL http(s) de la API, incluido el prefijo `/api` (por ejemplo `http://localhost:8080/api`). No puede llevar usuario ni contraseña. |
+| `LOAD_ALLOWED_HOSTS` | Sí | Hostnames permitidos, separados por comas. Coincidencia exacta, sin comodines. En modo `url`, el host de la base también debe estar en la lista. |
+| `LOAD_TEST_CONFIRM` | Sí | Debe ser **exactamente** el hostname de `TARGET_URL` (por ejemplo `localhost`). `YES` no sirve. |
+| `LOAD_TARGET_ENV` | Sí | Tipo de entorno. **Lista blanca: `local`, `dev`, `staging`, `test`.** Cualquier otro valor se rechaza, incluido `production`. |
+
+## Acceso a la base de datos
+
+Los fixtures usan SQL para crear y limpiar usuarios y SKU (la API no permite crear SKU). El modo se elige con `LOAD_DB_MODE`.
+
+| Variable | Modo | Por defecto | Descripción |
+| --- | --- | --- | --- |
+| `LOAD_DB_MODE` | — | `compose` | `compose` o `url`. |
+| `LOAD_COMPOSE_DIR` | compose | `Fase2/` | Carpeta del `compose.yaml`. |
+| `LOAD_COMPOSE_PROJECT` | compose | (el del compose) | Nombre del proyecto (`docker compose -p`). |
+| `LOAD_COMPOSE_SERVICE` | compose | `postgres` | Servicio de PostgreSQL. |
+| `LOAD_COMPOSE_ENV_FILE` | compose | (`Fase2/.env`) | Archivo de variables para interpolar el compose en lugar de `Fase2/.env`. |
+| `DB_USER`, `DB_NAME` | compose | `sgo`, `sgo` | Usuario y base para `psql`. |
+| `DATABASE_URL` | url | — | `postgresql://<usuario>:<contraseña>@<host>:<puerto>/<base>`, con `?sslmode=` opcional. Se descompone en variables `PG*` del proceso hijo: la contraseña no aparece en la línea de comandos. |
+| `LOAD_PSQL_BIN` | url | `psql` | Ruta del cliente `psql`. |
+| `LOAD_PSQL_DOCKER_IMAGE` | url | — | Si se define (por ejemplo `postgres:17-alpine`), `psql` corre en un contenedor efímero que recibe las variables `PG*` por nombre. |
+| `LOAD_PSQL_DOCKER_NETWORK` | url | — | Red Docker para ese contenedor (por ejemplo la red interna de un proyecto compose). |
+
+En modo `compose` el SQL se ejecuta contra la base del stack local. Por eso todo lo que se crea queda etiquetado con el run-id.
+
+Los parámetros SQL viajan como variables de `psql` (`:'nombre'`); los valores nunca se concatenan al SQL. Esos valores sí son visibles en los argumentos del proceso, así que nunca se pasan secretos como parámetros.
+
+## Variables de los fixtures
+
+| Variable | Por defecto | Descripción |
+| --- | --- | --- |
+| `LOAD_STOCK_PASSWORD` | — (obligatoria en `prepare`) | Contraseña del usuario que carga el stock por la API. Nunca se imprime ni se guarda. |
+| `LOAD_STOCK_IDENTIFIER` | `inventario@megastore.com` | Usuario con rol INVENTORY o ADMIN que hace `POST /inventory/movements`. |
+| `LOAD_USER_TEMPLATE_EMAIL` | `cliente@megastore.com` | Cliente activo con rol CLIENT cuyo hash de contraseña se copia **dentro del SQL** a los usuarios de carga. El hash nunca sale de la base. Los usuarios de carga inician sesión con la contraseña de esta cuenta. |
+| `LOAD_RUNS_DIR` | `Fase3/load/runs/` | Carpeta de los manifests. |
+| `LOAD_CLIENT_PASSWORD` | — | Contraseña de los clientes de carga; la usará el núcleo k6. Hoy los fixtures solo la tratan como secreto a ocultar. |
+| `DB_PASSWORD` | — | Si existe en el entorno, se trata como secreto a ocultar en salidas y manifests. |
+
+## `prepare.mjs`
+
+```
+node Fase3/load/fixtures/prepare.mjs --users <n> --throughput-iterations <n> [opciones]
+```
+
+| Flag | Por defecto | Descripción |
+| --- | --- | --- |
+| `--users` | — (obligatorio) | Número de clientes, uno por VU (1 a 5000). |
+| `--throughput-iterations` | — (obligatorio) | Iteraciones previstas. El stock del SKU de throughput es ⌈iteraciones × cantidad × 1.2⌉. |
+| `--quantity` | `1` | Unidades por iteración (1 a 100). |
+| `--contention-stock` | `10` | Stock del SKU de contención (pequeño y conocido). |
+| `--price` | `100.00` | Precio de ambos SKU. Precio × cantidad debe ser menor que 50000, el límite de monto del crédito. |
+| `--location` | `STORE-01` | Ubicación donde se carga el stock. |
+| `--category` | `tecnologia` | Slug de la categoría existente donde se crean los productos. |
+| `--run-id` | generado | 6 a 24 caracteres `[a-z0-9]`, sin guiones. |
+
+Qué crea, todo derivado del run-id:
+
+- Clientes `load-<run-id>-u00001@example.com`… con rol CLIENT y perfil de cliente.
+- Productos y SKU `LOAD-<RUN-ID>-THROUGHPUT` y `LOAD-<RUN-ID>-CONTENTION`, con slug `load-<run-id>-<rol>` y `attributes.loadRunId = <run-id>`.
+- Stock por la API real (`POST /inventory/movements`), con `Idempotency-Key` y `X-Correlation-Id` iguales a `load-<run-id>-stock-<rol>`. Reintentarlo no duplica unidades.
+
+El manifest (`runs/<run-id>/manifest.json`) se escribe antes y después de cada paso. No contiene contraseñas, tokens ni hashes, y se revisa antes de cada escritura.
+
+Si `prepare` falla a medias:
+
+1. Desactiva de inmediato los SKU y productos ya creados (best-effort).
+2. Deja el manifest con `status: "failed"`, el paso que falló y `failureCleanup`.
+3. Termina con el error original y código 1.
+
+Antes de crear nada comprueba que existan la cuenta plantilla, la categoría y la ubicación, y que el run-id no tenga datos previos.
+
+## `cleanup.mjs`
+
+```
+node Fase3/load/fixtures/cleanup.mjs --run-id <id> [--manifest <ruta>]
+```
+
+| Flag | Descripción |
+| --- | --- |
+| `--run-id` | Obligatorio. Corrida a limpiar. |
+| `--manifest` | Ruta explícita del manifest. Sin este flag se busca en `runs/<run-id>/`; si no existe, se limpia igual con los criterios del run-id. |
+| `--purge` | **No implementado.** Se rechaza sin hacer cambios (ver Límites). |
+
+Qué hace, todo con `UPDATE` (sin `DELETE`) y solo sobre datos de ese run-id:
+
+1. Libera las reservas `ACTIVE` de los clientes de la corrida, con la misma semántica que la API: `RELEASED`, o `EXPIRED` si ya vencieron. Las reservas de clientes ajenos sobre SKU de la corrida se cuentan y se avisan, pero no se tocan.
+2. Desactiva sus productos y SKU (`active = false`).
+3. Desactiva sus clientes (`is_active = false`) y revoca sus sesiones de refresh (`revocation_reason = 'LOAD_CLEANUP'`).
+4. Muestra los saldos de los SKU y verifica su coherencia. Si algún saldo es incoherente, termina con código 1.
+
+Los criterios de identificación son exactos, sin `LIKE` ni comodines:
+
+- SKU: `attributes->>'loadRunId' = <run-id>`.
+- Productos: slug igual a `load-<run-id>-throughput` o `load-<run-id>-contention`.
+- Clientes: `starts_with(email, 'load-<run-id>-u')`, dominio `@example.com`, longitud exacta y cinco dígitos.
+
+Como el run-id no admite guiones, `abc123` no puede coincidir con `abc1234`.
+
+Es idempotente: una segunda ejecución reporta todo como "ya estaba". Si el manifest existe, debe ser del mismo run-id y del mismo hostname; se le añade el resultado en `cleanups[]`.
+
+## Ejemplo de ejecución local
+
+Con el stack de `Fase2/` levantado (`docker compose up -d`, migrado y con `identity-seed`), desde PowerShell en la raíz del repositorio:
+
+```powershell
+$env:TARGET_URL = 'http://localhost:8080/api'
+$env:LOAD_ALLOWED_HOSTS = 'localhost,127.0.0.1'
+$env:LOAD_TEST_CONFIRM = 'localhost'
+$env:LOAD_TARGET_ENV = 'local'
+$env:LOAD_DB_MODE = 'compose'
+$env:LOAD_STOCK_PASSWORD = '<contraseña del usuario de inventario>'
+
+node Fase3/load/fixtures/prepare.mjs --users 25 --throughput-iterations 500 --run-id demo0001
+# ... ejecutar la carga ...
+node Fase3/load/fixtures/cleanup.mjs --run-id demo0001
+```
+
+En bash:
+
+```bash
+export TARGET_URL='http://localhost:8080/api' LOAD_ALLOWED_HOSTS='localhost,127.0.0.1' \
+       LOAD_TEST_CONFIRM='localhost' LOAD_TARGET_ENV='local' LOAD_DB_MODE='compose'
+read -rs LOAD_STOCK_PASSWORD && export LOAD_STOCK_PASSWORD
+node Fase3/load/fixtures/prepare.mjs --users 25 --throughput-iterations 500 --run-id demo0001
+node Fase3/load/fixtures/cleanup.mjs --run-id demo0001
+```
+
+Para un entorno remoto, en lugar del modo compose:
+
+```bash
+export LOAD_DB_MODE=url DATABASE_URL='postgresql://<usuario>:<contraseña>@<host>:5432/<base>?sslmode=require'
+# El host de TARGET_URL y el de la base deben estar en LOAD_ALLOWED_HOSTS.
+```
+
+No guardes contraseñas en el repositorio, en scripts ni en el manifest.
+
+## Pruebas
+
+```
+node --test "Fase3/load/fixtures/test/*.test.mjs"
+```
+
+No necesitan Docker ni base de datos: prueban la salvaguarda, el acceso SQL (argumentos y redacción), el plan, el manifest, los criterios de limpieza y el manejo de un prepare fallido con una base simulada.
+
+## Límites conocidos
+
+- **Productos visibles durante la corrida.** El carrito exige SKU activos, así que los productos de carga se ven en el catálogo mientras dura la corrida. `cleanup` los desactiva (al fallar, también `prepare`), y en ese momento dejan de aparecer en el catálogo y en la búsqueda.
+- **Usuarios desactivados con access token vigente.** Tras `cleanup`, los clientes no pueden iniciar sesión, renovar el token ni consultar `/auth/me`. Pero un access token ya emitido sigue siendo válido hasta su vencimiento (`JWT_ACCESS_TTL_SECONDS`, 900 s por defecto) en los endpoints que solo verifican la firma del JWT.
+- **`cleanup` no borra órdenes, pagos, facturas ni solicitudes de crédito.** Es una decisión de diseño: se conservan como evidencia de la corrida, y varias tablas tienen FK `RESTRICT` o datos fiscales y de exportación ERP. `--purge` no está implementado.
+- **Coherencia del stock.** Una reserva `ACTIVE` ocupa `reserved`. Al consumirse (`CONSUMED`, la orden ya existe) lo sigue ocupando hasta el despacho físico, que descuenta `physical` y `reserved`. Por eso la verificación es `reserved = ACTIVE + CONSUMED sin despacho` y `reserved ≤ physical`. Que `reserved` siga alto después de una corrida con órdenes es normal.
+- **Checkout de crédito rechazado.** El checkout reserva el carrito antes de evaluar la elegibilidad. Si la rechaza (400), la reserva queda `ACTIVE` hasta que vence su TTL (900 s) y la expira el worker, o hasta que `cleanup` la libera. **En perfiles con crédito, dimensiona el stock** contando esas reservas retenidas.
+- **Lentitud de `docker compose exec`.** En modo compose cada paso SQL tarda unos segundos por ese costo. Ocurre en la preparación y la limpieza, no durante la medición.
