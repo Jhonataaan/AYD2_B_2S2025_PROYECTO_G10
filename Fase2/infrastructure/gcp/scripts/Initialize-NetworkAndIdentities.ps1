@@ -43,7 +43,7 @@ $identities = @(
   @{ Id = 'sgo-api-staging'; Name = 'SGO API staging' },
   @{ Id = 'sgo-worker-staging'; Name = 'SGO Outbox Worker staging' },
   @{ Id = 'sgo-migrate-staging'; Name = 'SGO migraciones staging' },
-  @{ Id = 'sgo-web-staging'; Name = 'SGO frontend staging' },
+  @{ Id = 'sgo-frontend-staging'; Name = 'SGO frontend staging' },
   @{ Id = 'sgo-simulators-staging'; Name = 'SGO simuladores staging' }
 )
 
