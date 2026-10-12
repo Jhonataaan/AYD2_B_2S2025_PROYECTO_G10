@@ -186,8 +186,15 @@ Remove-Item Env:AUTH_SEED_PASSWORD, Env:INVENTORY_SEED_CONFIRM
 Opcionalmente se pueden configurar `INVENTORY_SEED_LOCATION_ID` (por defecto
 `DC-01`), `INVENTORY_SEED_QUANTITY` (por defecto `10`), `INVENTORY_SEED_USER`
 (por defecto `inventario@megastore.com`) y `INVENTORY_SEED_API_URL` (por defecto
-`http://localhost:8080/api`). La aplicación rechaza destinos que no sean HTTP
-local. La clave de idempotencia incluye `INVENTORY_SEED_RUN_ID` (por defecto
+`http://localhost:8080/api`). De forma predeterminada solo acepta HTTP local.
+Para una carga controlada en staging acepta HTTPS hacia un host Cloud Run cuyo
+nombre empiece con `sgo-api-staging-`, siempre que
+`INVENTORY_SEED_REMOTE_CONFIRM` coincida exactamente con su origen. En ambos
+casos exige `INVENTORY_SEED_CONFIRM=YES`. La imagen Docker incluye el
+entrypoint `dist/apps/identity-seed/inventory-main.js`; se debe ejecutar como
+Job efímero con una cuenta de inventario, nunca con SQL que sobrescriba saldos.
+`IDENTITY_SEED_ONLY_ROLE=INVENTORY` limita la seed de cuentas a ese operador.
+La clave de idempotencia incluye `INVENTORY_SEED_RUN_ID` (por defecto
 `v1`), por lo que repetir la misma ejecución no duplica movimientos. Si se
 necesita una nueva carga intencional, primero revisar el inventario y luego
 usar un identificador distinto, por ejemplo `v2`; eso agrega otra entrada y

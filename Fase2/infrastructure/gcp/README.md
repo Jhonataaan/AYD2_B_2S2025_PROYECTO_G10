@@ -197,6 +197,18 @@ digest o una etiqueta derivada de un commit probado.
   simultáneamente OIDC y la clave de PayKlik desde Secret Manager; recibió
   HTTP 200 y el contrato esperado. Es una prueba de integración de lectura,
   **no** una compra completa ni una prueba de pagos con caída y reintentos.
+- La seed de staging registró 22 movimientos `INBOUND`, uno por SKU activo,
+  con 10 unidades en `DC-01`. No creó productos ni sobrescribió saldos; los
+  jobs efímeros con la credencial técnica fueron eliminados al terminar.
+- Una compra automatizada por el proxy del frontend creó una orden, obtuvo
+  pago `APPROVED` y estado `PAID`. Repetir la clave de pago devolvió el mismo
+  identificador y el cliente recibió una notificación
+  `ORDER_STATUS_CHANGED`. La consulta de Outbox confirmó los trabajos de
+  notificación y ERP en `SUCCESS` con un intento.
+- `orders.order-placed.v1` quedó en `PENDING` con cero intentos: no tiene
+  consumidor registrado, tal como se documenta en `docs/Worker_y_outbox.md`.
+  No se debe presentar ese evento como procesado ni crear un handler vacío
+  solo para ocultar el pendiente.
 - Se creó una revisión de prueba de la API y otra del frontend; ambas
   respondieron HTTP 200 y se restauró el 100 % del tráfico a las revisiones
   estables `sgo-api-staging-00002-p8j` y `sgo-frontend-staging-00001-2fs`.
