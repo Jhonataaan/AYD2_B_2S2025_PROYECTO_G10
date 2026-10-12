@@ -7,33 +7,26 @@ import { ReservationsModule } from '../reservations/reservations.module.js';
 import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './application/checkout.service.js';
 import { CHECKOUT_USE_CASES } from './application/ports/checkout-use-cases.port.js';
-import {
-  CREDIT_APPLICATION_PORT,
-  CREDIT_ELIGIBILITY_PORT,
-  PAYMENT_PORT,
-} from '@sgo/contracts';
+import { PAYMENT_PORT } from '@sgo/contracts';
+import { CreditModule } from '@sgo/credit';
 import { FakePaymentAdapter } from './infrastructure/adapters/fake-payment.adapter.js';
-import { FakeCreditEligibilityAdapter } from './infrastructure/adapters/fake-credit-eligibility.adapter.js';
-import { FakeCreditApplicationAdapter } from './infrastructure/adapters/fake-credit-application.adapter.js';
 
 @Module({
-  imports: [AuthModule, CartModule, OrdersModule, OutboxModule, ReservationsModule],
+  imports: [
+    AuthModule,
+    CartModule,
+    OrdersModule,
+    OutboxModule,
+    ReservationsModule,
+    // Elegibilidad y solicitudes de crédito reales (antes eran fakes en memoria).
+    CreditModule,
+  ],
   controllers: [CheckoutController],
   providers: [
     FakePaymentAdapter,
     {
       provide: PAYMENT_PORT,
       useExisting: FakePaymentAdapter,
-    },
-    FakeCreditEligibilityAdapter,
-    {
-      provide: CREDIT_ELIGIBILITY_PORT,
-      useExisting: FakeCreditEligibilityAdapter,
-    },
-    FakeCreditApplicationAdapter,
-    {
-      provide: CREDIT_APPLICATION_PORT,
-      useExisting: FakeCreditApplicationAdapter,
     },
     CheckoutService,
     {
@@ -45,8 +38,7 @@ import { FakeCreditApplicationAdapter } from './infrastructure/adapters/fake-cre
     CHECKOUT_USE_CASES,
     CheckoutService,
     PAYMENT_PORT,
-    CREDIT_ELIGIBILITY_PORT,
-    CREDIT_APPLICATION_PORT,
+    CreditModule,
   ],
 })
 export class CheckoutModule {}
