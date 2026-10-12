@@ -58,6 +58,19 @@ $simulators = @(
   @{ Name = 'messaging'; EntryPoint = 'messaging'; DisplayName = 'Messaging'; Secret = '' }
 )
 
+$apiService = Get-GcloudValue -Arguments @(
+  'run', 'services', 'list', "--project=$ProjectId", "--region=$Region",
+  '--filter=metadata.name=sgo-api-staging', '--format=value(metadata.name)'
+)
+$webhookUrl = ''
+if ($apiService -eq 'sgo-api-staging') {
+  $apiUrl = Get-GcloudValue -Arguments @(
+    'run', 'services', 'describe', 'sgo-api-staging', "--project=$ProjectId", "--region=$Region",
+    '--format=value(status.url)'
+  )
+  $webhookUrl = "$apiUrl/shipments/webhooks/logiexpress"
+}
+
 Write-Host "Imagen: $image@$digest"
 Write-Host 'Se desplegarán seis simuladores internos, con una instancia máxima por servicio.'
 if (-not $Apply) {
@@ -67,6 +80,11 @@ if (-not $Apply) {
 
 foreach ($simulator in $simulators) {
   $serviceName = "sgo-$($simulator.Name)-staging"
+  $environment = "NODE_ENV=production,SIMULATOR_NAME=$($simulator.DisplayName)"
+  if ($simulator.Name -eq 'logiexpress' -and $webhookUrl) {
+    # --set-env-vars reemplaza el conjunto anterior; preservar el destino del webhook.
+    $environment += ",SGO_WEBHOOK_URL=$webhookUrl"
+  }
   $existingService = Get-GcloudValue -Arguments @(
     'run', 'services', 'list', "--project=$ProjectId", "--region=$Region",
     "--filter=metadata.name=$serviceName", '--format=value(metadata.name)'
@@ -91,7 +109,7 @@ foreach ($simulator in $simulators) {
     '--ingress=internal', '--no-allow-unauthenticated',
     '--port=8080', '--min=0', '--max=1', '--cpu=1', '--memory=512Mi',
     '--timeout=300', '--concurrency=40', '--set-env-vars',
-    "NODE_ENV=production,SIMULATOR_NAME=$($simulator.DisplayName)",
+    $environment,
     '--quiet'
   )
   if ($simulator.Secret) {
