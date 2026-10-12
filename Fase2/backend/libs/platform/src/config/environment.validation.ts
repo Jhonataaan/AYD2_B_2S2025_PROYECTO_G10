@@ -79,6 +79,11 @@ export const environmentValidationSchema = Joi.object({
     .min(1)
     .max(500)
     .default(50),
+  ERP_SALE_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(100)
+    .max(30_000)
+    .default(5_000),
   RESERVATION_EXPIRATION_SWEEP_INTERVAL_MS: Joi.number()
     .integer()
     .min(1_000)
