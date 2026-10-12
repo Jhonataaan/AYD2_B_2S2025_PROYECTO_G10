@@ -380,3 +380,27 @@ El crédito propio "Compra ahora, paga en 30 días" ya no usa fakes en memoria: 
 Variables nuevas (ver `.env.example`): `CREDIT_POLICY_VERSION`, `CREDIT_MAX_AMOUNT_MINOR`, `CREDIT_MIN_ORDER_COUNT`, `CREDIT_MAX_UNPAID_COUNT`, `CREDIT_MAX_LATE_PAYMENT_RATIO`, `CREDIT_MAX_RETURNED_AMOUNT_RATIO`, `CREDIT_MAX_INCIDENT_COUNT`, `CREDIT_MAX_HISTORY_AGE_HOURS`, `CREDIT_ELIGIBILITY_VALIDITY_SECONDS`, `CREDIT_ORPHAN_ORDER_SECONDS`, `CREDIT_RECOVERY_SWEEP_INTERVAL_MS` y `CREDIT_RECOVERY_BATCH_SIZE`.
 
 Validación realizada: en `backend`, typecheck, lint y **597 pruebas unitarias** (política, normalización, lector de historial, servicios, handler y barrido); las **108 pruebas e2e en Docker** (12 son de crédito, en `backend/apps/api/test/credit-application.e2e-spec.ts`: idempotencia concurrente, decisión atómica, rollback sin evento huérfano, decisión terminal protegida y recuperación) pasan con `docker compose --profile tools run --rm --build backend-tests`.
+
+## Evidencia de pruebas unitarias de la política de crédito (SGO3-12)
+
+Las pruebas unitarias de la política y de la consistencia de las solicitudes se identifican como **UNIT-01..05**. No son una suite aparte: son los casos de `libs/credit` y se reconocen por el prefijo `UNIT-0X` en su nombre, de modo que cada caso se cuenta una sola vez. Corren sin PostgreSQL ni HTTP; solo se simulan los puertos externos (ERP e incidencias) y el reloj.
+
+| ID | Regla que verifica | Dónde |
+| --- | --- | --- |
+| UNIT-01 | Señales elegibles devuelven decisión `ELIGIBLE`, versión de política y vigencia; la misma entrada produce siempre la misma decisión | `domain/credit-policy.spec.ts` |
+| UNIT-02 | Mal comportamiento (impagos, pagos tardíos, devoluciones, incidencias) produce rechazo con la razón pública `POLICY_CRITERIA_NOT_MET`; los límites vienen de la configuración | `domain/credit-policy.spec.ts` |
+| UNIT-03 | Sin historial o historial incompleto devuelve un estado distinto del error técnico (`INSUFFICIENT_HISTORY` o `INDETERMINATE`), y un ERP caído, datos incoherentes o desactualizados nunca es un rechazo | `domain/credit-policy.spec.ts` |
+| UNIT-04 | Límites, moneda y cambio de importe: un monto sobre el tope o en otra moneda no es soportado, y el mismo historial se revalida con otro importe | `domain/credit-policy.spec.ts` |
+| UNIT-05 | Duplicado, transición terminal y vencimiento: la misma llave devuelve el mismo recurso, la llave con otro monto responde conflicto, una solicitud ya decidida no se reevalúa y el vencimiento es exactamente a 30 días (incluido el cruce de mes y de año) | `application/credit-application.service.spec.ts` y `application/credit-decision.service.spec.ts` |
+
+Comando (desde `Fase2/backend`), que además genera el reporte JUnit en `reports/junit-credit.xml`:
+
+```powershell
+pnpm run test:unit:credit
+```
+
+El CI ya ejecuta estas pruebas dentro de `pnpm run test`, por lo que un caso fallido bloquea el PR.
+
+Adicionalmente, `backend/apps/api/test/credit-erp-eligibility.e2e-spec.ts` verifica la elegibilidad con el **adaptador HTTP real contra el simulador ERP** (cliente elegible, rechazado por política, desconocido, HTTP 500 y timeout), y corre con el resto de las e2e en `docker compose --profile tools run --rm --build backend-tests`.
+
+Validación realizada: en `backend`, typecheck, lint y **71 pruebas unitarias de crédito** (7 archivos); las **115 pruebas e2e en Docker** pasan, 7 de ellas contra el ERP simulado real.
