@@ -28,7 +28,7 @@ function evaluate(
   );
 }
 
-describe('evaluateCreditPolicy: elegibilidad', () => {
+describe('UNIT-01 señales elegibles devuelven la decisión y la versión correctas', () => {
   it('un cliente que cumple todas las reglas es elegible con versión y vigencia', () => {
     const decision = evaluate();
 
@@ -50,7 +50,7 @@ describe('evaluateCreditPolicy: elegibilidad', () => {
   });
 });
 
-describe('evaluateCreditPolicy: rechazo por comportamiento', () => {
+describe('UNIT-02 el mal comportamiento produce rechazo con razón pública definida', () => {
   it('un pago vencido sin pagar rechaza con la razón pública de política', () => {
     const snapshot = buildSnapshot({
       payments: {
@@ -133,7 +133,7 @@ describe('evaluateCreditPolicy: rechazo por comportamiento', () => {
   });
 });
 
-describe('evaluateCreditPolicy: sin historial y no evaluable', () => {
+describe('UNIT-03 sin historial o incompleto devuelve un estado distinto del error técnico', () => {
   it('sin registros de compras es no elegible por historia insuficiente, no por mora', () => {
     const decision = evaluate(
       buildSnapshot({
@@ -206,6 +206,18 @@ describe('evaluateCreditPolicy: sin historial y no evaluable', () => {
     expect(decision.publicReasonCodes).toEqual(['HISTORY_OUTDATED']);
   });
 
+  it('sin registros de pagos, devoluciones ni incidencias no hay señal negativa y sigue siendo elegible', () => {
+    const decision = evaluate(
+      buildSnapshot({
+        payments: { status: 'NO_HISTORY', source: 'test' },
+        returns: { status: 'NO_HISTORY', source: 'test' },
+        incidents: { status: 'NO_HISTORY', source: 'test' },
+      }),
+    );
+
+    expect(decision.status).toBe('ELIGIBLE');
+  });
+
   it('en el límite exacto de frescura todavía es evaluable', () => {
     const decision = evaluate(buildSnapshot(), {
       now: new Date('2026-11-09T12:00:00.000Z'), // 30 días después
@@ -215,7 +227,7 @@ describe('evaluateCreditPolicy: sin historial y no evaluable', () => {
   });
 });
 
-describe('evaluateCreditPolicy: monto y moneda', () => {
+describe('UNIT-04 límites, moneda y cambio de importe invalidan o revalidan según la política', () => {
   it('un monto sobre el límite no es soportado', () => {
     const decision = evaluate(buildSnapshot(), {
       amount: { amountMinor: 5_000_001, currency: 'GTQ' },
@@ -249,6 +261,27 @@ describe('evaluateCreditPolicy: monto y moneda', () => {
     expect(
       assessAmount({ amountMinor: 10.5, currency: 'GTQ' }, config).passed,
     ).toBe(false);
+  });
+
+  it('un cambio de importe se revalida: el mismo historial da resultados distintos por monto', () => {
+    const snapshot = buildSnapshot();
+
+    const small = evaluate(snapshot, {
+      amount: { amountMinor: 250_000, currency: 'GTQ' },
+    });
+    const larger = evaluate(snapshot, {
+      amount: { amountMinor: 5_000_001, currency: 'GTQ' },
+    });
+
+    expect(small.status).toBe('ELIGIBLE');
+    expect(larger.status).toBe('INELIGIBLE');
+    expect(larger.publicReasonCodes).toEqual(['AMOUNT_NOT_SUPPORTED']);
+  });
+
+  it('la vigencia de la elegibilidad se calcula con la configuración y no se extiende', () => {
+    const decision = evaluate(buildSnapshot(), {}, buildConfig({ eligibilityValidityMs: 60_000 }));
+
+    expect(decision.validUntil).toBe('2026-10-11T12:01:00.000Z');
   });
 
   it('el rechazo por monto no necesita ni evalúa el historial', () => {
