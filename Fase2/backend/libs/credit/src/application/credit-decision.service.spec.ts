@@ -63,7 +63,7 @@ describe('CreditDecisionService', () => {
     );
   });
 
-  it('aprueba una solicitud elegible con vencimiento exacto a 30 días', async () => {
+  it('UNIT-05 aprueba una solicitud elegible con vencimiento exacto a 30 días', async () => {
     const result = await service.evaluate('app-1', options);
 
     expect(result).toEqual({ outcome: 'APPROVED' });
@@ -127,7 +127,7 @@ describe('CreditDecisionService', () => {
     ]);
   });
 
-  it('una solicitud ya decidida no se vuelve a evaluar', async () => {
+  it('UNIT-05 una solicitud ya decidida (estado terminal) no se vuelve a evaluar', async () => {
     store.findById.mockResolvedValue({ ...PENDING, status: 'APPROVED' });
 
     const result = await service.evaluate('app-1', options);
@@ -136,12 +136,27 @@ describe('CreditDecisionService', () => {
     expect(assess).not.toHaveBeenCalled();
   });
 
-  it('si otro proceso decide primero, el reintento no cambia nada', async () => {
+  it('UNIT-05 si otro proceso decide primero, el reintento no cambia nada', async () => {
     store.decide.mockResolvedValue(null);
 
     const result = await service.evaluate('app-1', options);
 
     expect(result).toEqual({ outcome: 'ALREADY_DECIDED' });
+  });
+
+  it('UNIT-05 el vencimiento a 30 días cruza fin de mes y de año sin desfase', async () => {
+    const endOfYear = new Date('2026-12-15T08:00:00.000Z');
+    const crossing = new CreditDecisionService(
+      store as unknown as CreditStore,
+      { assess } as unknown as CreditEligibilityService,
+      () => endOfYear,
+    );
+
+    await crossing.evaluate('app-1', options);
+
+    expect(store.decide.mock.calls[0][0].dueAt.toISOString()).toBe(
+      '2027-01-14T08:00:00.000Z',
+    );
   });
 
   it('una solicitud inexistente es un error de trabajo, no una decisión', async () => {
