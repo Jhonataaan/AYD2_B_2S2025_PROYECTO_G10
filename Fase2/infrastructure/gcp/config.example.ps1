@@ -1,0 +1,8 @@
+# Configuración no sensible para operar el entorno de Cloud Run.
+# Copiar como config.local.ps1 únicamente cuando sea necesario sobrescribir valores.
+
+$ProjectId = 'sgo-logic-f3-g10'
+$Region = 'us-central1'
+$ArtifactRepository = 'sgo-containers'
+$EnvironmentName = 'staging'
+
