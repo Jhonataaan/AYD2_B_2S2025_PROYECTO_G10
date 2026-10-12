@@ -345,6 +345,27 @@ export class CheckoutService implements CheckoutUseCases {
       // La orden confirmada no se revierte si falla esta limpieza secundaria.
     }
 
+    // Notificar al simulador ERP sobre la compra para acumular historial crediticio
+    const erpBaseUrl = process.env.ERP_BASE_URL || 'http://erp:3000';
+    void fetch(
+      `${erpBaseUrl}/customers/${encodeURIComponent(customerId)}/record-sale`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amountMinor: snapshot.total.amountMinor }),
+      },
+    ).catch(() => {});
+    if (user.id && user.id !== customerId) {
+      void fetch(
+        `${erpBaseUrl}/customers/${encodeURIComponent(user.id)}/record-sale`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amountMinor: snapshot.total.amountMinor }),
+        },
+      ).catch(() => {});
+    }
+
     // 7. Si es compra a crédito, registrar solicitud de crédito asíncrona
     let creditApplication: CreditApplicationResultV1 | null = null;
     if (paymentMode === 'CREDIT_30_DAYS') {
