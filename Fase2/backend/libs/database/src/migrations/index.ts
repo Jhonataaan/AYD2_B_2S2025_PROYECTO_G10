@@ -26,6 +26,7 @@ import { AllowSystemInventoryMovements1789004500000 } from './1789004500000-allo
 import { UpdateCatalogProductImages1789004600000 } from './1789004600000-update-catalog-product-images.js';
 import { AddIncidentItemInventoryMovement1789004700000 } from './1789004700000-add-incident-item-inventory-movement.js';
 import { AddCreditPendingOrderStatus1789004800000 } from './1789004800000-add-credit-pending-order-status.js';
+import { CreateCreditTables1789005000000 } from './1789005000000-create-credit-tables.js';
 
 export const MODULE_MIGRATIONS = [
   CreateModuleSchemas1789002602325,
@@ -55,6 +56,7 @@ export const MODULE_MIGRATIONS = [
   UpdateCatalogProductImages1789004600000,
   AddIncidentItemInventoryMovement1789004700000,
   AddCreditPendingOrderStatus1789004800000,
+  CreateCreditTables1789005000000,
 ];
 
 export {
@@ -85,4 +87,5 @@ export {
   UpdateCatalogProductImages1789004600000,
   AddIncidentItemInventoryMovement1789004700000,
   AddCreditPendingOrderStatus1789004800000,
+  CreateCreditTables1789005000000,
 };
