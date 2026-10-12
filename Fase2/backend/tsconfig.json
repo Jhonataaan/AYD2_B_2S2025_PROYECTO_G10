@@ -101,6 +101,12 @@
       "@sgo/erp-export/*": [
         "./libs/erp-export/src/*"
       ],
+      "@sgo/erp-credit-history": [
+        "./libs/erp-credit-history/src/index.ts"
+      ],
+      "@sgo/erp-credit-history/*": [
+        "./libs/erp-credit-history/src/*"
+      ]
     }
   },
   "include": [

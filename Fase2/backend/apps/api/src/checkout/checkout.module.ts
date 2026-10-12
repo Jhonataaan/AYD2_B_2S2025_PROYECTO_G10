@@ -18,7 +18,6 @@ import { FakePaymentAdapter } from './infrastructure/adapters/fake-payment.adapt
     OrdersModule,
     OutboxModule,
     ReservationsModule,
-    // Elegibilidad y solicitudes de crédito reales (antes eran fakes en memoria).
     CreditModule,
   ],
   controllers: [CheckoutController],
