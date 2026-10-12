@@ -134,6 +134,58 @@ export class ErpService {
       },
     ],
     [
+      '8981b82f-ad1b-49a6-b146-143aa1b8fec9',
+      {
+        customerId: '8981b82f-ad1b-49a6-b146-143aa1b8fec9',
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 5,
+          totalAmount: { amountMinor: 250000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 5,
+          paidOnTimeCount: 5,
+          paidLateCount: 0,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 0,
+          returnedAmount: { amountMinor: 0, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
+      '71741daa-bded-4297-b1c8-fb77ca787d8e',
+      {
+        customerId: '71741daa-bded-4297-b1c8-fb77ca787d8e',
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 5,
+          totalAmount: { amountMinor: 250000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 5,
+          paidOnTimeCount: 5,
+          paidLateCount: 0,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 0,
+          returnedAmount: { amountMinor: 0, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
       'customer-fixture-risky',
       {
         customerId: 'customer-fixture-risky',
@@ -463,4 +515,41 @@ export class ErpService {
     };
   }
 
+  recordCustomerSale(customerId: string, body?: any) {
+    let record = this.customerCreditHistory.get(customerId);
+    if (!record) {
+      record = {
+        customerId,
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: new Date().toISOString(),
+        },
+        purchases: {
+          orderCount: 0,
+          totalAmount: { amountMinor: 0, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 0,
+          paidOnTimeCount: 0,
+          paidLateCount: 0,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 0,
+          returnedAmount: { amountMinor: 0, currency: 'GTQ' },
+        },
+      };
+      this.customerCreditHistory.set(customerId, record);
+    }
+    const amountMinor = Number(body?.amountMinor) || 10000;
+    record.hasHistory = true;
+    record.purchases.orderCount += 1;
+    record.purchases.totalAmount.amountMinor += amountMinor;
+    record.payments.dueCount += 1;
+    record.payments.paidOnTimeCount += 1;
+    record.observedAt = new Date().toISOString();
+    return record;
+  }
 }
