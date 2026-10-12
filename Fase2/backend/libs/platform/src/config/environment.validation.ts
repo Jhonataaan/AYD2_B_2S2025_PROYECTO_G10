@@ -8,6 +8,7 @@ export const environmentValidationSchema = Joi.object({
   LOG_LEVEL: Joi.string()
     .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent')
     .default('info'),
+  CLOUD_RUN_SIMULATOR_IAM: Joi.boolean().truthy('true').falsy('false').default(false),
   DATABASE_URL: Joi.string().uri().optional(),
   DB_HOST: Joi.string().default('localhost'),
   DB_PORT: Joi.number().port().default(5432),

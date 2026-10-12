@@ -69,8 +69,7 @@ fijas del entorno local ni se establece una contraseña para `postgres` en scrip
 **Estado verificado (11/10/2026):** `sgo-postgres-staging` está `RUNNABLE` en
 `us-central1`, con IP privada `10.144.0.3` y sin IP pública. La base `sgo` existe;
 están activos siete backups diarios, PITR, crecimiento de disco limitado a 20 GB y
-protección de eliminación. Aún no hay usuario de aplicación ni secretos; por eso
-todavía no se ejecutan migraciones ni se despliegan servicios.
+protección de eliminación.
 
 ## Usuarios y secretos
 
@@ -127,7 +126,7 @@ Registry y disponibilidad del motor Docker. No crea ni modifica recursos.
 
 ## Publicación inicial de imágenes
 
-El backend y los simuladores se construyen para `linux/amd64` y se publican con
+El backend, los simuladores y el frontend se construyen para `linux/amd64` y se publican con
 una etiqueta derivada del SHA completo del commit:
 
 ```powershell
@@ -153,6 +152,37 @@ rastreados no forman parte de los contextos Docker.
 5. Desplegar simuladores, worker, API y frontend.
 6. Ejecutar smoke tests y registrar la revisión desplegada.
 7. Probar rollback moviendo tráfico a una revisión anterior.
+
+### Despliegue de simuladores
+
+`Deploy-Simulators.ps1` crea seis servicios internos con máximo una instancia,
+para que el estado en memoria no se bifurque entre réplicas. Se exige tanto
+ingress interno como autenticación IAM: API y worker obtienen un token OIDC
+con audiencia igual al origen del servicio y lo envían en
+`X-Serverless-Authorization`. Esto conserva el encabezado `Authorization`
+que PayKlik utiliza para su clave de negocio. Ambas identidades reciben
+`roles/run.invoker` por servicio; no se concede a `allUsers`. API y worker
+usan `--vpc-egress=all-traffic` y Private Google Access para que Cloud Run
+reconozca las llamadas como internas. No se exponen las URL al navegador.
+
+Para evitar un corte, publicar primero la imagen con soporte OIDC, otorgar
+`run.invoker`, desplegar API y worker con `CLOUD_RUN_SIMULATOR_IAM=true` y,
+solo entonces, ejecutar `Deploy-Simulators.ps1 -Apply` para exigir IAM.
+
+El modo de inspección valida proyecto e imagen sin cambiar recursos; `-Apply`
+despliega los servicios. El estado de sus escenarios es efímero y puede perderse
+si Cloud Run detiene la instancia, porque los simuladores son en memoria.
+
+```powershell
+./Fase2/infrastructure/gcp/scripts/Deploy-Simulators.ps1
+./Fase2/infrastructure/gcp/scripts/Deploy-Simulators.ps1 -Apply
+```
+
+El job `Test-InternalSimulators.ps1 -Apply` obtiene tokens OIDC desde el
+servidor de metadatos de Cloud Run y comprueba los seis `/health/ready` desde
+la VPC. El frontend se publica con la misma etiqueta SHA y se despliega con
+`Deploy-Frontend.ps1 -Apply`. Su proxy `/api/*` lee `API_INTERNAL_URL` en
+tiempo de ejecución, por lo que no necesita recompilarse por entorno.
 
 No se utiliza `latest` como referencia de promoción. Cada release debe señalar un
 digest o una etiqueta derivada de un commit probado.

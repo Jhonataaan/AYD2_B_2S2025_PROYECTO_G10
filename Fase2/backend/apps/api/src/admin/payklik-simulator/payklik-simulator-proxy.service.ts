@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 import type {
   PaginatedPayklikPayments,
   PayklikPaymentRecord,
@@ -107,7 +108,7 @@ export class PayklikSimulatorProxyService {
 
     let response: Response;
     try {
-      response = await fetch(`${this.baseUrl}${path}`, init);
+      response = await fetchSimulator(`${this.baseUrl}${path}`, init);
     } catch {
       throw new ServiceUnavailableException(
         'El simulador PayKlik no está disponible en este momento.',

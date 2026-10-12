@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-  [ValidateSet('backend', 'simulators')]
-  [string[]]$Services = @('backend', 'simulators'),
+  [ValidateSet('backend', 'simulators', 'frontend')]
+  [string[]]$Services = @('backend', 'simulators', 'frontend'),
   [string]$ProjectId = 'sgo-logic-f3-g10',
   [string]$Region = 'us-central1',
   [string]$ArtifactRepository = 'sgo-containers',

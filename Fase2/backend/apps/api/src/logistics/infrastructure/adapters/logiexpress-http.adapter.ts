@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type {
   LogisticsProviderPort,
@@ -59,7 +60,7 @@ export class LogiExpressHttpAdapter implements LogisticsProviderPort {
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
-      const response = await fetch(`${this.baseUrl}/shipments`, {
+      const response = await fetchSimulator(`${this.baseUrl}/shipments`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -124,7 +125,7 @@ export class LogiExpressHttpAdapter implements LogisticsProviderPort {
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
-      const response = await fetch(
+      const response = await fetchSimulator(
         `${this.baseUrl}/shipments/${encodeURIComponent(idOrTracking)}`,
         {
           headers: {

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 import type {
   ErpSaleRegistrationRequest,
   ErpSaleRegistrationResponse,
@@ -37,7 +38,7 @@ export class ErpSaleHttpAdapter {
     ]);
 
     try {
-      const response = await fetch(
+      const response = await fetchSimulator(
         `${this.baseUrl}/customers/${encodeURIComponent(customerId)}/record-sale`,
         {
           method: 'POST',

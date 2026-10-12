@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 import type {
     FiscalDocumentRequest,
     FiscalDocumentResult,
@@ -34,7 +35,7 @@ export class SatHttpAdapter implements FiscalPort {
             headers['idempotency-key'] = request.idempotencyKey;
         }
 
-        const response = await fetch(`${this.baseUrl}/invoices`, {
+        const response = await fetchSimulator(`${this.baseUrl}/invoices`, {
             method: 'POST',
             headers,
             body: JSON.stringify({ xml: request.xml }),
@@ -88,7 +89,7 @@ export class SatHttpAdapter implements FiscalPort {
     }
 
     async getInvoiceById(id: string): Promise<FiscalDocumentResult> {
-        const response = await fetch(`${this.baseUrl}/invoices/${encodeURIComponent(id)}`);
+        const response = await fetchSimulator(`${this.baseUrl}/invoices/${encodeURIComponent(id)}`);
         if (!response.ok) {
         throw new Error(`Invoice ${id} not found in SAT`);
         }
@@ -106,7 +107,7 @@ export class SatHttpAdapter implements FiscalPort {
     }
 
     async getInvoiceByKey(key: string): Promise<FiscalDocumentResult> {
-        const response = await fetch(`${this.baseUrl}/invoices/by-key/${encodeURIComponent(key)}`);
+        const response = await fetchSimulator(`${this.baseUrl}/invoices/by-key/${encodeURIComponent(key)}`);
         if (!response.ok) {
         throw new Error(`Invoice with key ${key} not found in SAT`);
         }

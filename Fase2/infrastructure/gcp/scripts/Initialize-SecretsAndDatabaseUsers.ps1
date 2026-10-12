@@ -56,8 +56,8 @@ if ($activeProject -ne $ProjectId) {
 $secretDefinitions = @(
   @{ Name = 'sgo-db-app-password-staging'; Accounts = @('sgo-api-staging', 'sgo-worker-staging') },
   @{ Name = 'sgo-db-migrate-password-staging'; Accounts = @('sgo-migrate-staging') },
-  # El job de migración carga el mismo esquema global de configuración, que exige JWT_SECRET.
-  @{ Name = 'sgo-jwt-secret-staging'; Accounts = @('sgo-api-staging', 'sgo-migrate-staging') },
+  # Migración y worker cargan el esquema global de configuración, que exige JWT_SECRET.
+  @{ Name = 'sgo-jwt-secret-staging'; Accounts = @('sgo-api-staging', 'sgo-migrate-staging', 'sgo-worker-staging') },
   @{ Name = 'sgo-payklik-api-key-staging'; Accounts = @('sgo-api-staging', 'sgo-worker-staging', 'sgo-simulators-staging') },
   @{ Name = 'sgo-logiexpress-webhook-secret-staging'; Accounts = @('sgo-api-staging', 'sgo-simulators-staging') }
 )
