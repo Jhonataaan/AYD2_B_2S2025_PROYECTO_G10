@@ -1,6 +1,6 @@
 import type { Money, OperationContext } from '../common/operation-context.js';
 
-export const ERP_CREDIT_HISTORY_PORT = Symbol('ERP_CREDIT_HISTORY_PORT');
+export const ERP_CREDIT_HISTORY_PORT = Symbol.for('ERP_CREDIT_HISTORY_PORT');
 
 export interface ErpPurchasesData {
   orderCount: number;

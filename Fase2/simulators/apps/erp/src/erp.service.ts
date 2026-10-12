@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   HttpException,
   HttpStatus,
@@ -61,6 +61,58 @@ export class ErpService {
         customerId: 'customer-fixture-001',
         hasHistory: true,
         observedAt: '2026-10-01T12:00:00.000Z',
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 4,
+          totalAmount: { amountMinor: 120000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 4,
+          paidOnTimeCount: 3,
+          paidLateCount: 1,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 1,
+          returnedAmount: { amountMinor: 10000, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
+      '5d125bae-612f-443e-9f05-0552823f5904',
+      {
+        customerId: '5d125bae-612f-443e-9f05-0552823f5904',
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 4,
+          totalAmount: { amountMinor: 120000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 4,
+          paidOnTimeCount: 3,
+          paidLateCount: 1,
+          unpaidCount: 0,
+        },
+        returns: {
+          returnCount: 1,
+          returnedAmount: { amountMinor: 10000, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
+      'ebb7f5f9-ffea-4cbc-b1ff-e2d5d41e6c6b',
+      {
+        customerId: 'ebb7f5f9-ffea-4cbc-b1ff-e2d5d41e6c6b',
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
         period: {
           from: '2026-04-01T00:00:00.000Z',
           to: '2026-10-01T00:00:00.000Z',
