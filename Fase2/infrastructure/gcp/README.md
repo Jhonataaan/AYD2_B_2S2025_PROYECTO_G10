@@ -72,6 +72,29 @@ están activos siete backups diarios, PITR, crecimiento de disco limitado a 20 G
 protección de eliminación. Aún no hay usuario de aplicación ni secretos; por eso
 todavía no se ejecutan migraciones ni se despliegan servicios.
 
+## Usuarios y secretos
+
+El siguiente bloque crea credenciales aleatorias sin escribirlas en el
+repositorio. `sgo_migrate` conserva privilegios para crear el esquema mediante
+las migraciones; `sgo_app` recibe únicamente los roles predefinidos de lectura y
+escritura para la API y el worker. Cada secreto concede acceso solo a las cuentas
+de servicio que lo consumen.
+
+```powershell
+./Fase2/infrastructure/gcp/scripts/Initialize-SecretsAndDatabaseUsers.ps1
+./Fase2/infrastructure/gcp/scripts/Initialize-SecretsAndDatabaseUsers.ps1 -Apply
+```
+
+El script es idempotente: no rota credenciales existentes. La rotación requiere
+un procedimiento explícito para actualizar Cloud SQL y crear una nueva versión
+del secreto sin interrumpir los servicios.
+
+**Estado verificado (11/10/2026):** existen `sgo_app` y `sgo_migrate`, junto con
+los cinco secretos regionales en `us-central1`, cada uno con una sola versión
+habilitada. Los accesos `secretAccessor` se concedieron por secreto, no para todo
+el proyecto. El contenido de las credenciales no se imprimió ni se guardó en el
+repositorio.
+
 ## Validación local
 
 Desde la raíz del repositorio:
