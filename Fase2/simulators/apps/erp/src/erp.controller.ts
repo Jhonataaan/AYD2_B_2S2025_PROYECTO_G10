@@ -103,4 +103,11 @@ export class ErpController {
     );
     res.send(record.rawContent);
   }
+
+  // --- Consulta de Historial Crediticio ---
+
+  @Get("customers/:customerId/credit-history")
+  async getCustomerCreditHistory(@Param("customerId") customerId: string) {
+    return this.erpService.getCustomerCreditHistory(customerId);
+  }
 }

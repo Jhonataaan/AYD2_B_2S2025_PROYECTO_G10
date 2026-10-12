@@ -9,6 +9,7 @@ import { ReservationsWorkerModule } from './reservations/reservations-worker.mod
 import { PosIntegrationWorkerModule } from './pos-integration/pos-integration-worker.module.js';
 import { ErpExportWorkerModule } from './erp-export/erp-export-worker.module.js';
 import { LogisticsWorkerModule } from './logistics/logistics-worker.module.js';
+import { CreditWorkerModule } from './credit/credit-worker.module.js';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { LogisticsWorkerModule } from './logistics/logistics-worker.module.js';
     PosIntegrationWorkerModule,
     ErpExportWorkerModule,
     LogisticsWorkerModule,
+    CreditWorkerModule,
   ],
 })
 export class WorkerModule {}
