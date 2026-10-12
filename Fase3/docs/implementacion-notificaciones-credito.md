@@ -321,12 +321,58 @@ ni las redes del despliegue del proyecto.
 ## Estado de cierre e integración
 
 - Implementación local y pruebas del flujo de notificaciones: completadas.
-- Integración Git: estos cambios siguen en la rama de trabajo; falta revisión
-  final y el commit/merge que autorice el responsable. No se modificó Linear.
-- Verificar streaming en el proxy y en el despliegue como parte de la
-  integración propia: Next se verificó localmente; todavía se debe validar
-  el entorno desplegado y Nginx si se usa esa ruta. No asumir que el smoke WIF
-  prueba notificaciones ni declarar realizado un release de estos cambios.
+- Revisión final: TypeScript de backend/frontend y lint de los cambios aprobados.
+- Integración Git: cambios confirmados y merge local a `develop` en
+  `857f530114dda5c1aac282504c35a9fe48fbca0f`. No se hizo push ni se modificó Linear.
+- Staging Cloud Run: API, worker y frontend actualizados desde esa imagen
+  identificada por SHA. Stream verificado mediante el frontend desplegado.
+- La ruta local de Nginx no forma parte de esta verificación Cloud Run; no se
+  declara validada por el smoke WIF ni por las pruebas del proxy de Next.
 
-No se declara el ticket integrado/cerrado antes de cumplir esas verificaciones
-de integración. No se agregan trabajos de CI/CD de otro integrante a este alcance.
+No se agregan trabajos de CI/CD de otro integrante a este alcance. La publicación
+Git remota y el estado de Linear quedan a decisión del responsable.
+
+## Evidencia de staging — 12 de octubre de 2026
+
+Se mantuvieron las redes, identidades, variables, secretos y cantidad de réplicas.
+Solo se actualizaron imágenes y el timeout HTTP de API/frontend de 60 a 300
+segundos, autorizado para que coincida con la duración máxima del stream SSE.
+Los scripts de despliegue conservan este timeout para no revertirlo en futuras
+actualizaciones. No se creó release ni tag Git.
+
+| Componente | Revisión / ejecución verificada |
+| --- | --- |
+| API | `sgo-api-staging-00004-xfj` — tráfico 100 % |
+| Frontend | `sgo-frontend-staging-00003-x2t` — tráfico 100 % |
+| Worker | `sgo-worker-staging-00004-kdp` — Ready |
+| Migración | `sgo-migrate-staging-p8xnx` — completada correctamente |
+| Smoke SSE | `sgo-verify-notifications-857f530-j7h5w` — exit 0 |
+
+El smoke `Fase2/infrastructure/gcp/smoke/notification-stream.cjs`, ejecutado
+temporalmente dentro de la VPC, comprobó a través del frontend real:
+
+- HTTP 401 para acceso anónimo.
+- HTTP 200 y `text/event-stream` para dos clientes autenticados.
+- Señal `notifications.resync` al conectar.
+- Inserción de una fila de historial propia → trigger `NOTIFY` → señal SSE.
+- El segundo usuario no recibió el aviso del primero.
+- Heartbeats por ambas conexiones, sin transmitir cuerpos ni datos del cliente.
+
+Resultado registrado en Cloud Logging a las `2026-10-12T22:44:36.330796Z`:
+
+```json
+{"ok":true,"checks":["anonymous-401","authenticated-SSE","resync","PostgreSQL-NOTIFY","owner-isolation","heartbeat"],"scope":"staging transport smoke"}
+```
+
+El smoke creó únicamente clientes y metadata de prueba propios y los eliminó al
+terminar. No cambió datos financieros ni escenarios globales de simuladores.
+El job temporal se retira tras registrar su resultado; la evidencia sigue en
+Cloud Logging. Este smoke comprueba el transporte desplegado: el flujo de decisión
+de crédito/worker/Messaging/navegador se verificó integralmente en el entorno local
+descartable, no se presenta esta inserción de metadata como una compra real.
+
+Para rollback se conservaron las revisiones anteriores del API
+`sgo-api-staging-00002-p8j`, frontend `sgo-frontend-staging-00001-2fs` y la imagen
+anterior del worker `backend:sha-aff4dea2cd4538e0a3ebf482dd115ef3d8c7fa6d`.
+La migración agrega señales compatibles con el historial anterior; no se borraron
+tablas ni filas de negocio para desplegar el incremento.
