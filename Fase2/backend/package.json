@@ -28,6 +28,7 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "test:unit:credit": "vitest run libs/credit apps/worker/src/credit --reporter=default --reporter=junit --outputFile.junit=reports/junit-credit.xml",
     "test:security": "vitest run --config ./vitest.config.e2e.ts apps/api/test/security",
     "seed:inventory": "nest start identity-seed --entryFile inventory-main",
     "load:sgo2-30": "node ../scripts/load/sgo2-30-load.mjs"

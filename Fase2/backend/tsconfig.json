@@ -29,6 +29,18 @@
       "@sgo/contracts/*": [
         "./libs/contracts/src/*"
       ],
+      "@sgo/credit": [
+        "./libs/credit/src/index.ts"
+      ],
+      "@sgo/credit/*": [
+        "./libs/credit/src/*"
+      ],
+      "@sgo/erp-credit-history": [
+        "./libs/erp-credit-history/src/index.ts"
+      ],
+      "@sgo/erp-credit-history/*": [
+        "./libs/erp-credit-history/src/*"
+      ],
       "@sgo/database": [
         "./libs/database/src/index.ts"
       ],
@@ -89,6 +101,12 @@
       "@sgo/erp-export/*": [
         "./libs/erp-export/src/*"
       ],
+      "@sgo/erp-credit-history": [
+        "./libs/erp-credit-history/src/index.ts"
+      ],
+      "@sgo/erp-credit-history/*": [
+        "./libs/erp-credit-history/src/*"
+      ]
     }
   },
   "include": [
