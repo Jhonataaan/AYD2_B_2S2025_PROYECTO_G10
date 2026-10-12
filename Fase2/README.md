@@ -362,3 +362,21 @@ Cierra el dominio de pagos: valida con pruebas de caja negra reales (HTTP, Postg
 Variable de entorno nueva: ninguna. Comando nuevo: `pnpm run test:security` (dentro del contenedor de pruebas) corre solo esta suite; el comando de siempre ya la incluye.
 
 Validación realizada: en `backend`, typecheck, lint y **339 pruebas unitarias** (13 nuevas: escáner PCI); las **77 pruebas e2e en Docker** (43 nuevas: autenticación, autorización por rol, seguridad de pagos y escáner PCI contra datos reales) pasan con `docker compose --profile tools run --rm --build backend-tests`.
+
+## Evidencia de evaluación, solicitudes y obligaciones de crédito (SGO3-3)
+
+El crédito propio "Compra ahora, paga en 30 días" ya no usa fakes en memoria: el checkout consume un módulo real (`backend/libs/credit`) que decide con el historial del ERP y persiste cada solicitud sin que la petición espere al ERP.
+
+- **Política versionada y configurable** (`domain/credit-policy.ts`): función pura y determinista. Cada límite (monto máximo, compras mínimas, impagos, pagos tardíos, devoluciones, incidencias, frescura del historial y vigencia) es un parámetro de `CREDIT_*` en `.env.example`; al cambiar uno de negocio se cambia `CREDIT_POLICY_VERSION` y cada decisión persistida guarda con qué versión se tomó.
+- **Tres resultados distintos:** `ELIGIBLE`, `INELIGIBLE` (con razón pública: política, historia insuficiente o monto no soportado) e `INDETERMINATE` (ERP caído, datos incoherentes o desactualizados). Un fallo técnico **nunca** se interpreta como rechazo financiero.
+- **Historial** (`ErpCreditHistoryReader`): une las compras, pagos y devoluciones del ERP con las incidencias locales de los últimos 180 días, y distingue datos disponibles, sin registros y fuente no disponible. La consulta al ERP ocurre fuera de cualquier transacción.
+- **Persistencia** (`1789005000000-create-credit-tables`): `credit.credit_applications` (única por orden y por llave de idempotencia) y `credit.credit_obligations` (una por solicitud). Un trigger impide modificar una decisión terminal y un `CHECK` garantiza que el vencimiento a 30 días solo exista en las aprobadas. No se guarda el historial crudo, solo el resultado de cada regla.
+- **Idempotencia:** repetir la llave devuelve el mismo recurso; la misma llave u orden con otro cliente o monto responde `409`. Cinco envíos simultáneos crean una sola solicitud.
+- **Evaluación asíncrona:** al crear la solicitud se encola `credit.application.evaluation.v1` en la misma transacción; el worker la decide. Con el ERP caído se reintenta con el backoff del Outbox y solo en el último intento se cierra como rechazada con su razón pública, de modo que el pedido vuelve a poder pagarse con PayKlik.
+- **Decisión atómica:** en una sola transacción se actualiza la solicitud, se crea la obligación, el pedido pasa de `CREDIT_PENDING` a `PENDING_FISCAL` (aprobada, con factura y certificación como un pago aprobado) o a `PENDING_PAYMENT` (rechazada), y se encola `credit.application.decided.v1`. Si algo falla, no queda ningún efecto ni evento huérfano.
+- **Recuperación:** un barrido del worker crea la solicitud de los pedidos que quedaron en `CREDIT_PENDING` sin ella (por ejemplo, si la API cayó tras confirmar el pedido). Es idempotente por orden.
+- **Cliente solo ve lo suyo:** consultar una solicitud ajena responde igual que una inexistente.
+
+Variables nuevas (ver `.env.example`): `CREDIT_POLICY_VERSION`, `CREDIT_MAX_AMOUNT_MINOR`, `CREDIT_MIN_ORDER_COUNT`, `CREDIT_MAX_UNPAID_COUNT`, `CREDIT_MAX_LATE_PAYMENT_RATIO`, `CREDIT_MAX_RETURNED_AMOUNT_RATIO`, `CREDIT_MAX_INCIDENT_COUNT`, `CREDIT_MAX_HISTORY_AGE_HOURS`, `CREDIT_ELIGIBILITY_VALIDITY_SECONDS`, `CREDIT_ORPHAN_ORDER_SECONDS`, `CREDIT_RECOVERY_SWEEP_INTERVAL_MS` y `CREDIT_RECOVERY_BATCH_SIZE`.
+
+Validación realizada: en `backend`, typecheck, lint y **597 pruebas unitarias** (política, normalización, lector de historial, servicios, handler y barrido); las **108 pruebas e2e en Docker** (12 son de crédito, en `backend/apps/api/test/credit-application.e2e-spec.ts`: idempotencia concurrente, decisión atómica, rollback sin evento huérfano, decisión terminal protegida y recuperación) pasan con `docker compose --profile tools run --rm --build backend-tests`.
