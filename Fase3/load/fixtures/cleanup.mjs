@@ -9,7 +9,9 @@
  *   1. Libera las reservas ACTIVE de los clientes de la corrida (misma
  *      semántica que la API: RELEASED, o EXPIRED si ya vencieron).
  *   2. Desactiva sus productos y SKU (active = false): dejan de verse en el catálogo.
- * No borra usuarios, órdenes, pagos ni facturas (ver --purge).
+ *   3. Desactiva sus clientes (is_active = false) y revoca sus sesiones de
+ *      refresh: ya no pueden iniciar sesión ni renovar tokens.
+ * No borra usuarios, órdenes, pagos, facturas ni solicitudes de crédito (ver --purge).
  *
  * No necesita el manifest: identifica los datos por criterios exactos derivados
  * del run-id (lib/cleanup-core.mjs). Si el manifest existe, comprueba que sea de
@@ -24,7 +26,7 @@ import { assertSafeTarget, GuardError } from './lib/guard.mjs';
 import { createDb, DbError } from './lib/db.mjs';
 import { assertRunId, PlanError } from './lib/plan.mjs';
 import { manifestPath, ManifestError, readManifest, redact, writeManifest } from './lib/manifest.mjs';
-import { deactivateRunFixtures, releaseRunReservations, runStockSnapshot } from './lib/cleanup-core.mjs';
+import { deactivateRunFixtures, deactivateRunUsers, releaseRunReservations, runStockSnapshot } from './lib/cleanup-core.mjs';
 
 const env = process.env;
 const secretValues = () => [env.LOAD_STOCK_PASSWORD, env.LOAD_CLIENT_PASSWORD, env.DB_PASSWORD].filter(Boolean);
@@ -69,7 +71,7 @@ function loadManifest(runId, manifestFile, target) {
   return { manifest, file };
 }
 
-function printSummary(runId, reservations, fixtures, stock) {
+function printSummary(runId, reservations, fixtures, users, stock) {
   console.log(`Limpieza de la corrida ${runId}:`);
   console.log(`  clientes de la corrida encontrados: ${reservations.runUsers}`);
   console.log(`  reservas liberadas ahora: ${reservations.released} (vencidas marcadas EXPIRED: ${reservations.expired}), unidades devueltas: ${reservations.unitsReleased}; ya cerradas antes: ${reservations.alreadyClosed}`);
@@ -78,8 +80,9 @@ function printSummary(runId, reservations, fixtures, stock) {
   }
   console.log(`  SKU: ${fixtures.skus.found} encontrados, ${fixtures.skus.deactivated} desactivados ahora, ${fixtures.skus.alreadyInactive} ya estaban inactivos`);
   console.log(`  productos: ${fixtures.products.found} encontrados, ${fixtures.products.deactivated} desactivados ahora, ${fixtures.products.alreadyInactive} ya estaban inactivos`);
+  console.log(`  clientes: ${users.found} encontrados, ${users.deactivated} desactivados ahora, ${users.alreadyInactive} ya estaban inactivos; sesiones revocadas ahora: ${users.sessionsRevoked}`);
   for (const row of stock) {
-    console.log(`  saldo ${row.code}@${row.location_id ?? '-'}: físico ${row.physical ?? 0}, reservado ${row.reserved ?? 0}, disponible ${row.available ?? 0}, coherente: ${row.coherent ? 'sí' : 'NO'}`);
+    console.log(`  saldo ${row.code}@${row.location_id ?? '-'}: físico ${row.physical ?? 0}, reservado ${row.reserved ?? 0} (activas ${row.active_reserved ?? 0} + consumidas sin despachar ${row.consumed_pending_fulfillment ?? 0}), disponible ${row.available ?? 0}, coherente: ${row.coherent ? 'sí' : 'NO'}`);
   }
 }
 
@@ -95,16 +98,17 @@ async function main() {
 
   const reservations = releaseRunReservations(db, options.runId);
   const fixtures = deactivateRunFixtures(db, options.runId);
+  const users = deactivateRunUsers(db, options.runId);
   const stock = runStockSnapshot(db, options.runId);
-  printSummary(options.runId, reservations, fixtures, stock);
+  printSummary(options.runId, reservations, fixtures, users, stock);
 
   if (manifest) {
-    const cleanups = [...(manifest.cleanups ?? []), { at: new Date().toISOString(), reservations, fixtures }];
+    const cleanups = [...(manifest.cleanups ?? []), { at: new Date().toISOString(), reservations, fixtures, users }];
     writeManifest({ ...manifest, status: 'cleaned', cleanups }, { env, secretValues: secretValues(), file });
     console.log(`  manifest actualizado: ${file}`);
   }
   if (stock.some((row) => !row.coherent)) {
-    throw new CleanupError('Hay saldos incoherentes en los SKU de la corrida (reservado distinto de las reservas activas o mayor que el físico); revisar antes de reutilizar los datos.');
+    throw new CleanupError('Hay saldos incoherentes en los SKU de la corrida (reservado distinto de reservas activas + consumidas sin despachar, o mayor que el físico); revisar antes de reutilizar los datos.');
   }
 }
 

@@ -15,8 +15,8 @@
  * posición ('load-abc1234-u...'), y ningún run-id puede contener '-' para
  * "absorber" el resto del prefijo. Los SKU y slugs se comparan por igualdad.
  *
- * Solo se tocan esos datos. Las reservas activas de clientes ajenos sobre los
- * SKU de la corrida se cuentan pero no se liberan.
+ * Solo se tocan esos datos (todo con UPDATE, sin DELETE). Las reservas activas
+ * de clientes ajenos sobre los SKU de la corrida se cuentan pero no se liberan.
  */
 import { assertRunId } from './plan.mjs';
 
@@ -155,8 +155,43 @@ export function releaseRunReservations(db, runId) {
 }
 
 /**
- * Saldos de los SKU de la corrida y coherencia: reserved debe ser igual a la
- * suma de reservas ACTIVE (de cualquier cliente) y no superar physical.
+ * Desactiva (sin borrar) los clientes de la corrida y revoca sus sesiones de
+ * refresh, con el mismo criterio exacto de correo. Idempotente.
+ *   - is_active = false: login, refresh y /auth/me rechazan la cuenta.
+ *   - identity.sessions: revoked_at = now(), revocation_reason = 'LOAD_CLEANUP'
+ *     (la misma forma en que la API revoca en logout), sin DELETE.
+ * Un access token ya emitido sigue siendo válido hasta su vencimiento
+ * (JWT_ACCESS_TTL_SECONDS) en los endpoints que solo verifican la firma.
+ */
+export function deactivateRunUsers(db, runId) {
+  const criteria = runCriteria(runId);
+  return db.scriptJson(`
+    WITH ru AS (
+      SELECT u.id, u.is_active FROM identity.users u
+       WHERE ${RUN_USER_PREDICATE}
+       ORDER BY u.id FOR UPDATE
+    ), du AS (
+      UPDATE identity.users x SET is_active = false, updated_at = now()
+        FROM ru WHERE x.id = ru.id AND ru.is_active RETURNING x.id
+    ), ds AS (
+      UPDATE identity.sessions s SET revoked_at = now(), revocation_reason = 'LOAD_CLEANUP'
+       WHERE s.user_id IN (SELECT id FROM ru) AND s.revoked_at IS NULL
+      RETURNING s.id
+    )
+    SELECT jsonb_build_object(
+      'found', (SELECT count(*) FROM ru),
+      'deactivated', (SELECT count(*) FROM du),
+      'alreadyInactive', (SELECT count(*) FROM ru WHERE NOT ru.is_active),
+      'sessionsRevoked', (SELECT count(*) FROM ds));
+  `, { user_prefix: criteria.user_prefix, user_email_len: criteria.user_email_len });
+}
+
+/**
+ * Saldos de los SKU de la corrida y coherencia. Igual que ReservationsStore:
+ * una reserva ACTIVE ocupa "reserved"; al consumirse (CONSUMED, la orden ya se
+ * creó) lo sigue ocupando hasta el despacho físico (fulfill), que descuenta
+ * physical y reserved y deja el movimiento 'reservation-fulfill:<reserva>:<sku>'.
+ * Por eso reserved debe ser ACTIVE + CONSUMED sin despachar, y no superar physical.
  */
 export function runStockSnapshot(db, runId) {
   const criteria = runCriteria(runId);
@@ -166,13 +201,21 @@ export function runStockSnapshot(db, runId) {
            coalesce((SELECT sum(ri.quantity)::int
                        FROM inventory.reservation_items ri
                        JOIN inventory.reservations r ON r.id = ri.reservation_id
-                      WHERE r.status = 'ACTIVE' AND ri.sku_id = s.id AND ri.location_id = b.location_id), 0) AS active_reserved
+                      WHERE r.status = 'ACTIVE' AND ri.sku_id = s.id AND ri.location_id = b.location_id), 0) AS active_reserved,
+           coalesce((SELECT sum(ri.quantity)::int
+                       FROM inventory.reservation_items ri
+                       JOIN inventory.reservations r ON r.id = ri.reservation_id
+                      WHERE r.status = 'CONSUMED' AND ri.sku_id = s.id AND ri.location_id = b.location_id
+                        AND NOT EXISTS (
+                          SELECT 1 FROM inventory.inventory_movements m
+                           WHERE m.idempotency_key = 'reservation-fulfill:' || r.id::text || ':' || ri.sku_id::text)), 0) AS consumed_pending_fulfillment
       FROM catalog.skus s
       LEFT JOIN inventory.inventory_balances b ON b.sku_id = s.id
      WHERE s.attributes->>'loadRunId' = :'run_id'
      ORDER BY s.code, b.location_id
   `, { run_id: criteria.run_id }).map((row) => ({
     ...row,
-    coherent: row.physical === null || (row.reserved === row.active_reserved && row.reserved <= row.physical),
+    coherent: row.physical === null
+      || (row.reserved === row.active_reserved + row.consumed_pending_fulfillment && row.reserved <= row.physical),
   }));
 }
