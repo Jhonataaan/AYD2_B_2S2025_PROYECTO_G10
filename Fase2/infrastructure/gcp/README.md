@@ -122,11 +122,12 @@ que un workflow de otra rama use esta identidad. No se crean claves JSON.
 Esta identidad está creada en GCP. Se preparó `.github/workflows/gcp-wif-smoke.yml`
 para comprobar, de forma no mutante, la autenticación WIF y la lectura de recursos
 de Artifact Registry y Cloud Run. También se configuraron en GitHub las variables
-de staging que consume el job. La prueba todavía no se ha ejecutado: el workflow
-debe integrarse en `develop` para que su push permitido obtenga el token OIDC.
-Esta comprobación no despliega imágenes ni valida un flujo de compra. Los tokens
-usados por `Test-InternalSimulators.ps1` provienen del metadata server de Cloud Run
-y solo autorizan llamadas internas a simuladores; no prueban WIF de GitHub.
+de staging que consume el job. El smoke se ejecutó desde `develop` el 12/10/2026
+y pasó: [ejecución de GitHub Actions #38](https://github.com/Jhonataaan/AYD2_B_2S2025_PROYECTO_G10/actions/runs/38295495171).
+Validó la identidad federada y la lectura de recursos; no despliega imágenes ni
+valida un flujo de compra. Los tokens usados por `Test-InternalSimulators.ps1`
+provienen del metadata server de Cloud Run y solo autorizan llamadas internas a
+simuladores; no prueban WIF de GitHub.
 
 El rol `roles/artifactregistry.writer` se concede únicamente al repositorio
 `sgo-containers`; `roles/iam.serviceAccountUser` se concede solo sobre las cuentas

@@ -207,11 +207,13 @@ Si falta alguna variable obligatoria, la etapa de deploy debe fallar al inicio c
   despliegue. No agregarlo al workflow de despliegue; si se automatiza un seed,
   deberá tener un paso/identidad separado y acceso temporal.
 
-**Pendiente para integrar el workflow:** el proveedor WIF y la cuenta ya existen
-en GCP, pero aún no se validó una autenticación desde GitHub Actions. El workflow
-actual no despliega a GCP y publica imágenes en GHCR; el despliegue manual de
-staging usa Artifact Registry. CI/CD debe alinear publicación/lectura de imágenes
-con `sgo-containers` y solicitar `id-token: write`. La identidad creada solo
+**WIF de staging validado (12/10/2026):** el smoke de GitHub Actions autenticó
+con la cuenta federada y consultó Artifact Registry y Cloud Run sin hacer cambios.
+[Ejecución #38](https://github.com/Jhonataaan/AYD2_B_2S2025_PROYECTO_G10/actions/runs/38295495171).
+Esto valida WIF y los permisos de lectura del smoke, pero no un despliegue ni una
+compra completa. El workflow de CI actual publica imágenes en GHCR y aún no
+despliega a GCP; CI/CD debe alinear publicación/lectura de imágenes con
+`sgo-containers` y desplegar usando el digest probado. La identidad creada solo
 autoriza `develop`; producción requiere identidad y permisos separados.
 
 Los smoke tests anteriores que obtuvieron tokens OIDC desde Cloud Run validan la
