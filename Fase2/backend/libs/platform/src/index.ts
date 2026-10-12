@@ -6,5 +6,6 @@ export * from './errors/problem-details.model.js';
 export * from './idempotency/idempotency-key.guard.js';
 export * from './idempotency/require-idempotency-key.decorator.js';
 export * from './logging/http-logging.interceptor.js';
+export * from './http/simulator-fetch.js';
 export * from './pagination/page-query.dto.js';
 export * from './pagination/page-result.js';

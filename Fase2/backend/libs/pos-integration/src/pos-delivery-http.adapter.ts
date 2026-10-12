@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 
 const DEFAULT_TIMEOUT_MS = 5000;
 
@@ -44,7 +45,7 @@ export class PosDeliveryHttpAdapter {
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
-      const response = await fetch(
+      const response = await fetchSimulator(
         `${this.baseUrl}/stores/${encodeURIComponent(request.storeId)}/events`,
         {
           method: 'POST',

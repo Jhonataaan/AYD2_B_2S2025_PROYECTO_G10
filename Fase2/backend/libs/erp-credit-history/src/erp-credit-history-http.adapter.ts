@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { fetchSimulator } from '@sgo/platform';
 import type { OperationContext } from '../../contracts/src/common/operation-context.js';
 import {
   ERP_CREDIT_HISTORY_PORT,
@@ -30,7 +31,7 @@ export class ErpCreditHistoryHttpAdapter implements ErpCreditHistoryPort {
         `Consultando historial ERP para cliente: ${customerId} (correlation: ${context.correlationId})`,
       );
 
-      const response = await fetch(url, {
+      const response = await fetchSimulator(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

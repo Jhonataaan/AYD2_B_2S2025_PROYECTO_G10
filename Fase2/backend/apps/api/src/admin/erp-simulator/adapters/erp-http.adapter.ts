@@ -1,5 +1,6 @@
 ﻿import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 import { createHash } from 'node:crypto';
 import type {
   ErpExportPort,
@@ -39,7 +40,7 @@ export class ErpHttpAdapter implements ErpExportPort {
         `[ERP] Sending ${request.format} export. Checksum: ${checksum.slice(0, 8)}... (Correlation: ${context.correlationId})`,
       );
 
-      const response = await fetch(`${this.baseUrl}/imports/sales`, {
+      const response = await fetchSimulator(`${this.baseUrl}/imports/sales`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -96,7 +97,7 @@ export class ErpHttpAdapter implements ErpExportPort {
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
-      const response = await fetch(`${this.baseUrl}/imports/${encodeURIComponent(batchId)}`, {
+      const response = await fetchSimulator(`${this.baseUrl}/imports/${encodeURIComponent(batchId)}`, {
         headers: {
           'x-correlation-id': context.correlationId,
         },

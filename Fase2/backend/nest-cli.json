@@ -55,6 +55,15 @@
         "tsConfigPath": "apps/identity-seed/tsconfig.app.json"
       }
     },
+    "inventory-seed": {
+      "type": "application",
+      "root": "apps/identity-seed",
+      "entryFile": "inventory-main",
+      "sourceRoot": "apps/identity-seed/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/identity-seed/tsconfig.app.json"
+      }
+    },
     "migrate": {
       "type": "application",
       "root": "apps/migrate",

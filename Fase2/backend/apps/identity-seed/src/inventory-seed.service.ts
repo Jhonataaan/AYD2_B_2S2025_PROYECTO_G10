@@ -87,7 +87,7 @@ export class InventorySeedService {
             locationId: options.locationId,
             type: 'INBOUND',
             quantity: options.quantity,
-            reason: `Carga local de demostración (${options.runId})`,
+            reason: `Carga de demostración (${options.runId})`,
           },
         },
       );
@@ -106,18 +106,24 @@ export class InventorySeedService {
         'http://localhost:8080/api',
       ),
     );
-    if (
-      apiUrl.protocol !== 'http:' ||
-      !['localhost', '127.0.0.1'].includes(apiUrl.hostname)
-    ) {
+    const localTarget =
+      apiUrl.protocol === 'http:' &&
+      ['localhost', '127.0.0.1'].includes(apiUrl.hostname);
+    const stagingTarget =
+      apiUrl.protocol === 'https:' &&
+      apiUrl.hostname.startsWith('sgo-api-staging-') &&
+      apiUrl.hostname.endsWith('.run.app') &&
+      this.configService.get<string>('INVENTORY_SEED_REMOTE_CONFIRM') ===
+        apiUrl.origin;
+    if (!localTarget && !stagingTarget) {
       throw new Error(
-        'La seed solo puede apuntar a una API HTTP local (localhost o 127.0.0.1).',
+        'La seed exige una API local o el origen HTTPS exacto de staging confirmado en INVENTORY_SEED_REMOTE_CONFIRM.',
       );
     }
 
     if (this.configService.get<string>('INVENTORY_SEED_CONFIRM') !== 'YES') {
       throw new Error(
-        'Confirma la carga local configurando INVENTORY_SEED_CONFIRM=YES.',
+        'Confirma la carga configurando INVENTORY_SEED_CONFIRM=YES.',
       );
     }
 

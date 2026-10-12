@@ -44,6 +44,19 @@ export interface SalesImportPayload {
   declaredTotal?: number;
 }
 
+interface CustomerSalePayload {
+  orderId: string;
+  amountMinor: number;
+  currency: string;
+  occurredAt: string;
+}
+
+export interface CustomerSaleResponse {
+  customerId: string;
+  orderId: string;
+  duplicate: boolean;
+}
+
 @Injectable()
 export class ErpService {
   private scenario: ErpScenario = "ACCEPTED";
@@ -52,6 +65,7 @@ export class ErpService {
   private readonly imports: Map<string, ErpImportRecord> = new Map();
   private readonly idempotencyIndex: Map<string, string> = new Map();
   private readonly checksumIndex: Map<string, string> = new Map();
+  private readonly processedCustomerSales: Set<string> = new Set();
 
   // Fixtures de clientes para consulta de historial crediticio
   private readonly customerCreditHistory: Map<string, any> = new Map([
@@ -249,6 +263,7 @@ export class ErpService {
     this.imports.clear();
     this.idempotencyIndex.clear();
     this.checksumIndex.clear();
+    this.processedCustomerSales.clear();
     this.scenario = "ACCEPTED";
     this.failFirstNCount = 0;
     this.currentFailCount = 0;
@@ -515,7 +530,44 @@ export class ErpService {
     };
   }
 
-  recordCustomerSale(customerId: string, body?: any) {
+  async recordCustomerSale(
+    customerId: string,
+    body: unknown,
+    idempotencyKey?: string
+  ): Promise<CustomerSaleResponse> {
+    const payload = this.parseCustomerSale(body);
+    if (!customerId.trim() || !idempotencyKey?.trim()) {
+      throw new BadRequestException(
+        "customerId e Idempotency-Key son obligatorios"
+      );
+    }
+
+    const expectedKey = `erp-sale:${payload.orderId}:${customerId}`;
+    if (idempotencyKey !== expectedKey) {
+      throw new BadRequestException("Idempotency-Key no corresponde a la venta");
+    }
+    if (this.processedCustomerSales.has(idempotencyKey)) {
+      return { customerId, orderId: payload.orderId, duplicate: true };
+    }
+
+    if (this.scenario === "HTTP_500") {
+      throw new InternalServerErrorException(
+        "Simulated ERP failure while recording customer sale"
+      );
+    }
+    if (
+      this.scenario === "FAIL_FIRST_N" &&
+      this.currentFailCount < this.failFirstNCount
+    ) {
+      this.currentFailCount++;
+      throw new InternalServerErrorException(
+        "Simulated ERP failure while recording customer sale"
+      );
+    }
+    if (this.scenario === "REJECTED_FORMAT") {
+      throw new BadRequestException("Simulated ERP sale rejection");
+    }
+
     let record = this.customerCreditHistory.get(customerId);
     if (!record) {
       record = {
@@ -543,13 +595,38 @@ export class ErpService {
       };
       this.customerCreditHistory.set(customerId, record);
     }
-    const amountMinor = Number(body?.amountMinor) || 10000;
     record.hasHistory = true;
     record.purchases.orderCount += 1;
-    record.purchases.totalAmount.amountMinor += amountMinor;
-    record.payments.dueCount += 1;
-    record.payments.paidOnTimeCount += 1;
+    record.purchases.totalAmount.amountMinor += payload.amountMinor;
+    record.purchases.totalAmount.currency = payload.currency;
     record.observedAt = new Date().toISOString();
-    return record;
+    record.period.to = payload.occurredAt;
+    this.processedCustomerSales.add(idempotencyKey);
+
+    if (this.scenario === "TIMEOUT_AFTER_IMPORT") {
+      await new Promise((resolve) => setTimeout(resolve, 15000));
+    }
+    return { customerId, orderId: payload.orderId, duplicate: false };
+  }
+
+  private parseCustomerSale(body: unknown): CustomerSalePayload {
+    if (!body || typeof body !== "object" || Object.keys(body).length !== 4) {
+      throw new BadRequestException("Payload de venta inválido");
+    }
+    const payload = body as Record<string, unknown>;
+    if (
+      typeof payload.orderId !== "string" ||
+      payload.orderId.trim().length === 0 ||
+      typeof payload.amountMinor !== "number" ||
+      !Number.isSafeInteger(payload.amountMinor) ||
+      payload.amountMinor <= 0 ||
+      typeof payload.currency !== "string" ||
+      !/^[A-Z]{3}$/.test(payload.currency) ||
+      typeof payload.occurredAt !== "string" ||
+      Number.isNaN(Date.parse(payload.occurredAt))
+    ) {
+      throw new BadRequestException("Payload de venta inválido");
+    }
+    return payload as unknown as CustomerSalePayload;
   }
 }

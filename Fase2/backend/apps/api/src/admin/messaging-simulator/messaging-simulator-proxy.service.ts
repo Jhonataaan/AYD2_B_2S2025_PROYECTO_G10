@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 import type {
   MessagingChannel,
   MessagingScenarioState,
@@ -97,7 +98,7 @@ export class MessagingSimulatorProxyService {
 
     let response: Response;
     try {
-      response = await fetch(`${this.baseUrl}${path}`, {
+      response = await fetchSimulator(`${this.baseUrl}${path}`, {
         method,
         headers:
           body === undefined ? undefined : { 'Content-Type': 'application/json' },

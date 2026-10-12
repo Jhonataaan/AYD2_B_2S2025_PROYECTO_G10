@@ -8,6 +8,7 @@ export const environmentValidationSchema = Joi.object({
   LOG_LEVEL: Joi.string()
     .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent')
     .default('info'),
+  CLOUD_RUN_SIMULATOR_IAM: Joi.boolean().truthy('true').falsy('false').default(false),
   DATABASE_URL: Joi.string().uri().optional(),
   DB_HOST: Joi.string().default('localhost'),
   DB_PORT: Joi.number().port().default(5432),
@@ -79,6 +80,11 @@ export const environmentValidationSchema = Joi.object({
     .min(1)
     .max(500)
     .default(50),
+  ERP_SALE_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(100)
+    .max(30_000)
+    .default(5_000),
   RESERVATION_EXPIRATION_SWEEP_INTERVAL_MS: Joi.number()
     .integer()
     .min(1_000)
