@@ -95,6 +95,25 @@ habilitada. Los accesos `secretAccessor` se concedieron por secreto, no para tod
 el proyecto. El contenido de las credenciales no se imprimió ni se guardó en el
 repositorio.
 
+## Migraciones como Cloud Run Job
+
+El job usa la misma imagen inmutable del backend, una identidad separada y la
+contraseña exclusiva de `sgo_migrate`. Se conecta por Direct VPC egress a la IP
+privada de Cloud SQL. Primero inspecciona y luego despliega/ejecuta:
+
+```powershell
+./Fase2/infrastructure/gcp/scripts/Deploy-Migrations.ps1
+./Fase2/infrastructure/gcp/scripts/Deploy-Migrations.ps1 -Apply
+```
+
+`--max-retries=0` evita repetir automáticamente una migración fallida; TypeORM
+ejecuta el conjunto en una transacción y una nueva ejecución explícita permite
+recuperar el proceso conservando evidencia en Cloud Run y Cloud Logging.
+
+**Estado verificado (11/10/2026):** la ejecución
+`sgo-migrate-staging-q8kcp` terminó correctamente usando la imagen
+`sha-0e76a53ca607bc5a02850e51c5fa8bee256d0073` y la conexión privada.
+
 ## Validación local
 
 Desde la raíz del repositorio:
