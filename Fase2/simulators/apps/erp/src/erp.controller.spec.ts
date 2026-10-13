@@ -8,7 +8,7 @@ describe("ErpController", () => {
   beforeEach(async () => {
     const app: TestingModule = await Test.createTestingModule({
       controllers: [ErpController],
-      providers: [ErpService],
+      providers: [{ provide: ErpService, useValue: { getHealth: () => ({ status: 'ok' }) } }],
     }).compile();
 
     erpController = app.get<ErpController>(ErpController);
