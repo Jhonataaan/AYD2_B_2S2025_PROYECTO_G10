@@ -95,6 +95,7 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
     fixtures: meta.fixtures ?? { mode: 'local' },
     runtimeConfig: meta.runtimeConfig ?? null,
     decisions: meta.decisions ?? null,
+    verification: meta.verification ?? null,
     outbox: meta.outbox ?? null,
     iterations: { count: iterations?.count ?? 0, perSecond: round(iterations?.rate) },
     httpRequests: { count: httpReqs?.count ?? 0, perSecond: round(httpReqs?.rate) },
@@ -106,6 +107,27 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
 }
 
 const cell = (value) => (value === null || value === undefined ? '—' : String(value));
+
+function verificationLines(summary) {
+  const verification = summary.verification;
+  if (summary.fixtures?.mode === 'external') {
+    return ['## Verificación de consistencia', '', 'No ejecutada: fixtures externos, sin acceso SQL.', ''];
+  }
+  if (!verification) return [];
+  if (verification.error) return ['## Verificación de consistencia', '', `No se pudo ejecutar: ${verification.error}`, ''];
+  const lines = [
+    `## Verificación de consistencia (C1 a C12): ${verification.failed ? `**${verification.failed} en FALLA**` : 'sin FALLAS'}`,
+    '',
+    '| Chequeo | Resultado | Qué comprueba | Detalle |',
+    '| --- | --- | --- | --- |',
+  ];
+  for (const item of verification.checks) {
+    const result = item.result === 'FALLA' ? '**FALLA**' : item.result;
+    lines.push(`| ${item.id} | ${result} | ${item.title} | ${item.detail.replaceAll('|', '/')} |`);
+  }
+  lines.push('');
+  return lines;
+}
 
 function decisionLines(decisions) {
   if (!decisions) return [];
@@ -172,7 +194,7 @@ export function summaryMarkdown(summary) {
     lines.push('');
   }
   if (summary.fixtures?.mode === 'external') lines.push(`> **${summary.fixtures.note}**`, '');
-  lines.push(...decisionLines(summary.decisions), ...configLines(summary.runtimeConfig), ...outboxLines(summary.outbox));
+  lines.push(...verificationLines(summary), ...decisionLines(summary.decisions), ...configLines(summary.runtimeConfig), ...outboxLines(summary.outbox));
   lines.push(
     '## Latencia por paso (ms)',
     '',

@@ -57,6 +57,8 @@ const observation = {};
 for (const [name, reasons] of Object.entries(OBSERVED_REASONS)) {
   for (const reason of reasons) observation[`${name}{reason:${reason}}`] = ['count>=0'];
 }
+// Checkouts correctos por modalidad: verify.mjs (C1) los compara con las órdenes en BD.
+for (const endpoint of ['checkout_payklik', 'checkout_credit']) observation[`purchase_steps_ok{endpoint:${endpoint}}`] = ['count>=0'];
 
 export const options = {
   scenarios: { [profile.id]: { ...buildScenario(profile), exec: 'purchase' } },
