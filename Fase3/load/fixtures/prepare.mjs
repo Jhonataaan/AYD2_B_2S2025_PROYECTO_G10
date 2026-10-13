@@ -6,7 +6,7 @@
  *   node Fase3/load/fixtures/prepare.mjs --users 25 --throughput-iterations 500 \
  *     [--quantity 1] [--contention-stock 10] [--price 100.00] \
  *     [--location STORE-01] [--category tecnologia] [--run-id <id>] \
- *     [--credit-users 25] [--credit-warmup 2]
+ *     [--credit-users 25] [--credit-warmup 2] [--print-manifest]
  *
  * Crea, todo etiquetado con el run-id:
  *   1. Un cliente por VU, copiando dentro del SQL el hash de contraseña de un
@@ -34,13 +34,17 @@
  *   - LOAD_RUNS_DIR: carpeta de manifests (por defecto Fase3/load/runs/, ignorada por Git).
  *   - LOAD_CLIENT_PASSWORD: contraseña de los clientes (la de la plantilla); obligatoria con --credit-users.
  *   - LOAD_WARMUP_TIMEOUT_S: espera máxima de las ventas al ERP del calentamiento (180).
+ *
+ * --print-manifest imprime el manifest al terminar (también si falla), en una
+ * línea JSON entre marcadores y sin secretos (assertNoSecrets). Sirve en el Cloud
+ * Run Job de staging, donde el manifest local se pierde con el contenedor.
  */
 import { parseArgs } from 'node:util';
 import { assertSafeTarget, GuardError } from './lib/guard.mjs';
 import { createDb, DbError } from './lib/db.mjs';
 import { createApi, ApiError } from './lib/api.mjs';
 import { buildPlan, normalizeOptions, PlanError } from './lib/plan.mjs';
-import { manifestExists, manifestPath, ManifestError, redact, writeManifest } from './lib/manifest.mjs';
+import { manifestExists, manifestPath, ManifestError, manifestPrintBlock, redact, writeManifest } from './lib/manifest.mjs';
 import { handlePrepareFailure } from './lib/failure.mjs';
 import { assertAllEligible, checkEligibility, waitErpSales, warmupCheckouts, WarmupError } from './lib/warmup.mjs';
 
@@ -60,10 +64,11 @@ function readOptions(argv) {
       category: { type: 'string' },
       'credit-users': { type: 'string' },
       'credit-warmup': { type: 'string' },
+      'print-manifest': { type: 'boolean' },
     },
     strict: true,
   });
-  return normalizeOptions({
+  const params = normalizeOptions({
     runId: values['run-id'],
     users: values.users,
     throughputIterations: values['throughput-iterations'],
@@ -75,6 +80,7 @@ function readOptions(argv) {
     creditUsers: values['credit-users'],
     creditWarmup: values['credit-warmup'],
   });
+  return { params, printManifest: Boolean(values['print-manifest']) };
 }
 
 /** Comprobaciones previas: no se escribe nada si fallan. */
@@ -195,7 +201,7 @@ function verifyStock(db, plan) {
 }
 
 async function main() {
-  const params = readOptions(process.argv.slice(2));
+  const { params, printManifest } = readOptions(process.argv.slice(2));
   const db = createDb(env);
   const target = assertSafeTarget(env, { extraHosts: db.dbHost ? [db.dbHost] : [] });
   const stockIdentifier = env.LOAD_STOCK_IDENTIFIER?.trim() || 'inventario@megastore.com';
@@ -295,6 +301,9 @@ async function main() {
     console.error(`Manifest parcial: ${manifestPath(plan.runId, env)}`);
     // Desactiva best-effort lo creado, guarda el manifest "failed" y relanza el error original.
     handlePrepareFailure({ error, db, runId: plan.runId, steps: manifest.steps, secretValues, save });
+  } finally {
+    // Siempre, también si falló: así cleanup y run-profile pueden recuperarlo de los logs.
+    if (printManifest) console.log(manifestPrintBlock(manifest, secretValues));
   }
 }
 

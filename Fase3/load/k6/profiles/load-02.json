@@ -1,0 +1,16 @@
+{
+  "id": "load-02",
+  "objective": "Baseline de la ruta de crédito a 30 días (clientes elegibles), modelo cerrado",
+  "status": "por aprobar",
+  "executor": "constant-vus",
+  "vus": 25,
+  "duration": "10m",
+  "rampUp": "1m",
+  "creditRatio": 1,
+  "creditWarmup": 2,
+  "thinkTimeMs": 1000,
+  "users": 25,
+  "quantity": 1,
+  "stock": { "throughputIterations": 4400, "contentionStock": 10 },
+  "thresholds": {}
+}

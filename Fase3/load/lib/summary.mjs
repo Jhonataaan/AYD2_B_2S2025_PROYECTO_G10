@@ -63,6 +63,8 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
     dependencyUnavailable: count(exported, 'dependency_unavailable'),
     purchaseStepsOk: count(exported, 'purchase_steps_ok'),
     sessionRenewals: count(exported, 'session_renewals'),
+    creditIterations: count(exported, 'iterations_credit'),
+    traditionalIterations: count(exported, 'iterations_traditional'),
   };
   return {
     schemaVersion: 1,
@@ -88,6 +90,10 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
       finishedAt: meta.finishedAt ?? null,
     },
     exitCodes: { k6: k6ExitCode, cleanup: cleanupExitCode },
+    fixtures: meta.fixtures ?? { mode: 'local' },
+    runtimeConfig: meta.runtimeConfig ?? null,
+    decisions: meta.decisions ?? null,
+    outbox: meta.outbox ?? null,
     iterations: { count: iterations?.count ?? 0, perSecond: round(iterations?.rate) },
     httpRequests: { count: httpReqs?.count ?? 0, perSecond: round(httpReqs?.rate) },
     totals,
@@ -98,6 +104,45 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
 }
 
 const cell = (value) => (value === null || value === undefined ? '—' : String(value));
+
+function decisionLines(decisions) {
+  if (!decisions) return [];
+  if (decisions.error) return ['## Decisiones de crédito', '', `No se pudieron medir: ${decisions.error}`, ''];
+  const lines = [
+    '## Decisiones de crédito (SQL)',
+    '',
+    `- Órdenes de crédito: ${decisions.creditOrders}; decididas: ${decisions.decided}; sin decidir: ${decisions.undecided}${decisions.timedOut ? ' (se alcanzó LOAD_DECISION_WAIT_MAX_S)' : ''}${decisions.interrupted ? ' (espera interrumpida)' : ''}; espera tras k6: ${decisions.waitedSeconds} s.`,
+    `- Por decisión: ${JSON.stringify(decisions.byDecision)}; estado de las órdenes: ${JSON.stringify(decisions.byOrderStatus)}.`,
+    `- Por decisión y motivo: ${JSON.stringify(decisions.byReason)}.`,
+    `- Tiempo hasta la decisión${decisions.truncated ? ' (TRUNCADO: solo las decididas)' : ''}: orden → solicitud p50 ${cell(decisions.orderToApplicationSeconds.p50)} s, p95 ${cell(decisions.orderToApplicationSeconds.p95)} s, máx. ${cell(decisions.orderToApplicationSeconds.max)} s; solicitud → decisión p50 ${cell(decisions.applicationToDecisionSeconds.p50)} s, p95 ${cell(decisions.applicationToDecisionSeconds.p95)} s, máx. ${cell(decisions.applicationToDecisionSeconds.max)} s.`,
+    '',
+  ];
+  return lines;
+}
+
+function configLines(config) {
+  if (!config) return [];
+  if (!config.available) return ['## Configuración efectiva', '', `No disponible: ${config.reason}`, ''];
+  const lines = ['## Configuración efectiva', ''];
+  for (const [service, variables] of Object.entries(config.services ?? {})) {
+    lines.push(`- ${service}: ${variables.error ? variables.error : Object.entries(variables).map(([k, v]) => `${k}=${v}`).join(', ') || '(ninguna)'}`);
+  }
+  lines.push('');
+  return lines;
+}
+
+function outboxLines(outbox) {
+  if (!outbox) return [];
+  if (outbox.error) return ['## Outbox', '', `No se pudo leer: ${outbox.error}`, ''];
+  const fmt = (rows) => (rows.length ? rows.map((row) => `${row.job_type} ${row.status}=${row.count}`).join(', ') : 'vacío');
+  return [
+    `## Outbox al terminar (sin ${outbox.excludedJobType}, que no tiene consumidor)`,
+    '',
+    `- Jobs de la corrida: ${fmt(outbox.run)}.`,
+    `- Backlog global (estado distinto de SUCCESS): ${fmt(outbox.globalNotSuccess)}.`,
+    '',
+  ];
+}
 
 export function summaryMarkdown(summary) {
   const lines = [
@@ -110,7 +155,7 @@ export function summaryMarkdown(summary) {
     `- Destino: ${cell(summary.environment.targetHost)} (${cell(summary.environment.targetEnv)}); commit ${cell(summary.environment.commit)}; k6 ${cell(summary.environment.k6Image)}.`,
     `- Inicio ${cell(summary.environment.startedAt)}; fin ${cell(summary.environment.finishedAt)}.`,
     `- Códigos de salida: k6 ${cell(summary.exitCodes.k6)}, cleanup ${cell(summary.exitCodes.cleanup)}.`,
-    `- Iteraciones: ${summary.iterations.count} (${cell(summary.iterations.perSecond)}/s); peticiones HTTP: ${summary.httpRequests.count} (${cell(summary.httpRequests.perSecond)}/s).`,
+    `- Iteraciones: ${summary.iterations.count} (${cell(summary.iterations.perSecond)}/s; crédito ${summary.totals.creditIterations}, tradicional ${summary.totals.traditionalIterations}); peticiones HTTP: ${summary.httpRequests.count} (${cell(summary.httpRequests.perSecond)}/s).`,
     '',
     '## Clasificación',
     '',
@@ -124,6 +169,8 @@ export function summaryMarkdown(summary) {
     for (const row of summary.reasons) lines.push(`| ${row.category} | ${row.reason} | ${row.count} |`);
     lines.push('');
   }
+  if (summary.fixtures?.mode === 'external') lines.push(`> **${summary.fixtures.note}**`, '');
+  lines.push(...decisionLines(summary.decisions), ...configLines(summary.runtimeConfig), ...outboxLines(summary.outbox));
   lines.push(
     '## Latencia por paso (ms)',
     '',

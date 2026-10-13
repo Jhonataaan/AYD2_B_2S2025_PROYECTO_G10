@@ -15,7 +15,7 @@ test('errorCode toma el último código entre paréntesis de detail', () => {
 
 test('respuestas esperadas por paso son ok', () => {
   for (const [step, status] of [['cart_clear', 200], ['cart_clear', 204], ['cart_add', 200], ['product', 200],
-    ['checkout_payklik', 201], ['checkout_credit', 202], ['order_status', 200], ['order_payments', 200], ['session_login', 200]]) {
+    ['checkout_payklik', 201], ['order_status', 200], ['order_payments', 200], ['session_login', 200], ['credit_eligibility', 200]]) {
     assert.deepEqual(classify(step, { status, body: {} }), { category: CATEGORY.OK, reason: 'ok' }, `${step} ${status}`);
   }
 });
@@ -34,6 +34,17 @@ test('409 de stock es rechazo válido; 409 CART_VERSION_CONFLICT es error técni
     { category: CATEGORY.VALID_REJECTION, reason: 'insufficient_stock' });
   assert.deepEqual(classify('cart_add', problem(409, 'El carrito fue modificado desde otro canal (CART_VERSION_CONFLICT)')),
     { category: CATEGORY.TECHNICAL, reason: 'cart_version_conflict' });
+});
+
+test('crédito: 202 es ok solo si la orden queda en CREDIT_PENDING', () => {
+  assert.deepEqual(classify('checkout_credit', { status: 202, body: { order: { status: 'CREDIT_PENDING' } } }),
+    { category: CATEGORY.OK, reason: 'ok' });
+  for (const body of [{}, { order: { status: 'PENDING_PAYMENT' } }, null]) {
+    assert.deepEqual(classify('checkout_credit', { status: 202, body }),
+      { category: CATEGORY.TECHNICAL, reason: 'credit_unexpected_order_status' });
+  }
+  // Un 201 (respuesta de PayKlik) en la ruta de crédito es un estado no previsto.
+  assert.equal(classify('checkout_credit', { status: 201, body: { order: { status: 'PENDING_PAYMENT' } } }).category, CATEGORY.TECHNICAL);
 });
 
 test('crédito: no elegible es rechazo válido; no evaluable es dependencia', () => {

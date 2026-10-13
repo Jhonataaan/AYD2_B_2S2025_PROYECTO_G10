@@ -34,6 +34,7 @@ test('buildSummary trata los contadores ausentes como 0 y no declara éxito', ()
   const summary = buildSummary({ profile, runId: 'abc123', exported, k6ExitCode: 0, cleanupExitCode: 0 });
   assert.deepEqual(summary.totals, {
     technicalErrors: 1, validRejections: 2, dependencyUnavailable: 0, purchaseStepsOk: 278, sessionRenewals: 0,
+    creditIterations: 0, traditionalIterations: 0,
   });
   assert.match(summary.verdict, /no declara éxito/);
   const markdown = summaryMarkdown(summary);
@@ -53,4 +54,38 @@ test('buildSummary acepta el formato de handleSummary ({ values })', () => {
   assert.equal(summary.iterations.count, 40);
   assert.equal(summary.steps[0].p99, 45.7);
   assert.deepEqual(summary.reasons, [{ category: 'valid_rejections', reason: 'payment_rejected', count: 2 }]);
+});
+
+test('el resumen incluye decisiones (marcando truncado), configuración efectiva y outbox', () => {
+  const summary = buildSummary({
+    profile, runId: 'abc123', exported, k6ExitCode: 0, cleanupExitCode: 0,
+    meta: {
+      decisions: {
+        creditOrders: 10, decided: 7, undecided: 3, truncated: true, waitedSeconds: 900, timedOut: true, interrupted: false,
+        byDecision: { REJECTED: 7, SIN_SOLICITUD: 3 }, byReason: { 'REJECTED ["INSUFFICIENT_HISTORY"]': 7 },
+        byOrderStatus: { PENDING_PAYMENT: 7, CREDIT_PENDING: 3 },
+        orderToApplicationSeconds: { p50: 150, p95: 300, max: 320 }, applicationToDecisionSeconds: { p50: 0.6, p95: 1.2, max: 1.5 },
+      },
+      runtimeConfig: { available: true, services: { worker: { CREDIT_RECOVERY_BATCH_SIZE: '25' }, api: { JWT_ACCESS_TTL_SECONDS: '900' } } },
+      outbox: { excludedJobType: 'orders.order-placed.v1', run: [{ job_type: 'erp.customer-sale-registration.v1', status: 'SUCCESS', count: 12 }], globalNotSuccess: [] },
+    },
+  });
+  const markdown = summaryMarkdown(summary);
+  assert.match(markdown, /sin decidir: 3 \(se alcanzó LOAD_DECISION_WAIT_MAX_S\)/);
+  assert.match(markdown, /TRUNCADO: solo las decididas/);
+  assert.match(markdown, /worker: CREDIT_RECOVERY_BATCH_SIZE=25/);
+  assert.match(markdown, /sin orders\.order-placed\.v1/);
+  assert.match(markdown, /Backlog global \(estado distinto de SUCCESS\): vacío/);
+});
+
+test('en modo de fixtures externos el resumen avisa que no hay verificación por SQL', () => {
+  const summary = buildSummary({
+    profile, runId: 'abc123', exported, k6ExitCode: 0, cleanupExitCode: null,
+    meta: { fixtures: { mode: 'external', note: 'Fixtures externos (Cloud Run Job): NO son verificables en este modo' } },
+  });
+  assert.equal(summary.fixtures.mode, 'external');
+  const markdown = summaryMarkdown(summary);
+  assert.match(markdown, /Fixtures externos \(Cloud Run Job\): NO son verificables/);
+  assert.match(markdown, /cleanup —/);
+  assert.equal(buildSummary({ profile, runId: 'abc123', exported, k6ExitCode: 0, cleanupExitCode: 0 }).fixtures.mode, 'local');
 });
