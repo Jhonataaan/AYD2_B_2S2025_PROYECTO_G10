@@ -1,0 +1,24 @@
+{
+  "id": "load-05",
+  "objective": "Pico dentro del rango normal (2x la base de LOAD-04) y retorno a la base, modelo abierto; se evalúa la recuperación",
+  "status": "por aprobar",
+  "executor": "ramping-arrival-rate",
+  "startRate": 120,
+  "timeUnit": "1m",
+  "stages": [
+    { "duration": "5m", "target": 120 },
+    { "duration": "1m", "target": 240 },
+    { "duration": "5m", "target": 240 },
+    { "duration": "1m", "target": 120 },
+    { "duration": "5m", "target": 120 }
+  ],
+  "preAllocatedVUs": 25,
+  "maxVUs": 40,
+  "creditRatio": 0.08,
+  "creditWarmup": 2,
+  "thinkTimeMs": 1000,
+  "users": 40,
+  "quantity": 1,
+  "stock": { "throughputIterations": 2400, "contentionStock": 10 },
+  "thresholds": {}
+}

@@ -27,7 +27,7 @@ export function summaryText(data) {
     );
   }
   for (const name of [
-    'iterations_credit', 'iterations_traditional', 'technical_errors', 'valid_rejections',
+    'iterations_credit', 'iterations_traditional', 'dropped_iterations', 'technical_errors', 'valid_rejections',
     'dependency_unavailable', 'purchase_steps_ok', 'session_renewals',
   ]) {
     lines.push(`  ${name}: ${value(name, 'count') ?? 0}`);

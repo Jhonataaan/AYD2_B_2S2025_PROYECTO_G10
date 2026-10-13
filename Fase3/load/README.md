@@ -2,7 +2,7 @@
 
 Harness común para las pruebas de carga (SGO3-13, LOAD-01..05) y de estrés (SGO3-16). El contrato de perfiles, métricas y SLO está en [`Fase3/docs/carga-contrato-y-perfiles.md`](../docs/carga-contrato-y-perfiles.md).
 
-Estado actual: fixtures (con calentamiento de clientes de crédito), núcleo k6 con las rutas tradicional (PayKlik) y de crédito a 30 días, `run-profile.mjs` (con `--dry-run`) y los perfiles LOAD-01 y LOAD-02. `run-profile` espera las decisiones de crédito por SQL y registra la configuración efectiva y el backlog del outbox. `verify.mjs` y LOAD-03..05 se agregan después.
+Estado actual: fixtures (con calentamiento de clientes de crédito), núcleo k6 con las rutas tradicional (PayKlik) y de crédito a 30 días, `run-profile.mjs` (con `--dry-run`) y los perfiles LOAD-01 a LOAD-05, cada uno con su versión reducida. `run-profile` espera las decisiones de crédito por SQL y registra la configuración efectiva y el backlog del outbox. `verify.mjs` se agrega después.
 
 **Pendiente (SGO3-16):** el campo `payklik` del perfil (escenario y latencia del simulador por perfil, contrato §5.2) no está implementado; los perfiles usan el simulador tal como esté configurado. Queda para los perfiles de estrés.
 
@@ -204,8 +204,17 @@ El código de salida es 0 solo si k6 y `cleanup` terminan en 0. Los perfiles no 
 
 | Perfil | Ruta | Forma de carga | Comando |
 | --- | --- | --- | --- |
-| LOAD-01 | Tradicional (PayKlik) | 25 VUs, rampa 1 min + 10 min (`constant-vus` con rampa; k6 lo ejecuta como `ramping-vus`) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json` |
-| LOAD-02 | Crédito a 30 días (clientes elegibles) | Igual que LOAD-01; stock para 4400 iteraciones (la ruta tiene 3 pausas y hace más iteraciones) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-02.json` |
+| LOAD-01 | Tradicional (PayKlik) | Cerrado: 25 VUs, rampa 1 min + 10 min (`constant-vus` con rampa; k6 lo ejecuta como `ramping-vus`), think time 1 s | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json` |
+| LOAD-02 | Crédito a 30 días | Cerrado: **5 VUs**, think time **5 s**, rampa 1 min + 10 min (~20 órdenes de crédito por minuto) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-02.json` |
+| LOAD-03 | Mezcla, **8 % crédito** | Cerrado: 25 VUs, rampa 1 min + 10 min, think time 1 s (~24 órdenes de crédito por minuto) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-03.json` |
+| LOAD-04 | Mezcla de LOAD-03 | Abierto: `constant-arrival-rate` **120 iteraciones/min durante 30 min** (cruza la vida del token), 15–25 VUs (~10 órdenes de crédito por minuto) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-04.json` |
+| LOAD-05 | Mezcla de LOAD-03 | Abierto: `ramping-arrival-rate` base 120/min 5 min → subida 1 min → **pico 240/min** 5 min → bajada 1 min → base 5 min, 25–40 VUs (~19 órdenes de crédito por minuto en el pico) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-05.json` |
+
+Cada perfil tiene una versión reducida de 2 a 3 minutos con la misma ruta y forma (`k6/profiles/reducidos/load-0N.json`), para probar el harness y para medir en un equipo local.
+
+**Crédito acotado por el barrido de recuperación.** Por el defecto del id, la solicitud de crédito la crea el barrido del worker: a lo sumo **25 órdenes por minuto** (`CREDIT_RECOVERY_BATCH_SIZE` cada `CREDIT_RECOVERY_SWEEP_INTERVAL_MS`). Los perfiles mantienen su crédito por debajo de esa tasa para que las decisiones se puedan esperar y medir dentro de `LOAD_DECISION_WAIT_MAX_S`; `test/profiles.test.mjs` lo comprueba con el plan de `--dry-run`. Con el código actual, **todas las decisiones de LOAD-02 a LOAD-05 terminan `REJECTED / INSUFFICIENT_HISTORY`**: la solicitud se evalúa con `users.id` y el historial del ERP está registrado con `customers.id`. Las cifras de crédito miden el checkout (202) y la latencia del barrido, no aprobaciones.
+
+En los modelos abiertos (LOAD-04 y LOAD-05) el resumen reporta `dropped_iterations`: iteraciones que k6 no pudo iniciar por falta de VUs. Si no es 0, la tasa ofrecida no se sostuvo.
 
 ### Ruta de crédito y mezcla
 

@@ -34,7 +34,7 @@ test('buildSummary trata los contadores ausentes como 0 y no declara éxito', ()
   const summary = buildSummary({ profile, runId: 'abc123', exported, k6ExitCode: 0, cleanupExitCode: 0 });
   assert.deepEqual(summary.totals, {
     technicalErrors: 1, validRejections: 2, dependencyUnavailable: 0, purchaseStepsOk: 278, sessionRenewals: 0,
-    creditIterations: 0, traditionalIterations: 0,
+    creditIterations: 0, traditionalIterations: 0, droppedIterations: 0,
   });
   assert.match(summary.verdict, /no declara éxito/);
   const markdown = summaryMarkdown(summary);
