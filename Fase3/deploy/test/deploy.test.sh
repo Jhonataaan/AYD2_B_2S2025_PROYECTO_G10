@@ -163,6 +163,7 @@ test_simuladores_se_despliegan_solo_con_el_input_y_por_digest() {
   [[ "$count" == "6" ]] || fail "se esperaban 6 simuladores, hubo $count"
   assert_contains "$STUB_LOG" "simulators@sha256:$(printf '%064d' 3)"
   assert_contains "$STUB_LOG" "SGO_WEBHOOK_URL=https://api-prueba.stub.invalid/shipments/webhooks/logiexpress"
+  assert_contains "$STUB_LOG" "--vpc-egress=all-traffic"
   assert_contains "$STUB_LOG" "ERP_DB_HOST=db-prueba,ERP_DB_PORT=5432,ERP_DB_USER=usuario-erp,ERP_DB_NAME=base-prueba"
   assert_contains "$STUB_LOG" "ERP_DB_PASSWORD=secreto-db-erp:latest"
   assert_contains "$STUB_LOG" "run jobs execute erp-grants-prueba"

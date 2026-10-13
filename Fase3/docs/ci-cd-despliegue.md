@@ -124,6 +124,8 @@ Los nombres de secreto sin versión usan `:latest`, como los scripts actuales. P
 
 Los valores de proyecto, cuentas, IP de la base y URL se enmascaran en los logs del runner (`::add-mask::`).
 
+Las invocaciones a simuladores con ingress interno usan IAM/OIDC y deben salir por la VPC. La zona DNS privada `sgo-run-private` resuelve `*.run.app` a las VIP de `private.googleapis.com`; la subred `sgo-run-us-central1` tiene Private Google Access. API y worker usan `all-traffic`; LogiExpress también lo usa para enviar su webhook a la API. Sin esa ruta, Cloud Run puede responder 404 antes de llegar al servicio. [Referencia de Cloud Run](https://docs.cloud.google.com/run/docs/securing/private-networking#receive-requests-from-other-cloud-run-resources-or-app-engine).
+
 ## 5. Pruebas de la automatización
 
 `bash Fase3/deploy/test/run-tests.sh` (job `deploy-scripts`, también en PR). Usa stubs de `gcloud` y `curl` (`Fase3/deploy/test/stubs/`), sin credenciales ni red; los scripts aceptan `GCLOUD`, `CURL` y `PYTHON` para sustituirlos. Cubre, entre otros:

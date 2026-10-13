@@ -189,11 +189,14 @@ if [[ "$DEPLOY_SIMULATORS" == "true" ]]; then
   for simulator in "${SIMULATORS[@]}"; do
     simulator_env="NODE_ENV=production,SIMULATOR_NAME=${display_names[$simulator]}"
     simulator_sa="$GCP_RUNTIME_SA_SIMULATORS"
+    simulator_egress=private-ranges-only
     extra=()
     case "$simulator" in
       logiexpress)
         # --set-env-vars reemplaza el conjunto anterior: se conserva el webhook hacia la API.
         simulator_env+=",SGO_WEBHOOK_URL=$api_url/shipments/webhooks/logiexpress"
+        # La API de Cloud Run tiene ingress interno: el webhook debe salir por la VPC.
+        simulator_egress=all-traffic
         extra=(--set-secrets="LOGIEXPRESS_WEBHOOK_SECRET=$logiexpress_secret")
         ;;
       payklik)
@@ -208,7 +211,7 @@ if [[ "$DEPLOY_SIMULATORS" == "true" ]]; then
     gcloud_write run deploy "$(simulator_service "$simulator")" "${common[@]}" \
       --image="$simulators_image" --command=node --args="dist/apps/$simulator/main.js" \
       --service-account="$simulator_sa" \
-      --network="$GCP_VPC_NETWORK" --subnet="$GCP_VPC_SUBNET" --vpc-egress=private-ranges-only \
+      --network="$GCP_VPC_NETWORK" --subnet="$GCP_VPC_SUBNET" --vpc-egress="$simulator_egress" \
       --ingress=internal --port=8080 --min=0 --max=1 --cpu=1 --memory=512Mi \
       --timeout=300 --concurrency=40 --set-env-vars="$simulator_env" "${extra[@]}" --quiet
   done
