@@ -150,6 +150,16 @@ function buildK6Args({ runId, runDir, k6Target, k6Image }) {
   ];
 }
 
+/**
+ * Comando de la corrida para el resumen: rutas relativas al repositorio y las
+ * variables de override (nunca secretos; solo nombres de OVERRIDE_VARS).
+ */
+function commandLine() {
+  const args = process.argv.slice(2).map((arg) => (path.isAbsolute(arg) ? path.relative(REPO_DIR, arg).split(path.sep).join('/') : arg));
+  const overrides = OVERRIDE_VARS.filter((name) => env[name]).map((name) => `${name}=${env[name]}`);
+  return [...overrides, 'node', 'Fase3/load/run-profile.mjs', ...args].join(' ');
+}
+
 /** Escribe summary.json y summary.md (aunque k6 no haya llegado a correr). */
 function writeRunSummary({ runDir, runId, profile, k6ExitCode, cleanupExitCode, meta }) {
   const exportFile = path.join(runDir, 'k6-summary.json');
@@ -170,6 +180,7 @@ function writeRunSummary({ runDir, runId, profile, k6ExitCode, cleanupExitCode, 
       k6Executor: buildScenario(profile).executor,
       plannedSeconds: plannedDurationSeconds(profile),
       commit: gitCommit(),
+      command: commandLine(),
       finishedAt: new Date().toISOString(),
       ...meta,
     },

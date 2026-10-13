@@ -72,6 +72,27 @@ export function redact(text, secretValues = []) {
     .replace(/(postgres(?:ql)?:\/\/)[^\s@/]+@/gi, '$1[credenciales omitidas]@');
 }
 
+// Errores transitorios de Windows al renombrar: antivirus o sincronización de
+// OneDrive bloquean el archivo un instante (visto en una corrida: EPERM).
+const RETRYABLE_RENAME = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** renameSync con reintentos acotados ante bloqueos transitorios; otros errores no se reintentan. */
+export function renameWithRetry(from, to, { rename = renameSync, attempts = 8, delayMs = 50 } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      rename(from, to);
+      return attempt;
+    } catch (error) {
+      if (!RETRYABLE_RENAME.has(error?.code) || attempt >= attempts) throw error;
+      sleepSync(delayMs * attempt);
+    }
+  }
+}
+
 /** `file` permite escribir en una ruta explícita (cleanup --manifest); por defecto, runs/<runId>/. */
 export function writeManifest(manifest, { env = process.env, secretValues = [], file: target } = {}) {
   assertNoSecrets(manifest, secretValues);
@@ -80,7 +101,7 @@ export function writeManifest(manifest, { env = process.env, secretValues = [], 
   const next = { ...manifest, updatedAt: new Date().toISOString() };
   const temporary = `${file}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`, { encoding: 'utf8' });
-  renameSync(temporary, file);
+  renameWithRetry(temporary, file);
   return next;
 }
 
