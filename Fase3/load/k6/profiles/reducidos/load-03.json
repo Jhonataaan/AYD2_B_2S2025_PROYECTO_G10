@@ -1,0 +1,16 @@
+{
+  "id": "load-03-reducido",
+  "objective": "Versión reducida de LOAD-03 (2 min): mezcla con crédito acotado, modelo cerrado",
+  "status": "por aprobar",
+  "executor": "constant-vus",
+  "vus": 10,
+  "duration": "2m",
+  "rampUp": "10s",
+  "creditRatio": 0.08,
+  "creditWarmup": 2,
+  "thinkTimeMs": 1000,
+  "users": 10,
+  "quantity": 1,
+  "stock": { "throughputIterations": 230, "contentionStock": 10 },
+  "thresholds": {}
+}

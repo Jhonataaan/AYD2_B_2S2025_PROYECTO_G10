@@ -1,0 +1,16 @@
+{
+  "id": "load-03",
+  "objective": "Mezcla de ambas modalidades con crédito acotado a la capacidad del barrido de recuperación (~25 órdenes/min), modelo cerrado",
+  "status": "por aprobar",
+  "executor": "constant-vus",
+  "vus": 25,
+  "duration": "10m",
+  "rampUp": "1m",
+  "creditRatio": 0.08,
+  "creditWarmup": 2,
+  "thinkTimeMs": 1000,
+  "users": 25,
+  "quantity": 1,
+  "stock": { "throughputIterations": 2800, "contentionStock": 10 },
+  "thresholds": {}
+}

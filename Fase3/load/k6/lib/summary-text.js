@@ -26,7 +26,10 @@ export function summaryText(data) {
         + `p95=${ms(value(name, 'p(95)'))}  p99=${ms(value(name, 'p(99)'))}  max=${ms(value(name, 'max'))}`,
     );
   }
-  for (const name of ['technical_errors', 'valid_rejections', 'dependency_unavailable', 'purchase_steps_ok', 'session_renewals']) {
+  for (const name of [
+    'iterations_credit', 'iterations_traditional', 'dropped_iterations', 'technical_errors', 'valid_rejections',
+    'dependency_unavailable', 'purchase_steps_ok', 'session_renewals',
+  ]) {
     lines.push(`  ${name}: ${value(name, 'count') ?? 0}`);
   }
   for (const name of Object.keys(metrics).filter((key) => key.includes('{reason:')).sort()) {

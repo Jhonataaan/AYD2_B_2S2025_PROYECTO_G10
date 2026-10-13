@@ -43,6 +43,8 @@ export function runDataFromManifest(manifest, { users, quantity }) {
   }
   return {
     runId: manifest.runId,
+    // Clientes calentados por prepare (--credit-users): los primeros N.
+    creditUsers: Number(manifest.created?.warmup?.creditUsers ?? 0),
     emails: emails.slice(0, users),
     product: { slug: throughput.slug, code: throughput.code, skuId: throughput.skuId },
     location,
@@ -55,6 +57,20 @@ export function emailForVu(emails, vu) {
     throw new RunDataError(`No hay cliente preparado para el VU ${vu} (clientes: ${emails.length}).`);
   }
   return emails[vu - 1];
+}
+
+/**
+ * Veredicto de la verificación de elegibilidad de setup(): se mide solo si
+ * todos los clientes son ELIGIBLE. results: [{ status, reasons }].
+ */
+export function eligibilityVerdict(results) {
+  const byStatus = {};
+  for (const result of results) {
+    const key = result.status === 'ELIGIBLE' ? 'ELIGIBLE' : `${result.status}:${(result.reasons ?? []).join('+') || 'sin_motivo'}`;
+    byStatus[key] = (byStatus[key] ?? 0) + 1;
+  }
+  const eligible = byStatus.ELIGIBLE ?? 0;
+  return { ok: results.length > 0 && eligible === results.length, eligible, total: results.length, byStatus };
 }
 
 /** Id del SKU según el detalle del producto; null si no aparece activo. */

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   checkoutBody,
+  eligibilityVerdict,
   emailForVu,
   LOAD_PAYMENT_TOKEN,
   paymentBody,
@@ -35,6 +36,25 @@ test('runDataFromManifest toma clientes, SKU de throughput y ubicación', () => 
   assert.deepEqual(run.emails, ['load-abc123-u00001@example.com', 'load-abc123-u00002@example.com']);
   assert.deepEqual(run.product, { slug: 'load-abc123-throughput', code: 'LOAD-ABC123-THROUGHPUT', skuId: 'sku-t' });
   assert.equal(run.location, 'STORE-01');
+});
+
+test('runDataFromManifest expone cuántos clientes calentó prepare', () => {
+  assert.equal(runDataFromManifest(manifest(), { users: 2, quantity: 1 }).creditUsers, 0);
+  const warmed = manifest({ created: { ...manifest().created, warmup: { creditUsers: 3, checkoutsPerUser: 2 } } });
+  assert.equal(runDataFromManifest(warmed, { users: 3, quantity: 1 }).creditUsers, 3);
+});
+
+test('eligibilityVerdict mide solo si todos son ELIGIBLE y explica el resto', () => {
+  assert.deepEqual(eligibilityVerdict([{ status: 'ELIGIBLE' }, { status: 'ELIGIBLE' }]),
+    { ok: true, eligible: 2, total: 2, byStatus: { ELIGIBLE: 2 } });
+  const verdict = eligibilityVerdict([
+    { status: 'ELIGIBLE' },
+    { status: 'INELIGIBLE', reasons: ['INSUFFICIENT_HISTORY'] },
+    { status: 'HTTP_400', reasons: [] },
+  ]);
+  assert.equal(verdict.ok, false);
+  assert.deepEqual(verdict.byStatus, { ELIGIBLE: 1, 'INELIGIBLE:INSUFFICIENT_HISTORY': 1, 'HTTP_400:sin_motivo': 1 });
+  assert.equal(eligibilityVerdict([]).ok, false);
 });
 
 test('runDataFromManifest rechaza una corrida que no está lista', () => {

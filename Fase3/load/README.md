@@ -2,7 +2,7 @@
 
 Harness común para las pruebas de carga (SGO3-13, LOAD-01..05) y de estrés (SGO3-16). El contrato de perfiles, métricas y SLO está en [`Fase3/docs/carga-contrato-y-perfiles.md`](../docs/carga-contrato-y-perfiles.md).
 
-Estado actual: fixtures con calentamiento mediante compras **pagadas**, núcleo k6 con la ruta PayKlik, `run-profile.mjs` (con `--dry-run`) y el perfil LOAD-01. La política de crédito v1.1 exige compras y pagos registrados en el ERP. El calentamiento espera ambos tipos de jobs antes de comprobar la elegibilidad; el flujo E2E local, `prepare.mjs` y `cleanup.mjs` pasaron el 13/10/2026. Esto no equivale todavía a ejecutar los perfiles de carga ni a validar staging.
+Estado actual: fixtures con calentamiento mediante compras **pagadas**, núcleo k6 con las rutas tradicional (PayKlik) y de crédito a 30 días, `run-profile.mjs` (con `--dry-run`) y los perfiles LOAD-01 a LOAD-05, cada uno con su versión reducida. `run-profile` espera las decisiones de crédito por SQL, verifica la consistencia (C1 a C12, `verify.mjs`) y registra la configuración efectiva y el backlog del outbox. La política v1.1 exige compras y pagos registrados en ERP; el flujo E2E local, `prepare.mjs` y `cleanup.mjs` pasaron el 13/10/2026. Esto no equivale a validar los perfiles de carga ni staging.
 
 **Pendiente (SGO3-16):** el campo `payklik` del perfil (escenario y latencia del simulador por perfil, contrato §5.2) no está implementado; los perfiles usan el simulador tal como esté configurado. Queda para los perfiles de estrés.
 
@@ -20,8 +20,11 @@ Los comandos se ejecutan desde la raíz del repositorio.
 Fase3/load/
   README.md
   .gitignore                 # ignora runs/
-  run-profile.mjs            # salvaguarda → prepare → k6 en Docker → cleanup (finally) → resumen
+  run-profile.mjs            # salvaguarda → prepare → k6 en Docker → decisiones → verify → cleanup (finally) → resumen
+  verify.mjs                 # verificación de consistencia C1 a C12 por SQL (lib/verify.mjs)
   lib/summary.mjs            # resumen de la corrida (summary.json y summary.md)
+  lib/decisions.mjs          # espera y medición de decisiones de crédito, backlog del outbox (SQL)
+  lib/runtime-config.mjs     # configuración efectiva del servidor (lista blanca, solo compose)
   test/*.test.mjs
   runs/<run-id>/             # local, no se versiona: manifest, perfil efectivo, logs y resumen
   k6/
@@ -30,6 +33,8 @@ Fase3/load/
     lib/config.js            # perfil JSON y overrides LOAD_*
     lib/run-data.js          # datos del manifest y cuerpos de las peticiones
     lib/flows/traditional.js # ruta PayKlik
+    lib/flows/credit.js      # ruta de crédito a 30 días (termina en el 202)
+    lib/mix.js               # elección determinista de la ruta por iteración
     lib/http.js              # peticiones, llaves de idempotencia y métricas
     lib/classify.js          # error técnico vs. rechazo válido vs. dependencia
     lib/session.js, jwt.js   # sesiones y renovación del token
@@ -89,7 +94,7 @@ Los parámetros SQL viajan como variables de `psql` (`:'nombre'`); los valores n
 | `LOAD_USER_TEMPLATE_EMAIL` | `cliente@megastore.com` | Cliente activo con rol CLIENT cuyo hash de contraseña se copia **dentro del SQL** a los usuarios de carga. El hash nunca sale de la base. Los usuarios de carga inician sesión con la contraseña de esta cuenta. |
 | `LOAD_RUNS_DIR` | `Fase3/load/runs/` | Carpeta de los manifests. |
 | `LOAD_CLIENT_PASSWORD` | — | Contraseña de los clientes de carga (la de la cuenta plantilla). La usan k6 y el calentamiento de crédito para iniciar sesión; llega al contenedor de k6 por nombre (`docker run -e LOAD_CLIENT_PASSWORD`) y nunca se imprime. Obligatoria con `--credit-users`. |
-| `LOAD_WARMUP_TIMEOUT_S` | `180` | Espera máxima, en segundos, a que las ventas al ERP del calentamiento lleguen a `SUCCESS` en el outbox. |
+| `LOAD_WARMUP_TIMEOUT_S` | `180` | Espera máxima por tipo de job, en segundos, a que ventas y pagos del calentamiento lleguen a `SUCCESS` en el outbox. |
 | `DB_PASSWORD` | — | Si existe en el entorno, se trata como secreto a ocultar en salidas y manifests. |
 
 ## `prepare.mjs`
@@ -109,6 +114,7 @@ node Fase3/load/fixtures/prepare.mjs --users <n> --throughput-iterations <n> [op
 | `--category` | `tecnologia` | Slug de la categoría existente donde se crean los productos. |
 | `--run-id` | generado | 6 a 24 caracteres `[a-z0-9]`, sin guiones. |
 | `--credit-users` | `0` | Clientes de crédito a calentar: los primeros N (0 a `--users`). Con N > 0 se crea el SKU de calentamiento. |
+| `--print-manifest` | — | Al terminar (también si falla) imprime el manifest en una línea JSON entre `=====LOAD-MANIFEST-BEGIN=====` y `=====LOAD-MANIFEST-END=====`, sin secretos (`assertNoSecrets`). En el Job de staging el manifest local se pierde con el contenedor; así se recupera de los logs. |
 | `--credit-warmup` | `2` | Compras pagadas por cliente de crédito (1 a 10). La política exige 2 compras y 2 pagos realizados. |
 
 Qué crea, todo derivado del run-id:
@@ -177,8 +183,11 @@ node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [-
 1. **Salvaguarda** (`TARGET_URL`, `LOAD_ALLOWED_HOSTS`, `LOAD_TEST_CONFIRM`, `LOAD_TARGET_ENV`) y validación del perfil. Si falla, no se crea nada.
 2. **`prepare.mjs`** con los clientes, la cantidad y el stock que pide el perfil (`users`, `quantity`, `stock.throughputIterations`, `stock.contentionStock`).
 3. **k6 en Docker** (`grafana/k6:0.54.0`, o `LOAD_K6_IMAGE`) con `k6/` montado en solo lectura. `setup()` inicia sesión con todos los clientes fuera de la medición; cada VU usa su propio cliente y carrito.
-4. **`cleanup.mjs`**, siempre, en un `finally`: también si `prepare` o k6 fallan o si se interrumpe con Ctrl+C.
-5. **Resumen** en `runs/<run-id>/`: `summary.md` y `summary.json` (latencia p50/p95/p99/máx. por paso y clasificación de respuestas), `k6-summary.json` (métricas, sin `setup_data`), `k6.log`, `cleanup.log`, `profile.json` (perfil efectivo) y `manifest.json`.
+4. **Espera de decisiones de crédito** (solo con `creditRatio > 0`), por SQL: hasta que no queden órdenes `CREDIT_PENDING` ni solicitudes `PENDING_EVALUATION` de la corrida, con tope `LOAD_DECISION_WAIT_MAX_S`. Por el defecto del id, la solicitud la crea el barrido de recuperación del worker: ~180 s de desfase y **a lo sumo 25 órdenes por minuto** (`CREDIT_RECOVERY_BATCH_SIZE` cada `CREDIT_RECOVERY_SWEEP_INTERVAL_MS`). Reporta decididas, sin decidir, la distribución por decisión y motivo, y el tiempo hasta la decisión en dos tramos (orden → solicitud y solicitud → decisión), **solo sobre las decididas** y marcado como truncado si quedan sin decidir. Ctrl+C corta la espera.
+5. **Verificación de consistencia** (`lib/verify.mjs`, contrato sección 3), antes de limpiar. Cada chequeo da **OK**, **FALLA**, **NO EJERCITADO** (sin casos: por ejemplo, la obligación por solicitud aprobada cuando no hubo aprobadas) o **NO VERIFICABLE** (con su motivo). Una FALLA hace que `run-profile` termine con código 1; el cleanup corre igual. Con el código actual, **C12b falla en todo perfil con crédito**: la solicitud se evalúa con `identity.users.id` y la venta al ERP se registra con `identity.customers.id` (defecto del id del checkout). `node Fase3/load/verify.mjs --run-id <id>` la repite a mano mientras los datos sigan en la base. `verify.mjs` vive **fuera de `fixtures/`** a propósito (desviación del contrato, sección 5.1): `fixtures/` es lo que se copia a la imagen del Job de staging, y su usuario SQL no tiene acceso a los esquemas de órdenes, pagos, crédito ni outbox que `verify` lee.
+6. **Configuración efectiva y outbox**, antes de limpiar: variables `ERP_EXPORT_INTERVAL_MS`, `CREDIT_*` y `JWT_ACCESS_TTL_SECONDS` del worker y de la API (lista blanca, por `docker compose exec`; en modo `url` se marca como no disponible) y backlog del outbox, global y de la corrida, sin `orders.order-placed.v1` (no tiene consumidor y siempre queda `PENDING`).
+7. **`cleanup.mjs`**, siempre, en un `finally`: también si `prepare`, k6, la espera o verify fallan, o si se interrumpe con Ctrl+C.
+8. **Resumen** en `runs/<run-id>/`: `summary.md` y `summary.json` (latencia p50/p95/p99/máx. por paso y clasificación de respuestas), `k6-summary.json` (métricas, sin `setup_data`), `k6.log`, `cleanup.log`, `profile.json` (perfil efectivo) y `manifest.json`.
 
 | Variable | Por defecto | Descripción |
 | --- | --- | --- |
@@ -186,21 +195,42 @@ node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [-
 | `LOAD_K6_TARGET_URL` | `TARGET_URL` con `localhost`/`127.0.0.1` → `host.docker.internal` | URL de la API vista desde el contenedor de k6. |
 | `LOAD_K6_IMAGE` | `grafana/k6:0.54.0` | Imagen de k6. |
 | `LOAD_HTTP_TIMEOUT` | `30s` | Timeout por petición. |
+| `LOAD_DECISION_WAIT_MAX_S` | `900` | Tope de la espera de decisiones de crédito tras k6. |
+| `LOAD_DECISION_POLL_S` | `10` | Intervalo de consulta de esa espera. |
+| `LOAD_MIX_SEED` | run-id | Semilla de la mezcla crédito/tradicional. Con la misma semilla, dos corridas del mismo perfil siguen la misma secuencia de rutas por VU e iteración. |
 | `LOAD_VUS`, `LOAD_DURATION`, `LOAD_RAMP_UP`, `LOAD_THINK_TIME_MS`, `LOAD_USERS`, `LOAD_THROUGHPUT_ITERATIONS`, … | — | Overrides para pruebas reducidas (`k6/lib/config.js`). Quedan registrados en el resumen. |
 
-El código de salida es 0 solo si k6 y `cleanup` terminan en 0. Los perfiles no tienen thresholds mientras no haya SLO aprobados: el resumen presenta cifras y no declara éxito. Las submétricas por motivo (`valid_rejections{reason:...}`) son de observación (`count>=0`) y nunca fallan.
+El código de salida es 0 solo si k6 y `cleanup` terminan en 0 y verify no tiene FALLAS. Los perfiles no tienen thresholds mientras no haya SLO aprobados: el resumen presenta cifras y no declara éxito. Las submétricas por motivo (`valid_rejections{reason:...}`) son de observación (`count>=0`) y nunca fallan.
 
 ### Perfiles
 
 | Perfil | Ruta | Forma de carga | Comando |
 | --- | --- | --- | --- |
-| LOAD-01 | Tradicional (PayKlik) | 25 VUs, rampa 1 min + 10 min (`constant-vus` con rampa; k6 lo ejecuta como `ramping-vus`) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json` |
+| LOAD-01 | Tradicional (PayKlik) | Cerrado: 25 VUs, rampa 1 min + 10 min (`constant-vus` con rampa; k6 lo ejecuta como `ramping-vus`), think time 1 s | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json` |
+| LOAD-02 | Crédito a 30 días | Cerrado: **5 VUs**, think time **5 s**, rampa 1 min + 10 min (~20 órdenes de crédito por minuto) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-02.json` |
+| LOAD-03 | Mezcla, **8 % crédito** | Cerrado: 25 VUs, rampa 1 min + 10 min, think time 1 s (~24 órdenes de crédito por minuto) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-03.json` |
+| LOAD-04 | Mezcla de LOAD-03 | Abierto: `constant-arrival-rate` **120 iteraciones/min durante 30 min** (cruza la vida del token), 15–25 VUs (~10 órdenes de crédito por minuto) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-04.json` |
+| LOAD-05 | Mezcla de LOAD-03 | Abierto: `ramping-arrival-rate` base 120/min 5 min → subida 1 min → **pico 240/min** 5 min → bajada 1 min → base 5 min, 25–40 VUs (~19 órdenes de crédito por minuto en el pico) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-05.json` |
+
+Cada perfil tiene una versión reducida de 2 a 3 minutos con la misma ruta y forma (`k6/profiles/reducidos/load-0N.json`), para probar el harness y para medir en un equipo local.
+
+**Crédito acotado por el barrido de recuperación.** Por el defecto del id, la solicitud de crédito la crea el barrido del worker: a lo sumo **25 órdenes por minuto** (`CREDIT_RECOVERY_BATCH_SIZE` cada `CREDIT_RECOVERY_SWEEP_INTERVAL_MS`). Los perfiles mantienen su crédito por debajo de esa tasa para que las decisiones se puedan esperar y medir dentro de `LOAD_DECISION_WAIT_MAX_S`; `test/profiles.test.mjs` lo comprueba con el plan de `--dry-run`. Con el código actual, **todas las decisiones de LOAD-02 a LOAD-05 terminan `REJECTED / INSUFFICIENT_HISTORY`**: la solicitud se evalúa con `users.id` y el historial del ERP está registrado con `customers.id`. Las cifras de crédito miden el checkout (202) y la latencia del barrido, no aprobaciones.
+
+En los modelos abiertos (LOAD-04 y LOAD-05) el resumen reporta `dropped_iterations`: iteraciones que k6 no pudo iniciar por falta de VUs. Si no es 0, la tasa ofrecida no se sostuvo.
+
+### Ruta de crédito y mezcla
+
+- **Ruta de crédito** (`k6/lib/flows/credit.js`): limpiar carrito → producto → agregar → `POST /checkouts` con `CREDIT_30_DAYS`. Es correcta solo con **202 y la orden en `CREDIT_PENDING`**; un 400 de no elegible es rechazo válido (`credit_ineligible`); un 400 de evaluación no disponible es dependencia (`credit_indeterminate`); cualquier otra respuesta es error técnico. La iteración termina en el 202: la decisión **no** se consulta por la API (`GET .../credit-application` devuelve `null` por el defecto del id del checkout) y se mide por SQL.
+- **Elegibilidad antes de medir:** con `creditRatio > 0`, `setup()` verifica con `GET /checkouts/credit-eligibility` que todos los clientes sigan siendo `ELIGIBLE` (agrega una unidad al carrito y lo vacía). Si alguno no lo es, k6 termina sin medir: el historial del simulador ERP vive en memoria y, si se reinició, hay que repetir `prepare`. También falla si la corrida no calentó a todos los clientes.
+- **Mezcla determinista** (`k6/lib/mix.js`): la ruta de cada iteración es `FNV-1a + fmix32` de (semilla, VU, iteración), sin `Math.random`. `creditRatio` 0 y 1 son exactos; en valores intermedios la proporción converge. El resumen reporta `iterations_credit` e `iterations_traditional`.
 
 Plan sin crear nada (usuarios, stock de cada SKU, duración aproximada y avisos):
 
 ```bash
 node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json --dry-run
 ```
+
+El plan incluye el tiempo que necesita el barrido para decidir todo el crédito del perfil (25 por minuto, ~180 s de desfase) y avisa si la espera tras k6 supera `LOAD_DECISION_WAIT_MAX_S`. Hoy esas decisiones terminan `REJECTED` por el defecto del id (la solicitud se evalúa con `users.id` y el historial del ERP está en `customers.id`).
 
 La cota de iteraciones es superior a propósito: en modelos cerrados cuenta solo el think time (latencia 0); en abiertos, la integral de la tasa. Toda iteración consume stock mientras dura la corrida (pagada, crédito aprobado o pendiente con reserva `CONSUMED`, crédito rechazado con reserva `ACTIVE` hasta su TTL de 900 s). Con `creditRatio > 0`, `run-profile` calienta a todos los clientes (`--credit-users = users`) con `creditWarmup` checkouts (2 por defecto).
 
@@ -210,6 +240,45 @@ Prueba reducida (5 VUs, 60 s):
 LOAD_VUS=5 LOAD_DURATION=60s LOAD_RAMP_UP=10s LOAD_THROUGHPUT_ITERATIONS=200 \
   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json
 ```
+
+## Staging con el Job de fixtures (`--external-fixtures`)
+
+En staging la base no es accesible desde fuera de la VPC: los fixtures los prepara y limpia el Cloud Run Job de fixtures (`fixtures/Dockerfile`, `fixtures/run-cloud.sh`, `fixtures/README-cloud.md`). `run-profile` solo ejecuta k6 y el resumen, **sin SQL**:
+
+1. **Job prepare**, con `--print-manifest`:
+
+   ```bash
+   gcloud run jobs execute <job-de-fixtures> --region=<region> --wait \
+     --args='prepare,--run-id=<id>,--users=<n>,--throughput-iterations=<n>,--print-manifest'
+   ```
+
+2. **Recuperar el manifest** del log de esa ejecución (texto plano; `--manifest` encuentra el bloque aunque las líneas tengan prefijos de tiempo o vengan en orden inverso):
+
+   ```bash
+   gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="<job-de-fixtures>"' \
+     --freshness=1h --format='value(textPayload)' > manifest-<id>.log
+   ```
+
+3. **k6** con la salvaguarda (`TARGET_URL` de staging, `LOAD_ALLOWED_HOSTS`, `LOAD_TEST_CONFIRM`, `LOAD_TARGET_ENV=staging`) y `LOAD_CLIENT_PASSWORD` por entorno:
+
+   ```bash
+   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json \
+     --external-fixtures --manifest manifest-<id>.log
+   ```
+
+   No hay prepare, cleanup, espera de decisiones, configuración efectiva ni backlog del outbox: el resumen lo marca como **no verificable por SQL**.
+
+4. **Job cleanup**, siempre, también si k6 falla (run-profile lo recuerda al terminar):
+
+   ```bash
+   gcloud run jobs execute <job-de-fixtures> --region=<region> --wait --args='cleanup,--run-id=<id>'
+   ```
+
+**Límites actuales del Job** (según `fixtures/Dockerfile`, `run-cloud.sh` y `setup-db.sql` de develop):
+
+- La imagen copia `Fase3/load/fixtures` del commit con que se construyó. **Para usar `--print-manifest` y el calentamiento de crédito hay que reconstruir y redesplegar el Job** con esta versión; la del commit que lo introdujo no tiene `--credit-users`, `--credit-warmup` ni `--print-manifest`.
+- **Perfiles con crédito en staging no son posibles todavía:** el calentamiento necesita `LOAD_CLIENT_PASSWORD` (el Job no la recibe) y leer `integration.outbox_jobs`, y `setup-db.sql` no concede `USAGE` sobre el esquema `integration` ni `SELECT` sobre esa tabla. Hacen falta las dos cosas en el Job (SGO3-18).
+- El manifest se escribe en `/app/runs` dentro del contenedor y se pierde al terminar: sin `--print-manifest` solo queda `cleanup --run-id`, que no lo necesita.
 
 ## Ejemplo de ejecución local
 
@@ -282,4 +351,5 @@ No necesitan Docker ni base de datos: prueban la salvaguarda, el acceso SQL (arg
 - **`cleanup` no borra órdenes, pagos, facturas ni solicitudes de crédito.** Es una decisión de diseño: se conservan como evidencia de la corrida, y varias tablas tienen FK `RESTRICT` o datos fiscales y de exportación ERP. `--purge` no está implementado.
 - **Coherencia del stock.** Una reserva `ACTIVE` ocupa `reserved`. Al consumirse (`CONSUMED`, la orden ya existe) lo sigue ocupando hasta el despacho físico, que descuenta `physical` y `reserved`. Por eso la verificación es `reserved = ACTIVE + CONSUMED sin despacho` y `reserved ≤ physical`. Que `reserved` siga alto después de una corrida con órdenes es normal.
 - **Checkout de crédito rechazado.** El checkout reserva el carrito antes de evaluar la elegibilidad. Si la rechaza (400), la reserva queda `ACTIVE` hasta que vence su TTL (900 s) y la expira el worker, o hasta que `cleanup` la libera. **En perfiles con crédito, dimensiona el stock** contando esas reservas retenidas.
+- **Windows y OneDrive.** El manifest se escribe de forma atómica (archivo temporal y renombrado). Si el repositorio está en una carpeta sincronizada, el renombrado puede fallar un instante con `EPERM`; `writeManifest` lo reintenta ante `EPERM`, `EBUSY` y `EACCES`. Si aun así falla, usa `LOAD_RUNS_DIR` fuera de OneDrive.
 - **Lentitud de `docker compose exec`.** En modo compose cada paso SQL tarda unos segundos por ese costo. Ocurre en la preparación y la limpieza, no durante la medición.

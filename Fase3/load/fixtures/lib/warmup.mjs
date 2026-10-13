@@ -8,7 +8,7 @@
  *
  * El historial vive en memoria del simulador: se pierde si el ERP se reinicia.
  */
-import { checkoutBody, paymentBody } from '../../k6/lib/run-data.js';
+import { checkoutBody, paymentBody } from './request-bodies.mjs';
 
 export const ERP_SALE_JOB_TYPE = 'erp.customer-sale-registration.v1';
 export const ERP_PAYMENT_JOB_TYPE = 'erp.customer-payment-registration.v1';

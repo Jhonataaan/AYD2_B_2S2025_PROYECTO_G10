@@ -71,6 +71,10 @@ export function classify(step, res) {
       }
       return { category: CATEGORY.TECHNICAL, reason: 'payment_unexpected_status' };
     }
+    // Un 202 de crédito debe dejar la orden en CREDIT_PENDING (ADR-025).
+    if (step === 'checkout_credit' && body?.order?.status !== 'CREDIT_PENDING') {
+      return { category: CATEGORY.TECHNICAL, reason: 'credit_unexpected_order_status' };
+    }
     return { category: CATEGORY.OK, reason: 'ok' };
   }
 
