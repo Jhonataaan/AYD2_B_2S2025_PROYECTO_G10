@@ -6,7 +6,7 @@
  *   node Fase3/load/fixtures/prepare.mjs --users 25 --throughput-iterations 500 \
  *     [--quantity 1] [--contention-stock 10] [--price 100.00] \
  *     [--location STORE-01] [--category tecnologia] [--run-id <id>] \
- *     [--credit-users 25] [--credit-warmup 2]
+ *     [--credit-users 25] [--credit-warmup 2] [--print-manifest]
  *
  * Crea, todo etiquetado con el run-id:
  *   1. Un cliente por VU, copiando dentro del SQL el hash de contraseña de un
@@ -16,10 +16,9 @@
  *   3. El stock de ambos por la API real (POST /inventory/movements), con
  *      Idempotency-Key determinista: reintentarlo no duplica unidades.
  *   4. Con --credit-users > 0: un tercer SKU (warmup) y el calentamiento de los
- *      primeros N clientes (lib/warmup.mjs): --credit-warmup checkouts PayKlik
- *      sin pagar cada uno, espera por SQL a que su venta al ERP llegue a SUCCESS
- *      y verificación de que todos son ELIGIBLE. Depende del historial
- *      auto-fabricable del simulador ERP (ver lib/warmup.mjs).
+ *      primeros N clientes (lib/warmup.mjs): --credit-warmup compras PayKlik
+ *      pagadas cada uno, espera por SQL a que venta y pago lleguen al ERP
+ *      y verificación de que todos son ELIGIBLE.
  *
  * El manifest se escribe antes de cada paso (lo planeado) y después (lo
  * creado). Si algo falla, se desactivan de inmediato los SKU/productos ya
@@ -33,16 +32,20 @@
  *   - LOAD_USER_TEMPLATE_EMAIL: cliente activo cuyo hash se copia (por defecto cliente@megastore.com).
  *   - LOAD_RUNS_DIR: carpeta de manifests (por defecto Fase3/load/runs/, ignorada por Git).
  *   - LOAD_CLIENT_PASSWORD: contraseña de los clientes (la de la plantilla); obligatoria con --credit-users.
- *   - LOAD_WARMUP_TIMEOUT_S: espera máxima de las ventas al ERP del calentamiento (180).
+ *   - LOAD_WARMUP_TIMEOUT_S: espera máxima por tipo de job ERP del calentamiento (180).
+ *
+ * --print-manifest imprime el manifest al terminar (también si falla), en una
+ * línea JSON entre marcadores y sin secretos (assertNoSecrets). Sirve en el Cloud
+ * Run Job de staging, donde el manifest local se pierde con el contenedor.
  */
 import { parseArgs } from 'node:util';
 import { assertSafeTarget, GuardError } from './lib/guard.mjs';
 import { createDb, DbError } from './lib/db.mjs';
 import { createApi, ApiError } from './lib/api.mjs';
 import { buildPlan, normalizeOptions, PlanError } from './lib/plan.mjs';
-import { manifestExists, manifestPath, ManifestError, redact, writeManifest } from './lib/manifest.mjs';
+import { manifestExists, manifestPath, ManifestError, manifestPrintBlock, redact, writeManifest } from './lib/manifest.mjs';
 import { handlePrepareFailure } from './lib/failure.mjs';
-import { assertAllEligible, checkEligibility, waitErpSales, warmupCheckouts, WarmupError } from './lib/warmup.mjs';
+import { assertAllEligible, checkEligibility, waitErpSales, waitErpPayments, warmupCheckouts, WarmupError } from './lib/warmup.mjs';
 
 const env = process.env;
 
@@ -60,10 +63,11 @@ function readOptions(argv) {
       category: { type: 'string' },
       'credit-users': { type: 'string' },
       'credit-warmup': { type: 'string' },
+      'print-manifest': { type: 'boolean' },
     },
     strict: true,
   });
-  return normalizeOptions({
+  const params = normalizeOptions({
     runId: values['run-id'],
     users: values.users,
     throughputIterations: values['throughput-iterations'],
@@ -75,6 +79,7 @@ function readOptions(argv) {
     creditUsers: values['credit-users'],
     creditWarmup: values['credit-warmup'],
   });
+  return { params, printManifest: Boolean(values['print-manifest']) };
 }
 
 /** Comprobaciones previas: no se escribe nada si fallan. */
@@ -195,7 +200,7 @@ function verifyStock(db, plan) {
 }
 
 async function main() {
-  const params = readOptions(process.argv.slice(2));
+  const { params, printManifest } = readOptions(process.argv.slice(2));
   const db = createDb(env);
   const target = assertSafeTarget(env, { extraHosts: db.dbHost ? [db.dbHost] : [] });
   const stockIdentifier = env.LOAD_STOCK_IDENTIFIER?.trim() || 'inventario@megastore.com';
@@ -275,13 +280,15 @@ async function main() {
       const throughputSku = plan.skus.find((sku) => sku.role === 'throughput');
       const common = { api, runId: plan.runId, emails: plan.creditEmails, password: env.LOAD_CLIENT_PASSWORD, quantity: params.quantityPerIteration };
       const log = (line) => console.log(line);
-      console.log(`  calentamiento de ${plan.creditEmails.length} clientes de crédito (${params.creditWarmup} checkouts sin pagar cada uno)`);
+      console.log(`  calentamiento de ${plan.creditEmails.length} clientes de crédito (${params.creditWarmup} compras pagadas cada uno)`);
       const orderIds = await step('warmup:checkouts', () => warmupCheckouts({
         ...common, sku: warmupSku, location: params.location, checkoutsPerUser: params.creditWarmup, log,
       }));
       manifest.created.warmup = { creditUsers: plan.creditEmails.length, checkoutsPerUser: params.creditWarmup, orderIds };
       const erp = await step('warmup:erp', () => waitErpSales({ db, orderIds, timeoutMs: warmupTimeoutSeconds * 1000, log }));
       manifest.created.warmup.erpSales = erp;
+      const erpPayments = await step('warmup:erp-payments', () => waitErpPayments({ db, orderIds, timeoutMs: warmupTimeoutSeconds * 1000, log }));
+      manifest.created.warmup.erpPayments = erpPayments;
       // El endpoint evalúa el carrito: se usa el SKU que comprará la carga.
       const eligibility = await step('warmup:eligibility', () => checkEligibility({ ...common, sku: throughputSku }));
       manifest.created.warmup.eligibility = { checkedAt: new Date().toISOString(), byStatus: eligibility };
@@ -295,6 +302,9 @@ async function main() {
     console.error(`Manifest parcial: ${manifestPath(plan.runId, env)}`);
     // Desactiva best-effort lo creado, guarda el manifest "failed" y relanza el error original.
     handlePrepareFailure({ error, db, runId: plan.runId, steps: manifest.steps, secretValues, save });
+  } finally {
+    // Siempre, también si falló: así cleanup y run-profile pueden recuperarlo de los logs.
+    if (printManifest) console.log(manifestPrintBlock(manifest, secretValues));
   }
 }
 

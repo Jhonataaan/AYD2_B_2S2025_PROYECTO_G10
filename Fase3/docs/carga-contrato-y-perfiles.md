@@ -24,10 +24,10 @@ El flujo k6 de crédito **no consulta la decisión por la API**: hoy `GET /check
 
 ### 1.1.1 Clientes elegibles para crédito (calentamiento)
 
-La política exige al menos 2 compras en el historial del ERP (`CREDIT_MIN_ORDER_COUNT=2`, `credit-policy.ts:46,167`). Un cliente nuevo de `prepare.mjs` empieza sin historial y es `INELIGIBLE / INSUFFICIENT_HISTORY`. Desde develop `736a670`, cada checkout llama al simulador ERP (`POST /customers/:id/record-sale`, `checkout.service.ts:348-367`), que suma una compra y un pago puntual por llamada (`erp.service.ts:518-554`). Por eso:
+La política v1.1 exige al menos 2 compras **y 2 pagos realizados** en el historial del ERP (`CREDIT_MIN_ORDER_COUNT=2`). Un cliente nuevo de `prepare.mjs` empieza sin historial y es `INELIGIBLE / INSUFFICIENT_HISTORY`. `record-sale` suma compras y `record-payment` suma pagos confirmados. Por eso:
 
-- **Calentamiento por la API:** 2 checkouts PayKlik **sin pagar** por cada cliente de crédito, durante la preparación y fuera de la medición. La sonda del 12/10/2026 lo confirmó: tras los 2 checkouts el ERP reporta 2 compras y la elegibilidad pasa a `ELIGIBLE`.
-- **SKU dedicado al calentamiento** (`LOAD-<RUN-ID>-WARMUP`), con stock `clientes de crédito × 2 × cantidad` más margen. Así no se consume el stock de throughput: las órdenes de calentamiento quedan en `PENDING_PAYMENT` y retienen su unidad indefinidamente (sección 4).
+- **Calentamiento actualizado:** 2 checkouts PayKlik **pagados** por cliente, durante `prepare` y fuera de la medición. Se esperan los jobs ERP de venta y pago antes de consultar elegibilidad. El 13/10/2026 pasaron tanto la sonda del flujo completo (2 órdenes, 4 jobs `SUCCESS`, 2 compras/2 pagos, `ELIGIBLE` v1.1, 30 s local) como la ejecución exacta de `prepare.mjs --credit-users 1 --credit-warmup 2`; esta última esperó 86,3 s por las ventas y 6,2 s por los pagos, y su `cleanup.mjs` terminó correctamente. El tiempo varía con los reintentos.
+- **SKU dedicado al calentamiento** (`LOAD-<RUN-ID>-WARMUP`), con stock `clientes de crédito × 2 × cantidad` más margen. Las compras pagadas no consumen el stock de throughput.
 - **Verificación de elegibilidad** al terminar `prepare` y otra vez justo antes de medir: el historial vive en memoria del simulador ERP y se pierde si el contenedor `erp` se reinicia.
 - **Iteraciones por VU:** el módulo de crédito no tiene límites por cliente (ni de solicitudes abiertas, ni de obligaciones vigentes, ni de monto acumulado). La unicidad es solo por orden y por llave de idempotencia (`1789005000000-create-credit-tables.ts:30-32,66-67`), y el monto se evalúa por orden (`credit-eligibility.service.ts:59,81`). Un cliente calentado puede iterar el flujo de crédito muchas veces: cada checkout vuelve a sumar historial y genera su propia solicitud y, si se aprueba, su obligación.
 
@@ -44,6 +44,18 @@ Los números de concurrencia y duración son **valores de trabajo para preparar 
 | **LOAD-03** | Mezcla representativa de ambas modalidades | Ambas, elegida por iteración | `constant-vus` (modelo cerrado) | Igual que LOAD-01 | Igual que LOAD-01 | Igual que LOAD-01 | **A definir por el equipo** (el harness acepta `creditRatio`; para pruebas del propio harness se usa 0.3 como valor provisional) |
 | **LOAD-04** | Carga sostenida objetivo acordada | Mezcla de LOAD-03 | `constant-arrival-rate` (modelo abierto) | **A definir por el equipo**; mayor que la vida del access token (≥ 30 min propuesto) | Tasa objetivo en iteraciones/min: **a definir por el equipo** | 2–5 min con `ramping-arrival-rate` previo | Igual que LOAD-03 |
 | **LOAD-05** | Pico dentro del rango normal y retorno a baseline | Mezcla de LOAD-03 | `ramping-arrival-rate` (modelo abierto) | Base 5 min → subida 1 min → pico 5 min → bajada 1 min → base 5 min | Base = tasa de LOAD-04; pico **a definir por el equipo** (dentro del rango normal esperado, no estrés) | Definido por las etapas | Igual que LOAD-03 |
+
+**Valores implementados (13/10/2026, por aprobar).** Los perfiles ejecutables están en `Fase3/load/k6/profiles/` y difieren de la tabla en lo que impone la capacidad del barrido de recuperación de crédito (a lo sumo 25 órdenes por minuto, ver sección 4):
+
+| Perfil | Implementado | Diferencia con la tabla y motivo |
+| --- | --- | --- |
+| LOAD-01 | 25 VUs, rampa 1 min + 10 min, think time 1 s | Ninguna |
+| LOAD-02 | **5 VUs**, think time **5 s**, rampa 1 min + 10 min | Con 25 VUs al 100 % de crédito serían ~5250 órdenes y ~3,5 h de espera de decisiones; acotado a ~20 por minuto |
+| LOAD-03 | 25 VUs, rampa 1 min + 10 min, think time 1 s, **8 % crédito** | El 30 % provisional daría ~100 órdenes de crédito por minuto; 8 % da ~24 |
+| LOAD-04 | `constant-arrival-rate` **120 iteraciones/min, 30 min**, 15–25 VUs, 8 % crédito | Tasa y duración eran "a definir"; sin rampa previa (el executor no la admite) |
+| LOAD-05 | `ramping-arrival-rate` base 120/min, pico **240/min** (2x), etapas 5-1-5-1-5 min, 25–40 VUs, 8 % crédito | Pico era "a definir"; 2x la base, crédito en el pico ~19 por minuto |
+
+Cada uno tiene una versión reducida de 2 a 3 minutos en `k6/profiles/reducidos/`. Con el código actual, las decisiones de crédito de LOAD-02 a LOAD-05 terminan `REJECTED / INSUFFICIENT_HISTORY` por el defecto del id (sección 4): miden el checkout y la latencia del barrido, no aprobaciones. Cada resumen registra la configuración efectiva del servidor (`ERP_EXPORT_INTERVAL_MS`, `CREDIT_*`, `JWT_ACCESS_TTL_SECONDS`) y el commit.
 
 Por qué difieren:
 
@@ -132,7 +144,7 @@ Referencia, no umbral: en SGO2-30 (local, 23/09/2026) el p95 de checkout fue 1,2
   - **Defecto del id.** El checkout calcula `customerId = user.customerId || user.id`, es decir `identity.customers.id` (`checkout.service.ts:112`), pero guarda la orden con `users.id` (`:218`). `createApplication` recibe `customers.id` (`:373-375`) y la FK de `credit_applications.customer_id` apunta a `identity.users`, así que el `INSERT` falla y el `catch {}` vacío lo oculta (`:382`). Por eso la solicitud la crea más tarde el barrido de recuperación, con `users.id`. Además, `GET .../credit-application` compara con `customers.id` (`:455`) y devuelve `null` siempre para clientes con perfil.
   - **Reserva retenida en créditos rechazados.** El checkout reserva el carrito (`:131`) antes de evaluar la elegibilidad (`:166-186`). Un `400` por elegibilidad deja la reserva `ACTIVE` hasta su TTL (900 s), así que en perfiles con crédito hay que dimensionar el stock con ese margen.
   - **Historial del ERP en memoria.** El simulador lo guarda en un `Map` del proceso (`erp.service.ts:57,518-554`): se pierde si el contenedor `erp` se reinicia, y entonces los clientes calentados vuelven a ser inelegibles.
-  - **El calentamiento depende de un historial auto-fabricable.** `record-sale` cuenta cada checkout como compra **y pago puntual** (`erp.service.ts:548,551`) aunque la orden nunca se pague. Si el equipo lo corrige para contar solo órdenes pagadas, el calentamiento tendrá que pagar sus órdenes.
+- **Calentamiento de crédito adaptado a política v1.1.** Ya no basta con dos checkouts sin pagar: el fixture paga las órdenes y espera tanto ventas como pagos en ERP. Pasaron E2E local el flujo equivalente y el ejecutable `prepare.mjs` con un cliente de crédito; también pasó `cleanup.mjs`.
   - **Órdenes sin pagar retienen stock sin barrido.** Una orden `PENDING_PAYMENT` no expira: no hay barrido de órdenes en el worker. Su reserva queda `CONSUMED` y retiene `reserved` indefinidamente; solo baja lo disponible, no `physical`.
   - **Un crédito aprobado genera trabajo adicional:** pasa a `PENDING_FISCAL`, se factura (simulador SAT), queda `CONFIRMED` (`invoice-generation.handler.ts:115-119`), se despacha (en la sonda, `physical` bajó una unidad) y entra en la exportación periódica al ERP. Todo eso suma carga de worker, `sat`, `logiexpress` y `erp` en los perfiles de crédito.
 - **`record-sale` sin timeout.** Cada checkout hace dos `fetch` al ERP que no se esperan y no tienen timeout (`checkout.service.ts:348-367`). En la sonda no añadieron latencia medible a la respuesta, pero con el ERP lento o detenido quedan peticiones pendientes en `api`. Con el ERP detenido, la elegibilidad responde `INDETERMINATE` y el crédito se rechaza con `400`.
@@ -167,6 +179,8 @@ Fase3/load/
     cleanup.mjs                # --run-id, idempotente
     sample-resources.mjs       # pg_stat_activity, outbox; docker stats solo en local
 ```
+
+**Desviación implementada (13/10/2026):** `verify.mjs` vive en `Fase3/load/verify.mjs` (con su lógica en `Fase3/load/lib/verify.mjs`), **fuera de `fixtures/`**. `fixtures/` es el paquete que se copia a la imagen del Cloud Run Job de fixtures de staging, y el usuario SQL de ese Job (`sgo_load_fixture`, `fixtures/setup-db.sql`) solo tiene permisos sobre las tablas de identidad, catálogo e inventario que usan `prepare` y `cleanup`. `verify` lee además órdenes, pagos, crédito, outbox y notificaciones, así que en staging no se ejecuta (modo `--external-fixtures`, sin SQL). Tampoco existe `sample-resources.mjs`: el backlog del outbox y la configuración efectiva los registra `run-profile` (`lib/decisions.mjs`, `lib/runtime-config.mjs`); el muestreo de CPU y memoria queda pendiente.
 
 ### 5.2 Parámetros de un perfil (JSON)
 

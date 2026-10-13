@@ -47,8 +47,8 @@ export function throughputStock(iterations, quantityPerIteration) {
 }
 
 /**
- * Stock del SKU de calentamiento: cada checkout de calentamiento queda sin pagar
- * y retiene su unidad (reserva CONSUMED) indefinidamente.
+ * Stock del SKU de calentamiento: cada compra pagada consume una unidad;
+ * se reserva margen para no afectar el SKU de throughput.
  */
 export function warmupStock(creditUsers, checkoutsPerUser, quantityPerIteration) {
   if (creditUsers === 0) return 0;

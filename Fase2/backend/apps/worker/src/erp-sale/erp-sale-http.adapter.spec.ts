@@ -91,4 +91,30 @@ describe('ErpSaleHttpAdapter', () => {
       ),
     ).resolves.toEqual({ kind: 'INVALID_RESPONSE' });
   });
+
+  it('entrega un pago con clave estable y reintenta si la venta aún no llegó', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ customerId: 'customer-1', orderId: 'order-1', duplicate: false }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ));
+    vi.stubGlobal('fetch', fetchMock);
+    const adapter = createAdapter();
+    const payment = { orderId: 'order-1', paidAt: '2026-10-11T12:05:00.000Z' };
+    const signal = new AbortController().signal;
+
+    await expect(adapter.registerPayment('customer-1', payment, signal))
+      .resolves.toEqual({ kind: 'UNAVAILABLE' });
+    await expect(adapter.registerPayment('customer-1', payment, signal))
+      .resolves.toEqual({ kind: 'ACKED', duplicate: false });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://erp:3000/customers/customer-1/record-payment',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'Idempotency-Key': 'erp-payment:order-1:customer-1',
+        }),
+      }),
+    );
+  });
 });

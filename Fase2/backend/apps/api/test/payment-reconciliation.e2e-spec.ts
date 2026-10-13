@@ -249,6 +249,9 @@ reconciliationDescribe('Conciliación de cobros con PostgreSQL y PayKlik reales'
       errorCode: null,
     });
     expect(await paymentStatus(unknown.id)).toBe('APPROVED');
+    const erpJobs = await jobsFor(orderId, 'erp.customer-payment-registration.v1');
+    expect(erpJobs).toHaveLength(1);
+    expect(erpJobs[0].payload).toMatchObject({ orderId, customerId: userId });
     // El pago aprobado ya no deja la orden en PAID: pasa directo a
     // PENDING_FISCAL (retenida para emisión/certificación fiscal) y de ahí
     // el worker de facturación la mueve a CONFIRMED. Ver
@@ -298,6 +301,7 @@ reconciliationDescribe('Conciliación de cobros con PostgreSQL y PayKlik reales'
     ]);
     expect(again.outcome).toBe('ALREADY_RESOLVED');
     expect(await logFor(unknown.id)).toHaveLength(1);
+    expect(await jobsFor(orderId, 'erp.customer-payment-registration.v1')).toHaveLength(1);
     expect(
       await jobsFor(orderId, 'notifications.order-status.v1'),
     ).toHaveLength(1);

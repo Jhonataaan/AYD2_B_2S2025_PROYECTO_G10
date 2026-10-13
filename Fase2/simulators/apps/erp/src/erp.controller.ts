@@ -119,4 +119,13 @@ export class ErpController {
   ) {
     return this.erpService.recordCustomerSale(customerId, body, idempotencyKey);
   }
+
+  @Post("customers/:customerId/record-payment")
+  recordPayment(
+    @Param("customerId") customerId: string,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Body() body?: unknown
+  ) {
+    return this.erpService.recordCustomerPayment(customerId, body, idempotencyKey);
+  }
 }
