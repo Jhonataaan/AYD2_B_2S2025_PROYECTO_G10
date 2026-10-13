@@ -2,7 +2,9 @@
 
 Harness común para las pruebas de carga (SGO3-13, LOAD-01..05) y de estrés (SGO3-16). El contrato de perfiles, métricas y SLO está en [`Fase3/docs/carga-contrato-y-perfiles.md`](../docs/carga-contrato-y-perfiles.md).
 
-Estado actual: fixtures, núcleo k6 con la ruta tradicional (PayKlik), `run-profile.mjs` y el perfil LOAD-01. La ruta de crédito y LOAD-02..05 se agregan después.
+Estado actual: fixtures (con calentamiento de clientes de crédito), núcleo k6 con la ruta tradicional (PayKlik), `run-profile.mjs` (con `--dry-run`) y el perfil LOAD-01. La ruta de crédito en k6 y LOAD-02..05 se agregan después.
+
+**Pendiente (SGO3-16):** el campo `payklik` del perfil (escenario y latencia del simulador por perfil, contrato §5.2) no está implementado; los perfiles usan el simulador tal como esté configurado. Queda para los perfiles de estrés.
 
 ## Requisitos
 
@@ -86,7 +88,8 @@ Los parámetros SQL viajan como variables de `psql` (`:'nombre'`); los valores n
 | `LOAD_STOCK_IDENTIFIER` | `inventario@megastore.com` | Usuario con rol INVENTORY o ADMIN que hace `POST /inventory/movements`. |
 | `LOAD_USER_TEMPLATE_EMAIL` | `cliente@megastore.com` | Cliente activo con rol CLIENT cuyo hash de contraseña se copia **dentro del SQL** a los usuarios de carga. El hash nunca sale de la base. Los usuarios de carga inician sesión con la contraseña de esta cuenta. |
 | `LOAD_RUNS_DIR` | `Fase3/load/runs/` | Carpeta de los manifests. |
-| `LOAD_CLIENT_PASSWORD` | — | Contraseña de los clientes de carga (la de la cuenta plantilla). La usa k6 para iniciar sesión; llega al contenedor por nombre (`docker run -e LOAD_CLIENT_PASSWORD`) y nunca se imprime. |
+| `LOAD_CLIENT_PASSWORD` | — | Contraseña de los clientes de carga (la de la cuenta plantilla). La usan k6 y el calentamiento de crédito para iniciar sesión; llega al contenedor de k6 por nombre (`docker run -e LOAD_CLIENT_PASSWORD`) y nunca se imprime. Obligatoria con `--credit-users`. |
+| `LOAD_WARMUP_TIMEOUT_S` | `180` | Espera máxima, en segundos, a que las ventas al ERP del calentamiento lleguen a `SUCCESS` en el outbox. |
 | `DB_PASSWORD` | — | Si existe en el entorno, se trata como secreto a ocultar en salidas y manifests. |
 
 ## `prepare.mjs`
@@ -105,12 +108,26 @@ node Fase3/load/fixtures/prepare.mjs --users <n> --throughput-iterations <n> [op
 | `--location` | `STORE-01` | Ubicación donde se carga el stock. |
 | `--category` | `tecnologia` | Slug de la categoría existente donde se crean los productos. |
 | `--run-id` | generado | 6 a 24 caracteres `[a-z0-9]`, sin guiones. |
+| `--credit-users` | `0` | Clientes de crédito a calentar: los primeros N (0 a `--users`). Con N > 0 se crea el SKU de calentamiento. |
+| `--credit-warmup` | `2` | Checkouts sin pagar por cliente de crédito (1 a 10). La política exige 2 compras (`CREDIT_MIN_ORDER_COUNT`). |
 
 Qué crea, todo derivado del run-id:
 
 - Clientes `load-<run-id>-u00001@example.com`… con rol CLIENT y perfil de cliente.
-- Productos y SKU `LOAD-<RUN-ID>-THROUGHPUT` y `LOAD-<RUN-ID>-CONTENTION`, con slug `load-<run-id>-<rol>` y `attributes.loadRunId = <run-id>`.
+- Productos y SKU `LOAD-<RUN-ID>-THROUGHPUT` y `LOAD-<RUN-ID>-CONTENTION` (y `LOAD-<RUN-ID>-WARMUP` con clientes de crédito), con slug `load-<run-id>-<rol>` y `attributes.loadRunId = <run-id>`.
 - Stock por la API real (`POST /inventory/movements`), con `Idempotency-Key` y `X-Correlation-Id` iguales a `load-<run-id>-stock-<rol>`. Reintentarlo no duplica unidades.
+
+### Calentamiento de clientes de crédito (`--credit-users`)
+
+La política v1 exige al menos 2 compras en el historial del simulador ERP. Un cliente nuevo es `INELIGIBLE / INSUFFICIENT_HISTORY`. Por cada cliente de crédito, `prepare` (`lib/warmup.mjs`):
+
+1. Hace `--credit-warmup` checkouts PayKlik **sin pagar** del SKU `LOAD-<RUN-ID>-WARMUP`, por la API pública (`Idempotency-Key` `load-<run-id>-warmup-u<n>-c<k>`). Ese SKU es dedicado: las órdenes quedan `PENDING_PAYMENT` y retienen su unidad (reserva `CONSUMED`) sin barrido, sin tocar el stock que mide la carga.
+2. Espera **por SQL** a que los jobs `erp.customer-sale-registration.v1` de esas órdenes lleguen a `SUCCESS` en el outbox (`LOAD_WARMUP_TIMEOUT_S`). Si alguno llega a `DEAD_LETTER`, falla.
+3. Verifica con `GET /checkouts/credit-eligibility` que todos sean `ELIGIBLE`. El endpoint evalúa el carrito, así que agrega una unidad del SKU de throughput y vacía el carrito después. Si alguno no es elegible, `prepare` falla con el desglose por motivo.
+
+El resultado queda en el manifest (`created.warmup`: órdenes, espera del ERP y elegibilidad). La elegibilidad se vuelve a verificar justo antes de medir: el historial vive **en memoria** del simulador ERP y se pierde si se reinicia.
+
+**Depende del historial auto-fabricable** (registro de solicitudes, fila 7): el simulador cuenta como compra una orden que nunca se pagó. Si se corrige para contar solo órdenes pagadas, el calentamiento tendrá que pagar sus órdenes.
 
 El manifest (`runs/<run-id>/manifest.json`) se escribe antes y después de cada paso. No contiene contraseñas, tokens ni hashes, y se revisa antes de cada escritura.
 
@@ -144,7 +161,7 @@ Qué hace, todo con `UPDATE` (sin `DELETE`) y solo sobre datos de ese run-id:
 Los criterios de identificación son exactos, sin `LIKE` ni comodines:
 
 - SKU: `attributes->>'loadRunId' = <run-id>`.
-- Productos: slug igual a `load-<run-id>-throughput` o `load-<run-id>-contention`.
+- Productos: slug igual a `load-<run-id>-throughput`, `load-<run-id>-contention` o `load-<run-id>-warmup`.
 - Clientes: `starts_with(email, 'load-<run-id>-u')`, dominio `@example.com`, longitud exacta y cinco dígitos.
 
 Como el run-id no admite guiones, `abc123` no puede coincidir con `abc1234`.
@@ -179,10 +196,19 @@ El código de salida es 0 solo si k6 y `cleanup` terminan en 0. Los perfiles no 
 | --- | --- | --- | --- |
 | LOAD-01 | Tradicional (PayKlik) | 25 VUs, rampa 1 min + 10 min (`constant-vus` con rampa; k6 lo ejecuta como `ramping-vus`) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json` |
 
+Plan sin crear nada (usuarios, stock de cada SKU, duración aproximada y avisos):
+
+```bash
+node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json --dry-run
+```
+
+La cota de iteraciones es superior a propósito: en modelos cerrados cuenta solo el think time (latencia 0); en abiertos, la integral de la tasa. Toda iteración consume stock mientras dura la corrida (pagada, crédito aprobado o pendiente con reserva `CONSUMED`, crédito rechazado con reserva `ACTIVE` hasta su TTL de 900 s). Con `creditRatio > 0`, `run-profile` calienta a todos los clientes (`--credit-users = users`) con `creditWarmup` checkouts (2 por defecto).
+
 Prueba reducida (5 VUs, 60 s):
 
 ```bash
-LOAD_VUS=5 LOAD_DURATION=60s LOAD_RAMP_UP=10s LOAD_THROUGHPUT_ITERATIONS=200   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json
+LOAD_VUS=5 LOAD_DURATION=60s LOAD_RAMP_UP=10s LOAD_THROUGHPUT_ITERATIONS=200 \
+  node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json
 ```
 
 ## Ejemplo de ejecución local
