@@ -80,6 +80,7 @@ $environment = @(
   "LOGIEXPRESS_BASE_URL=$($simulatorUrls.logiexpress)",
   "SAT_BASE_URL=$($simulatorUrls.sat)",
   "ERP_BASE_URL=$($simulatorUrls.erp)",
+  'ERP_EXPORT_INTERVAL_MS=180000',
   "POS_BASE_URL=$($simulatorUrls.pos)",
   "MESSAGING_BASE_URL=$($simulatorUrls.messaging)"
 )

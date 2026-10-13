@@ -23,12 +23,19 @@ interface MovementResponse {
   id: string;
 }
 
+interface SkuAvailability {
+  balances: Array<{
+    location: { id: string; type: 'STORE' | 'DC' };
+  }>;
+}
+
 interface ApiErrorResponse {
   detail?: string;
   message?: string | string[];
 }
 
 interface SeedOptions {
+  allLocations: boolean;
   apiUrl: URL;
   identifier: string;
   locationId: string;
@@ -64,34 +71,49 @@ export class InventorySeedService {
       throw new Error('El catálogo no contiene SKUs activos para cargar.');
     }
 
+    const locationIds = options.allLocations
+      ? await this.listPhysicalLocations(
+          options.apiUrl,
+          skus[0],
+          session.accessToken,
+        )
+      : [options.locationId];
+    if (locationIds.length === 0) {
+      throw new Error('No hay tiendas o centros de distribución activos.');
+    }
+
     this.logger.log(
-      `Cargando ${options.quantity} unidades por SKU en ${options.locationId} (${skus.length} SKU activos, ejecución ${options.runId}).`,
+      `Cargando ${options.quantity} unidades por SKU en ${locationIds.length} ubicaciones físicas (${skus.length} SKU activos, ejecución ${options.runId}).`,
     );
 
-    for (const skuCode of skus) {
-      const idempotencyKey = `inventory-seed:${options.runId}:${options.locationId}:${skuCode}`;
-      if (idempotencyKey.length > 128) {
-        throw new Error(
-          `La clave de idempotencia excede 128 caracteres para el SKU ${skuCode}.`,
+    for (const locationId of locationIds) {
+      for (const skuCode of skus) {
+        const idempotencyKey = `inventory-seed:${options.runId}:${locationId}:${skuCode}`;
+        if (idempotencyKey.length > 128) {
+          throw new Error(
+            `La clave de idempotencia excede 128 caracteres para el SKU ${skuCode}.`,
+          );
+        }
+
+        const movement = await this.request<MovementResponse>(
+          options.apiUrl,
+          '/inventory/movements',
+          {
+            token: session.accessToken,
+            idempotencyKey,
+            body: {
+              skuId: skuCode,
+              locationId,
+              type: 'INBOUND',
+              quantity: options.quantity,
+              reason: `Carga de demostración (${options.runId})`,
+            },
+          },
+        );
+        this.logger.log(
+          `Movimiento confirmado para ${skuCode} en ${locationId}: ${movement.id}`,
         );
       }
-
-      const movement = await this.request<MovementResponse>(
-        options.apiUrl,
-        '/inventory/movements',
-        {
-          token: session.accessToken,
-          idempotencyKey,
-          body: {
-            skuId: skuCode,
-            locationId: options.locationId,
-            type: 'INBOUND',
-            quantity: options.quantity,
-            reason: `Carga de demostración (${options.runId})`,
-          },
-        },
-      );
-      this.logger.log(`Movimiento confirmado para ${skuCode}: ${movement.id}`);
     }
 
     this.logger.log(
@@ -109,10 +131,17 @@ export class InventorySeedService {
     const localTarget =
       apiUrl.protocol === 'http:' &&
       ['localhost', '127.0.0.1'].includes(apiUrl.hostname);
-    const stagingTarget =
+    const stagingHost =
       apiUrl.protocol === 'https:' &&
       apiUrl.hostname.startsWith('sgo-api-staging-') &&
-      apiUrl.hostname.endsWith('.run.app') &&
+      apiUrl.hostname.endsWith('.run.app');
+    if (stagingHost && apiUrl.pathname !== '/') {
+      throw new Error(
+        'En staging, INVENTORY_SEED_API_URL debe ser el origen Cloud Run sin rutas como /api.',
+      );
+    }
+    const stagingTarget =
+      stagingHost &&
       this.configService.get<string>('INVENTORY_SEED_REMOTE_CONFIRM') ===
         apiUrl.origin;
     if (!localTarget && !stagingTarget) {
@@ -148,6 +177,9 @@ export class InventorySeedService {
     }
 
     return {
+      allLocations:
+        this.configService.get<string>('INVENTORY_SEED_ALL_LOCATIONS') ===
+        'YES',
       apiUrl,
       identifier: this.configService.get<string>(
         'INVENTORY_SEED_USER',
@@ -161,6 +193,29 @@ export class InventorySeedService {
       quantity,
       runId,
     };
+  }
+
+  private async listPhysicalLocations(
+    apiUrl: URL,
+    skuCode: string,
+    token: string,
+  ): Promise<string[]> {
+    const availability = await this.request<SkuAvailability>(
+      apiUrl,
+      `/inventory/${encodeURIComponent(skuCode)}`,
+      { token },
+    );
+
+    return [
+      ...new Set(
+        (availability.balances ?? [])
+          .filter(
+            ({ location }) =>
+              location.type === 'STORE' || location.type === 'DC',
+          )
+          .map(({ location }) => location.id),
+      ),
+    ];
   }
 
   private async listProducts(
