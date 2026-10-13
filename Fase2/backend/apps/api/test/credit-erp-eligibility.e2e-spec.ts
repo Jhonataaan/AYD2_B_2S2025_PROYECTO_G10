@@ -53,7 +53,7 @@ erpEligibilityDescribe('Elegibilidad de crédito contra el ERP simulado', () => 
 
     expect(result).toMatchObject({
       status: 'ELIGIBLE',
-      policyVersion: 'v1.0.0',
+      policyVersion: 'v1.1.0',
       publicReasonCodes: [],
     });
   });

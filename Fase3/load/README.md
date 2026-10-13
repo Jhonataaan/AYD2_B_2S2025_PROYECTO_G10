@@ -2,7 +2,7 @@
 
 Harness común para las pruebas de carga (SGO3-13, LOAD-01..05) y de estrés (SGO3-16). El contrato de perfiles, métricas y SLO está en [`Fase3/docs/carga-contrato-y-perfiles.md`](../docs/carga-contrato-y-perfiles.md).
 
-Estado actual: fixtures (con calentamiento de clientes de crédito), núcleo k6 con la ruta tradicional (PayKlik), `run-profile.mjs` (con `--dry-run`) y el perfil LOAD-01. La ruta de crédito en k6 y LOAD-02..05 se agregan después.
+Estado actual: fixtures con calentamiento mediante compras **pagadas**, núcleo k6 con la ruta PayKlik, `run-profile.mjs` (con `--dry-run`) y el perfil LOAD-01. La política de crédito v1.1 exige compras y pagos registrados en el ERP. El calentamiento espera ambos tipos de jobs antes de comprobar la elegibilidad; el flujo E2E local, `prepare.mjs` y `cleanup.mjs` pasaron el 13/10/2026. Esto no equivale todavía a ejecutar los perfiles de carga ni a validar staging.
 
 **Pendiente (SGO3-16):** el campo `payklik` del perfil (escenario y latencia del simulador por perfil, contrato §5.2) no está implementado; los perfiles usan el simulador tal como esté configurado. Queda para los perfiles de estrés.
 
@@ -109,7 +109,7 @@ node Fase3/load/fixtures/prepare.mjs --users <n> --throughput-iterations <n> [op
 | `--category` | `tecnologia` | Slug de la categoría existente donde se crean los productos. |
 | `--run-id` | generado | 6 a 24 caracteres `[a-z0-9]`, sin guiones. |
 | `--credit-users` | `0` | Clientes de crédito a calentar: los primeros N (0 a `--users`). Con N > 0 se crea el SKU de calentamiento. |
-| `--credit-warmup` | `2` | Checkouts sin pagar por cliente de crédito (1 a 10). La política exige 2 compras (`CREDIT_MIN_ORDER_COUNT`). |
+| `--credit-warmup` | `2` | Compras pagadas por cliente de crédito (1 a 10). La política exige 2 compras y 2 pagos realizados. |
 
 Qué crea, todo derivado del run-id:
 
@@ -119,15 +119,15 @@ Qué crea, todo derivado del run-id:
 
 ### Calentamiento de clientes de crédito (`--credit-users`)
 
-La política v1 exige al menos 2 compras en el historial del simulador ERP. Un cliente nuevo es `INELIGIBLE / INSUFFICIENT_HISTORY`. Por cada cliente de crédito, `prepare` (`lib/warmup.mjs`):
+La política v1.1 exige al menos 2 compras y 2 pagos realizados en el historial ERP. Por cada cliente de crédito, `prepare` (`lib/warmup.mjs`):
 
-1. Hace `--credit-warmup` checkouts PayKlik **sin pagar** del SKU `LOAD-<RUN-ID>-WARMUP`, por la API pública (`Idempotency-Key` `load-<run-id>-warmup-u<n>-c<k>`). Ese SKU es dedicado: las órdenes quedan `PENDING_PAYMENT` y retienen su unidad (reserva `CONSUMED`) sin barrido, sin tocar el stock que mide la carga.
-2. Espera **por SQL** a que los jobs `erp.customer-sale-registration.v1` de esas órdenes lleguen a `SUCCESS` en el outbox (`LOAD_WARMUP_TIMEOUT_S`). Si alguno llega a `DEAD_LETTER`, falla.
+1. Hace `--credit-warmup` checkouts PayKlik **y paga cada orden** del SKU `LOAD-<RUN-ID>-WARMUP`, por la API pública con claves de idempotencia distintas para checkout y pago. Ese SKU es dedicado para no consumir el stock de throughput.
+2. Espera **por SQL** a que los jobs `erp.customer-sale-registration.v1` y `erp.customer-payment-registration.v1` de esas órdenes lleguen a `SUCCESS` en el outbox (`LOAD_WARMUP_TIMEOUT_S`). Si alguno llega a `DEAD_LETTER`, falla.
 3. Verifica con `GET /checkouts/credit-eligibility` que todos sean `ELIGIBLE`. El endpoint evalúa el carrito, así que agrega una unidad del SKU de throughput y vacía el carrito después. Si alguno no es elegible, `prepare` falla con el desglose por motivo.
 
 El resultado queda en el manifest (`created.warmup`: órdenes, espera del ERP y elegibilidad). La elegibilidad se vuelve a verificar justo antes de medir: el historial vive **en memoria** del simulador ERP y se pierde si se reinicia.
 
-**Depende del historial auto-fabricable** (registro de solicitudes, fila 7): el simulador cuenta como compra una orden que nunca se pagó. Si se corrige para contar solo órdenes pagadas, el calentamiento tendrá que pagar sus órdenes.
+El worker registra las ventas y los pagos en el historial ERP de forma idempotente. Si el pago llega antes de su venta, se reintenta. El historial sigue en memoria: una revisión o reinicio del simulador invalida el calentamiento y obliga a preparar otra corrida.
 
 El manifest (`runs/<run-id>/manifest.json`) se escribe antes y después de cada paso. No contiene contraseñas, tokens ni hashes, y se revisa antes de cada escritura.
 
@@ -248,6 +248,26 @@ export LOAD_DB_MODE=url DATABASE_URL='postgresql://<usuario>:<contraseña>@<host
 No guardes contraseñas en el repositorio, en scripts ni en el manifest.
 
 ## Pruebas
+
+### Sonda E2E del historial ERP y crédito (local)
+
+`Fase2/backend/scripts/verify-erp-credit-flow.mjs` ejecuta el flujo real contra `api`, `worker`, PayKlik, ERP y PostgreSQL del compose local: crea un cliente de prueba, carga 10 unidades mediante la API de inventario, hace dos compras pagadas, espera cuatro jobs ERP en `SUCCESS` y exige `ELIGIBLE` con política v1.1. Solo observa la tabla outbox; no inserta stock por SQL. Requiere `ERP_CREDIT_E2E_CONFIRM=YES`, `DB_HOST=postgres`, `DB_NAME=sgo`, API `http://api:3000` y ERP `http://erp:3000`. Deja las órdenes y el cliente etiquetados `erp-credit-e2e-<id>` en la base local; **no ejecutarla en staging ni producción**.
+
+Ejecutarla desde `Fase2/` con el stack local ya levantado y las cuentas semilla creadas:
+
+```powershell
+$env:ERP_CREDIT_E2E_CONFIRM = 'YES'
+$env:ERP_CREDIT_E2E_STOCK_PASSWORD = Read-Host 'Contraseña local de inventario' -MaskInput
+$env:DB_USER = 'sgo'
+$env:DB_PASSWORD = Read-Host 'Contraseña local de PostgreSQL' -MaskInput
+docker compose --profile tools run --rm --no-deps --build `
+  -e DB_HOST=postgres -e DB_NAME=sgo -e DB_USER -e DB_PASSWORD `
+  -e ERP_CREDIT_E2E_CONFIRM -e ERP_CREDIT_E2E_STOCK_PASSWORD `
+  backend-tests pnpm test:e2e:erp-credit
+Remove-Item Env:ERP_CREDIT_E2E_CONFIRM,Env:ERP_CREDIT_E2E_STOCK_PASSWORD,Env:DB_USER,Env:DB_PASSWORD
+```
+
+El 13/10/2026 pasó en compose local: **2 órdenes pagadas, 4 jobs ERP `SUCCESS`, 2 compras, 2 pagos puntuales y elegibilidad `ELIGIBLE` v1.1 en 30 s**. También pasó el `fixtures/prepare.mjs` real con `--users 1 --throughput-iterations 5 --credit-users 1 --credit-warmup 2` y el `cleanup.mjs` del mismo run: 2 ventas y 2 pagos ERP en `SUCCESS`, un cliente `ELIGIBLE` y limpieza coherente. El fixture esperó 86,3 s por las ventas y 6,2 s por los pagos; hubo reintentos por timeout/no disponibilidad y terminaron con éxito. El tiempo no es fijo ni garantiza elegibilidad en 30 s. Se usó una imagen local efímera con Node 24 y `psql` 17 porque la descarga de `psql` por Alpine falló por DNS; no se desplegó esa imagen.
 
 ```
 node --test "Fase3/load/fixtures/test/*.test.mjs" "Fase3/load/k6/test/*.test.mjs" "Fase3/load/test/*.test.mjs"

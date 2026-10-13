@@ -16,10 +16,9 @@
  *   3. El stock de ambos por la API real (POST /inventory/movements), con
  *      Idempotency-Key determinista: reintentarlo no duplica unidades.
  *   4. Con --credit-users > 0: un tercer SKU (warmup) y el calentamiento de los
- *      primeros N clientes (lib/warmup.mjs): --credit-warmup checkouts PayKlik
- *      sin pagar cada uno, espera por SQL a que su venta al ERP llegue a SUCCESS
- *      y verificación de que todos son ELIGIBLE. Depende del historial
- *      auto-fabricable del simulador ERP (ver lib/warmup.mjs).
+ *      primeros N clientes (lib/warmup.mjs): --credit-warmup compras PayKlik
+ *      pagadas cada uno, espera por SQL a que venta y pago lleguen al ERP
+ *      y verificación de que todos son ELIGIBLE.
  *
  * El manifest se escribe antes de cada paso (lo planeado) y después (lo
  * creado). Si algo falla, se desactivan de inmediato los SKU/productos ya
@@ -42,7 +41,7 @@ import { createApi, ApiError } from './lib/api.mjs';
 import { buildPlan, normalizeOptions, PlanError } from './lib/plan.mjs';
 import { manifestExists, manifestPath, ManifestError, redact, writeManifest } from './lib/manifest.mjs';
 import { handlePrepareFailure } from './lib/failure.mjs';
-import { assertAllEligible, checkEligibility, waitErpSales, warmupCheckouts, WarmupError } from './lib/warmup.mjs';
+import { assertAllEligible, checkEligibility, waitErpSales, waitErpPayments, warmupCheckouts, WarmupError } from './lib/warmup.mjs';
 
 const env = process.env;
 
@@ -275,13 +274,15 @@ async function main() {
       const throughputSku = plan.skus.find((sku) => sku.role === 'throughput');
       const common = { api, runId: plan.runId, emails: plan.creditEmails, password: env.LOAD_CLIENT_PASSWORD, quantity: params.quantityPerIteration };
       const log = (line) => console.log(line);
-      console.log(`  calentamiento de ${plan.creditEmails.length} clientes de crédito (${params.creditWarmup} checkouts sin pagar cada uno)`);
+      console.log(`  calentamiento de ${plan.creditEmails.length} clientes de crédito (${params.creditWarmup} compras pagadas cada uno)`);
       const orderIds = await step('warmup:checkouts', () => warmupCheckouts({
         ...common, sku: warmupSku, location: params.location, checkoutsPerUser: params.creditWarmup, log,
       }));
       manifest.created.warmup = { creditUsers: plan.creditEmails.length, checkoutsPerUser: params.creditWarmup, orderIds };
       const erp = await step('warmup:erp', () => waitErpSales({ db, orderIds, timeoutMs: warmupTimeoutSeconds * 1000, log }));
       manifest.created.warmup.erpSales = erp;
+      const erpPayments = await step('warmup:erp-payments', () => waitErpPayments({ db, orderIds, timeoutMs: warmupTimeoutSeconds * 1000, log }));
+      manifest.created.warmup.erpPayments = erpPayments;
       // El endpoint evalúa el carrito: se usa el SKU que comprará la carga.
       const eligibility = await step('warmup:eligibility', () => checkEligibility({ ...common, sku: throughputSku }));
       manifest.created.warmup.eligibility = { checkedAt: new Date().toISOString(), byStatus: eligibility };

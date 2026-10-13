@@ -32,7 +32,7 @@ describe('CreditEligibilityService', () => {
 
     expect(result).toEqual({
       status: 'ELIGIBLE',
-      policyVersion: 'v1.0.0',
+      policyVersion: 'v1.1.0',
       evaluatedAt: NOW.toISOString(),
       validUntil: '2026-10-11T12:15:00.000Z',
       publicReasonCodes: [],

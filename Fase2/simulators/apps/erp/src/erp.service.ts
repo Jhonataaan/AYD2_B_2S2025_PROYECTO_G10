@@ -51,6 +51,11 @@ interface CustomerSalePayload {
   occurredAt: string;
 }
 
+interface CustomerPaymentPayload {
+  orderId: string;
+  paidAt: string;
+}
+
 export interface CustomerSaleResponse {
   customerId: string;
   orderId: string;
@@ -66,6 +71,7 @@ export class ErpService {
   private readonly idempotencyIndex: Map<string, string> = new Map();
   private readonly checksumIndex: Map<string, string> = new Map();
   private readonly processedCustomerSales: Set<string> = new Set();
+  private readonly processedCustomerPayments: Set<string> = new Set();
 
   // Fixtures de clientes para consulta de historial crediticio
   private readonly customerCreditHistory: Map<string, any> = new Map([
@@ -264,6 +270,7 @@ export class ErpService {
     this.idempotencyIndex.clear();
     this.checksumIndex.clear();
     this.processedCustomerSales.clear();
+    this.processedCustomerPayments.clear();
     this.scenario = "ACCEPTED";
     this.failFirstNCount = 0;
     this.currentFailCount = 0;
@@ -607,6 +614,51 @@ export class ErpService {
       await new Promise((resolve) => setTimeout(resolve, 15000));
     }
     return { customerId, orderId: payload.orderId, duplicate: false };
+  }
+
+  recordCustomerPayment(
+    customerId: string,
+    body: unknown,
+    idempotencyKey?: string
+  ): CustomerSaleResponse {
+    const payload = this.parseCustomerPayment(body);
+    if (!customerId.trim() || !idempotencyKey?.trim()) {
+      throw new BadRequestException("customerId e Idempotency-Key son obligatorios");
+    }
+    const expectedKey = `erp-payment:${payload.orderId}:${customerId}`;
+    if (idempotencyKey !== expectedKey) {
+      throw new BadRequestException("Idempotency-Key no corresponde al pago");
+    }
+    if (this.processedCustomerPayments.has(expectedKey)) {
+      return { customerId, orderId: payload.orderId, duplicate: true };
+    }
+    // No se acepta un pago aislado: primero debe existir la venta de esa orden.
+    if (!this.processedCustomerSales.has(`erp-sale:${payload.orderId}:${customerId}`)) {
+      throw new NotFoundException("La venta de la orden aún no está registrada");
+    }
+    const record = this.customerCreditHistory.get(customerId);
+    record.payments.dueCount += 1;
+    record.payments.paidOnTimeCount += 1;
+    record.observedAt = new Date().toISOString();
+    record.period.to = payload.paidAt;
+    this.processedCustomerPayments.add(expectedKey);
+    return { customerId, orderId: payload.orderId, duplicate: false };
+  }
+
+  private parseCustomerPayment(body: unknown): CustomerPaymentPayload {
+    if (!body || typeof body !== "object" || Object.keys(body).length !== 2) {
+      throw new BadRequestException("Payload de pago inválido");
+    }
+    const payload = body as Record<string, unknown>;
+    if (
+      typeof payload.orderId !== "string" ||
+      payload.orderId.trim().length === 0 ||
+      typeof payload.paidAt !== "string" ||
+      Number.isNaN(Date.parse(payload.paidAt))
+    ) {
+      throw new BadRequestException("Payload de pago inválido");
+    }
+    return payload as unknown as CustomerPaymentPayload;
   }
 
   private parseCustomerSale(body: unknown): CustomerSalePayload {

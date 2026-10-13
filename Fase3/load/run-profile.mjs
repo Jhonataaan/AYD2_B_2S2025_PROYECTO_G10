@@ -11,7 +11,7 @@
  * --dry-run imprime el plan (usuarios, stock de cada SKU, duración aproximada y
  * avisos; lib/stock-plan.mjs) sin crear nada y sin necesitar la salvaguarda.
  * Con creditRatio > 0, prepare calienta a todos los clientes (--credit-users)
- * con creditWarmup checkouts sin pagar (2 por defecto).
+ * con creditWarmup compras pagadas (2 por defecto).
  *
  * Variables:
  *   - Salvaguarda (antes de crear nada): TARGET_URL, LOAD_ALLOWED_HOSTS,

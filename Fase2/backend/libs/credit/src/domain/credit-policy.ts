@@ -40,7 +40,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * ajusta por configuración; no representan una regla de negocio aprobada.
  */
 export const CREDIT_POLICY_V1_DEFAULTS: Readonly<CreditPolicyConfig> = {
-  version: 'v1.0.0',
+  version: 'v1.1.0',
   currency: 'GTQ',
   maxAmountMinor: 5_000_000,
   minOrderCount: 2,
@@ -58,6 +58,7 @@ export const CREDIT_POLICY_RULES = [
   'HISTORY_AVAILABLE',
   'HISTORY_FRESH',
   'HAS_PURCHASE_HISTORY',
+  'HAS_PAYMENT_HISTORY',
   'NO_UNPAID_PAYMENTS',
   'LATE_PAYMENTS_WITHIN_LIMIT',
   'RETURNS_WITHIN_LIMIT',
@@ -175,8 +176,23 @@ export function evaluateCreditPolicy(
     };
   }
 
-  // Sin registros de pagos, devoluciones o incidencias no hay señal negativa
-  // que evaluar: se tratan como cumplimiento de la regla, no como mal cliente.
+  // Un checkout sin pagar no demuestra comportamiento de pago. Exigir al menos
+  // tantos pagos realizados como compras mínimas evita fabricar elegibilidad.
+  const hasPaymentHistory =
+    payments.kind === 'DATA' &&
+    payments.data.paidOnTimeCount + payments.data.paidLateCount >=
+      config.minOrderCount;
+  checks.push({ rule: 'HAS_PAYMENT_HISTORY', passed: hasPaymentHistory });
+  if (!hasPaymentHistory) {
+    return {
+      ...base,
+      status: 'INELIGIBLE',
+      publicReasonCodes: ['INSUFFICIENT_HISTORY'],
+      checks,
+    };
+  }
+
+  // Sin registros de devoluciones o incidencias no hay señal negativa.
   const noUnpaid =
     payments.kind !== 'DATA' ||
     payments.data.unpaidCount <= config.maxUnpaidCount;

@@ -1,23 +1,17 @@
 /**
  * Calentamiento de clientes de crédito (SGO3-13), por la API pública.
  *
- * La política exige al menos CREDIT_MIN_ORDER_COUNT (2) compras en el historial
- * del simulador ERP. Cada checkout encola en el outbox un job de venta al ERP
- * (erp.customer-sale-registration.v1) que el worker entrega a
- * POST /customers/:id/record-sale. Por eso, por cada cliente de crédito:
- *   1. N checkouts PayKlik SIN pagar del SKU de calentamiento (retienen su
- *      unidad: reserva CONSUMED, orden PENDING_PAYMENT).
- *   2. Espera por SQL a que todos esos jobs lleguen a SUCCESS.
+ * La política v1.1 exige compras y pagos realizados. Por cada cliente:
+ *   1. N checkouts PayKlik y sus pagos aprobados del SKU de calentamiento.
+ *   2. Espera por SQL a que los jobs ERP de venta y pago lleguen a SUCCESS.
  *   3. Verifica la elegibilidad con GET /checkouts/credit-eligibility.
  *
- * DEPENDE DEL HISTORIAL AUTO-FABRICABLE: el simulador cuenta como compra una
- * orden que nunca se pagó (registro de solicitudes, fila 7). Si se corrige
- * para contar solo órdenes pagadas, el calentamiento tendrá que pagarlas.
  * El historial vive en memoria del simulador: se pierde si el ERP se reinicia.
  */
-import { checkoutBody } from '../../k6/lib/run-data.js';
+import { checkoutBody, paymentBody } from '../../k6/lib/run-data.js';
 
 export const ERP_SALE_JOB_TYPE = 'erp.customer-sale-registration.v1';
+export const ERP_PAYMENT_JOB_TYPE = 'erp.customer-payment-registration.v1';
 
 export class WarmupError extends Error {
   constructor(message) {
@@ -57,7 +51,7 @@ async function emptyCart(api, token, correlationId) {
   await api.request('DELETE', '/carts/current', { token, correlationId });
 }
 
-/** 1. Checkouts sin pagar. Devuelve los ids de orden creados. */
+/** 1. Checkouts y pagos aprobados. Devuelve los ids de orden creados. */
 export async function warmupCheckouts({ api, runId, emails, password, sku, quantity, location, checkoutsPerUser, log }) {
   const orderIds = [];
   for (const [index, email] of emails.entries()) {
@@ -71,14 +65,20 @@ export async function warmupCheckouts({ api, runId, emails, password, sku, quant
       });
       if (!result?.order?.id) throw new WarmupError(`El checkout de calentamiento ${key} no devolvió el id de la orden.`);
       orderIds.push(result.order.id);
+      const payment = await api.request('POST', `/orders/${result.order.id}/payments`, {
+        token, idempotencyKey: `${key}-payment`, correlationId: key, body: paymentBody(),
+      });
+      if (payment?.status !== 'APPROVED') {
+        throw new WarmupError(`El pago de calentamiento ${key} no quedó APPROVED (estado: ${payment?.status ?? 'desconocido'}).`);
+      }
     }
     if ((index + 1) % 10 === 0 || index + 1 === emails.length) log(`    calentamiento: ${index + 1}/${emails.length} clientes`);
   }
   return orderIds;
 }
 
-/** 2. Espera a que los jobs de venta al ERP de esas órdenes lleguen a SUCCESS. */
-export async function waitErpSales({ db, orderIds, timeoutMs, pollMs = 2000, log }) {
+/** 2. Espera a que un tipo de job ERP de esas órdenes llegue a SUCCESS. */
+async function waitErpJobs({ db, orderIds, jobType, label, timeoutMs, pollMs = 2000, log }) {
   const started = Date.now();
   let state;
   for (;;) {
@@ -88,7 +88,7 @@ export async function waitErpSales({ db, orderIds, timeoutMs, pollMs = 2000, log
        WHERE job_type = :'job_type'
          AND aggregate_id::text IN (SELECT jsonb_array_elements_text(:'order_ids'::jsonb))
        GROUP BY status
-    `, { job_type: ERP_SALE_JOB_TYPE, order_ids: orderIds });
+    `, { job_type: jobType, order_ids: orderIds });
     state = erpJobsState(rows, orderIds.length);
     if (state.done) break;
     if (Date.now() - started > timeoutMs) break;
@@ -96,10 +96,18 @@ export async function waitErpSales({ db, orderIds, timeoutMs, pollMs = 2000, log
   }
   const seconds = Math.round((Date.now() - started) / 100) / 10;
   if (!state.ok) {
-    throw new WarmupError(`Las ventas al ERP del calentamiento no llegaron a SUCCESS en ${seconds} s (esperadas ${orderIds.length}; estados: ${JSON.stringify(state.counts)}).`);
+    throw new WarmupError(`Los jobs ERP de ${label} del calentamiento no llegaron a SUCCESS en ${seconds} s (esperados ${orderIds.length}; estados: ${JSON.stringify(state.counts)}).`);
   }
-  log(`    ventas al ERP: ${orderIds.length} en SUCCESS tras ${seconds} s`);
+  log(`    ${label} al ERP: ${orderIds.length} en SUCCESS tras ${seconds} s`);
   return { jobs: orderIds.length, waitedSeconds: seconds, counts: state.counts };
+}
+
+export function waitErpSales(options) {
+  return waitErpJobs({ ...options, jobType: ERP_SALE_JOB_TYPE, label: 'ventas' });
+}
+
+export function waitErpPayments(options) {
+  return waitErpJobs({ ...options, jobType: ERP_PAYMENT_JOB_TYPE, label: 'pagos' });
 }
 
 /**
