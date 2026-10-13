@@ -521,3 +521,13 @@ jobs:
       - name: Plan y deploy
         id: deploy
         run: bash Fase3/deploy/deploy-staging.sh
+
+      # Tras aplicar: smoke por el proxy del frontend. Si el smoke falla, o si
+      # el deploy falló a mitad, revierte el tráfico de API y frontend a las
+      # revisiones previas y el job termina en rojo. El Worker Pool, las
+      # migraciones y los simuladores no tienen rollback automático.
+      - name: Smoke y rollback
+        if: always() && env.APPLY == 'true' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure')
+        env:
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+        run: bash Fase3/deploy/verify-staging.sh
