@@ -2,7 +2,7 @@
 
 Harness común para las pruebas de carga (SGO3-13, LOAD-01..05) y de estrés (SGO3-16). El contrato de perfiles, métricas y SLO está en [`Fase3/docs/carga-contrato-y-perfiles.md`](../docs/carga-contrato-y-perfiles.md).
 
-Estado actual: preparación y limpieza de datos de prueba (`fixtures/`). El núcleo k6 y los perfiles se agregan después.
+Estado actual: fixtures, núcleo k6 con la ruta tradicional (PayKlik), `run-profile.mjs` y el perfil LOAD-01. La ruta de crédito y LOAD-02..05 se agregan después.
 
 ## Requisitos
 
@@ -18,7 +18,21 @@ Los comandos se ejecutan desde la raíz del repositorio.
 Fase3/load/
   README.md
   .gitignore                 # ignora runs/
-  runs/<run-id>/manifest.json  # manifest de cada corrida (local, no se versiona)
+  run-profile.mjs            # salvaguarda → prepare → k6 en Docker → cleanup (finally) → resumen
+  lib/summary.mjs            # resumen de la corrida (summary.json y summary.md)
+  test/*.test.mjs
+  runs/<run-id>/             # local, no se versiona: manifest, perfil efectivo, logs y resumen
+  k6/
+    main.js                  # entrada única de k6
+    profiles/load-01.json    # perfiles ejecutables
+    lib/config.js            # perfil JSON y overrides LOAD_*
+    lib/run-data.js          # datos del manifest y cuerpos de las peticiones
+    lib/flows/traditional.js # ruta PayKlik
+    lib/http.js              # peticiones, llaves de idempotencia y métricas
+    lib/classify.js          # error técnico vs. rechazo válido vs. dependencia
+    lib/session.js, jwt.js   # sesiones y renovación del token
+    lib/summary-text.js      # handleSummary: métricas sin setup_data
+    test/*.test.mjs
   fixtures/
     prepare.mjs              # crea usuarios, SKU y stock de una corrida
     cleanup.mjs              # limpieza idempotente de una corrida
@@ -72,7 +86,7 @@ Los parámetros SQL viajan como variables de `psql` (`:'nombre'`); los valores n
 | `LOAD_STOCK_IDENTIFIER` | `inventario@megastore.com` | Usuario con rol INVENTORY o ADMIN que hace `POST /inventory/movements`. |
 | `LOAD_USER_TEMPLATE_EMAIL` | `cliente@megastore.com` | Cliente activo con rol CLIENT cuyo hash de contraseña se copia **dentro del SQL** a los usuarios de carga. El hash nunca sale de la base. Los usuarios de carga inician sesión con la contraseña de esta cuenta. |
 | `LOAD_RUNS_DIR` | `Fase3/load/runs/` | Carpeta de los manifests. |
-| `LOAD_CLIENT_PASSWORD` | — | Contraseña de los clientes de carga; la usará el núcleo k6. Hoy los fixtures solo la tratan como secreto a ocultar. |
+| `LOAD_CLIENT_PASSWORD` | — | Contraseña de los clientes de carga (la de la cuenta plantilla). La usa k6 para iniciar sesión; llega al contenedor por nombre (`docker run -e LOAD_CLIENT_PASSWORD`) y nunca se imprime. |
 | `DB_PASSWORD` | — | Si existe en el entorno, se trata como secreto a ocultar en salidas y manifests. |
 
 ## `prepare.mjs`
@@ -137,6 +151,40 @@ Como el run-id no admite guiones, `abc123` no puede coincidir con `abc1234`.
 
 Es idempotente: una segunda ejecución reporta todo como "ya estaba". Si el manifest existe, debe ser del mismo run-id y del mismo hostname; se le añade el resultado en `cleanups[]`.
 
+## `run-profile.mjs`
+
+```
+node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [--run-id <id>]
+```
+
+1. **Salvaguarda** (`TARGET_URL`, `LOAD_ALLOWED_HOSTS`, `LOAD_TEST_CONFIRM`, `LOAD_TARGET_ENV`) y validación del perfil. Si falla, no se crea nada.
+2. **`prepare.mjs`** con los clientes, la cantidad y el stock que pide el perfil (`users`, `quantity`, `stock.throughputIterations`, `stock.contentionStock`).
+3. **k6 en Docker** (`grafana/k6:0.54.0`, o `LOAD_K6_IMAGE`) con `k6/` montado en solo lectura. `setup()` inicia sesión con todos los clientes fuera de la medición; cada VU usa su propio cliente y carrito.
+4. **`cleanup.mjs`**, siempre, en un `finally`: también si `prepare` o k6 fallan o si se interrumpe con Ctrl+C.
+5. **Resumen** en `runs/<run-id>/`: `summary.md` y `summary.json` (latencia p50/p95/p99/máx. por paso y clasificación de respuestas), `k6-summary.json` (métricas, sin `setup_data`), `k6.log`, `cleanup.log`, `profile.json` (perfil efectivo) y `manifest.json`.
+
+| Variable | Por defecto | Descripción |
+| --- | --- | --- |
+| `LOAD_STOCK_PASSWORD`, `LOAD_CLIENT_PASSWORD` | — | Obligatorias. Solo por entorno; nunca se imprimen. |
+| `LOAD_K6_TARGET_URL` | `TARGET_URL` con `localhost`/`127.0.0.1` → `host.docker.internal` | URL de la API vista desde el contenedor de k6. |
+| `LOAD_K6_IMAGE` | `grafana/k6:0.54.0` | Imagen de k6. |
+| `LOAD_HTTP_TIMEOUT` | `30s` | Timeout por petición. |
+| `LOAD_VUS`, `LOAD_DURATION`, `LOAD_RAMP_UP`, `LOAD_THINK_TIME_MS`, `LOAD_USERS`, `LOAD_THROUGHPUT_ITERATIONS`, … | — | Overrides para pruebas reducidas (`k6/lib/config.js`). Quedan registrados en el resumen. |
+
+El código de salida es 0 solo si k6 y `cleanup` terminan en 0. Los perfiles no tienen thresholds mientras no haya SLO aprobados: el resumen presenta cifras y no declara éxito. Las submétricas por motivo (`valid_rejections{reason:...}`) son de observación (`count>=0`) y nunca fallan.
+
+### Perfiles
+
+| Perfil | Ruta | Forma de carga | Comando |
+| --- | --- | --- | --- |
+| LOAD-01 | Tradicional (PayKlik) | 25 VUs, rampa 1 min + 10 min (`constant-vus` con rampa; k6 lo ejecuta como `ramping-vus`) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json` |
+
+Prueba reducida (5 VUs, 60 s):
+
+```bash
+LOAD_VUS=5 LOAD_DURATION=60s LOAD_RAMP_UP=10s LOAD_THROUGHPUT_ITERATIONS=200   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json
+```
+
 ## Ejemplo de ejecución local
 
 Con el stack de `Fase2/` levantado (`docker compose up -d`, migrado y con `identity-seed`), desde PowerShell en la raíz del repositorio:
@@ -176,10 +224,10 @@ No guardes contraseñas en el repositorio, en scripts ni en el manifest.
 ## Pruebas
 
 ```
-node --test "Fase3/load/fixtures/test/*.test.mjs"
+node --test "Fase3/load/fixtures/test/*.test.mjs" "Fase3/load/k6/test/*.test.mjs" "Fase3/load/test/*.test.mjs"
 ```
 
-No necesitan Docker ni base de datos: prueban la salvaguarda, el acceso SQL (argumentos y redacción), el plan, el manifest, los criterios de limpieza y el manejo de un prepare fallido con una base simulada.
+No necesitan Docker ni base de datos: prueban la salvaguarda, el acceso SQL (argumentos y redacción), el plan, el manifest, los criterios de limpieza, el manejo de un prepare fallido con una base simulada, la configuración de perfiles, la clasificación de respuestas, los datos del run para k6 y el resumen (incluido que nunca exporte `setup_data`).
 
 ## Límites conocidos
 
