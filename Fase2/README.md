@@ -189,7 +189,9 @@ Opcionalmente se pueden configurar `INVENTORY_SEED_LOCATION_ID` (por defecto
 `http://localhost:8080/api`). De forma predeterminada solo acepta HTTP local.
 Para una carga controlada en staging acepta HTTPS hacia un host Cloud Run cuyo
 nombre empiece con `sgo-api-staging-`, siempre que
-`INVENTORY_SEED_REMOTE_CONFIRM` coincida exactamente con su origen. En ambos
+`INVENTORY_SEED_REMOTE_CONFIRM` coincida exactamente con su origen. En staging,
+`INVENTORY_SEED_API_URL` debe ser el origen sin `/api`, porque Cloud Run expone
+las rutas directamente; el `/api` local corresponde al proxy Nginx. En ambos
 casos exige `INVENTORY_SEED_CONFIRM=YES`. La imagen Docker incluye el
 entrypoint `dist/apps/identity-seed/inventory-main.js`; se debe ejecutar como
 Job efímero con una cuenta de inventario, nunca con SQL que sobrescriba saldos.
@@ -200,6 +202,33 @@ necesita una nueva carga intencional, primero revisar el inventario y luego
 usar un identificador distinto, por ejemplo `v2`; eso agrega otra entrada y
 no reemplaza ni borra movimientos anteriores. No usar esta herramienta en
 producción.
+
+Para poblar todas las ubicaciones físicas activas (tiendas `STORE` y centros
+`DC`) con 100 unidades adicionales por SKU, habilitar la opción explícita de
+alcance completo y usar un identificador de ejecución nuevo:
+
+```powershell
+$env:AUTH_SEED_PASSWORD = Read-Host "Contraseña de la cuenta de inventario" -MaskInput
+$env:INVENTORY_SEED_CONFIRM = "YES"
+$env:INVENTORY_SEED_ALL_LOCATIONS = "YES"
+$env:INVENTORY_SEED_QUANTITY = "100"
+$env:INVENTORY_SEED_RUN_ID = "calificacion-v1"
+pnpm run seed:inventory
+$seedVariables = @(
+  "AUTH_SEED_PASSWORD",
+  "INVENTORY_SEED_CONFIRM",
+  "INVENTORY_SEED_ALL_LOCATIONS",
+  "INVENTORY_SEED_QUANTITY",
+  "INVENTORY_SEED_RUN_ID"
+)
+foreach ($name in $seedVariables) { Remove-Item "Env:$name" }
+```
+
+La opción de todas las ubicaciones está deshabilitada por defecto. La seed
+descubre los destinos mediante la disponibilidad del primer SKU y carga solo
+ubicaciones físicas activas; cada entrada queda registrada por la API y su
+clave idempotente incluye SKU y ubicación. La cantidad indicada se suma al
+saldo existente; no representa un saldo final ni reemplaza movimientos.
 
 Ejecutar las pruebas e2e del backend contra un PostgreSQL temporal y aislado:
 

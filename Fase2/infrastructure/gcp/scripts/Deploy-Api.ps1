@@ -80,6 +80,7 @@ $environment = @(
   "LOGIEXPRESS_BASE_URL=$($simulatorUrls.logiexpress)",
   "SAT_BASE_URL=$($simulatorUrls.sat)",
   "ERP_BASE_URL=$($simulatorUrls.erp)",
+  'ERP_EXPORT_INTERVAL_MS=180000',
   "POS_BASE_URL=$($simulatorUrls.pos)",
   "MESSAGING_BASE_URL=$($simulatorUrls.messaging)"
 )
@@ -99,7 +100,7 @@ Invoke-Gcloud -Arguments @(
   "--network=$NetworkName", "--subnet=$SubnetName", '--vpc-egress=all-traffic',
   '--execution-environment=gen2', '--ingress=all', '--allow-unauthenticated',
   '--port=8080', '--min=2', '--max=2', '--cpu=1', '--memory=768Mi',
-  '--timeout=60', '--concurrency=40',
+  '--timeout=300', '--concurrency=40',
   '--set-env-vars', ($environment -join ','),
   '--set-secrets', 'DB_PASSWORD=sgo-db-app-password-staging:latest,JWT_SECRET=sgo-jwt-secret-staging:latest,PAYKLIK_API_KEY=sgo-payklik-api-key-staging:latest,LOGIEXPRESS_WEBHOOK_SECRET=sgo-logiexpress-webhook-secret-staging:latest',
   '--quiet'

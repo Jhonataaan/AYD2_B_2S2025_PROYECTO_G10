@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -7,6 +8,11 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { randomUUID, createHash } from "node:crypto";
+import {
+  ErpHistoryConflictError,
+  ErpHistoryStore,
+  ErpSaleNotFoundError,
+} from './erp-history.store.js';
 
 export type ErpScenario =
   | "ACCEPTED"
@@ -51,6 +57,11 @@ interface CustomerSalePayload {
   occurredAt: string;
 }
 
+interface CustomerPaymentPayload {
+  orderId: string;
+  paidAt: string;
+}
+
 export interface CustomerSaleResponse {
   customerId: string;
   orderId: string;
@@ -59,13 +70,14 @@ export interface CustomerSaleResponse {
 
 @Injectable()
 export class ErpService {
+  constructor(private readonly historyStore: ErpHistoryStore) {}
+
   private scenario: ErpScenario = "ACCEPTED";
   private failFirstNCount = 0;
   private currentFailCount = 0;
   private readonly imports: Map<string, ErpImportRecord> = new Map();
   private readonly idempotencyIndex: Map<string, string> = new Map();
   private readonly checksumIndex: Map<string, string> = new Map();
-  private readonly processedCustomerSales: Set<string> = new Set();
 
   // Fixtures de clientes para consulta de historial crediticio
   private readonly customerCreditHistory: Map<string, any> = new Map([
@@ -239,6 +251,11 @@ export class ErpService {
     };
   }
 
+  async getReadiness() {
+    await this.historyStore.ping();
+    return this.getHealth();
+  }
+
   getScenario(): ErpScenarioConfig {
     return {
       scenario: this.scenario,
@@ -263,11 +280,10 @@ export class ErpService {
     this.imports.clear();
     this.idempotencyIndex.clear();
     this.checksumIndex.clear();
-    this.processedCustomerSales.clear();
     this.scenario = "ACCEPTED";
     this.failFirstNCount = 0;
     this.currentFailCount = 0;
-    return { message: "ERP Simulator reset successfully" };
+    return { message: "Escenarios e importaciones reiniciados; el historial crediticio persistido se conserva" };
   }
 
   getAllImports(): ErpImportRecord[] {
@@ -512,7 +528,29 @@ export class ErpService {
       await new Promise((resolve) => setTimeout(resolve, 4000));
     }
 
-    // 2. Consulta de cliente con historial
+    // El historial real tiene prioridad sobre los fixtures fijos del simulador.
+    const history = await this.historyStore.getHistory(customerId);
+    if (history) {
+      return {
+        customerId,
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: { from: history.periodFrom, to: history.periodTo },
+        purchases: {
+          orderCount: history.orderCount,
+          totalAmount: { amountMinor: history.totalAmountMinor, currency: history.currency },
+        },
+        payments: {
+          dueCount: history.orderCount,
+          paidOnTimeCount: history.paidCount,
+          paidLateCount: 0,
+          unpaidCount: history.orderCount - history.paidCount,
+        },
+        returns: { returnCount: 0, returnedAmount: { amountMinor: 0, currency: history.currency } },
+      };
+    }
+
+    // 2. Fixtures estáticos para pruebas de reglas de crédito.
     const record = this.customerCreditHistory.get(customerId);
     if (record) {
       return record;
@@ -546,8 +584,13 @@ export class ErpService {
     if (idempotencyKey !== expectedKey) {
       throw new BadRequestException("Idempotency-Key no corresponde a la venta");
     }
-    if (this.processedCustomerSales.has(idempotencyKey)) {
-      return { customerId, orderId: payload.orderId, duplicate: true };
+    try {
+      if (await this.historyStore.saleAlreadyRecorded({ customerId, idempotencyKey, ...payload })) {
+        return { customerId, orderId: payload.orderId, duplicate: true };
+      }
+    } catch (error) {
+      if (error instanceof ErpHistoryConflictError) throw new ConflictException(error.message);
+      throw error;
     }
 
     if (this.scenario === "HTTP_500") {
@@ -568,45 +611,57 @@ export class ErpService {
       throw new BadRequestException("Simulated ERP sale rejection");
     }
 
-    let record = this.customerCreditHistory.get(customerId);
-    if (!record) {
-      record = {
-        customerId,
-        hasHistory: true,
-        observedAt: new Date().toISOString(),
-        period: {
-          from: '2026-04-01T00:00:00.000Z',
-          to: new Date().toISOString(),
-        },
-        purchases: {
-          orderCount: 0,
-          totalAmount: { amountMinor: 0, currency: 'GTQ' },
-        },
-        payments: {
-          dueCount: 0,
-          paidOnTimeCount: 0,
-          paidLateCount: 0,
-          unpaidCount: 0,
-        },
-        returns: {
-          returnCount: 0,
-          returnedAmount: { amountMinor: 0, currency: 'GTQ' },
-        },
-      };
-      this.customerCreditHistory.set(customerId, record);
+    let result: { duplicate: boolean };
+    try {
+      result = await this.historyStore.recordSale({ customerId, idempotencyKey, ...payload });
+    } catch (error) {
+      if (error instanceof ErpHistoryConflictError) throw new ConflictException(error.message);
+      throw error;
     }
-    record.hasHistory = true;
-    record.purchases.orderCount += 1;
-    record.purchases.totalAmount.amountMinor += payload.amountMinor;
-    record.purchases.totalAmount.currency = payload.currency;
-    record.observedAt = new Date().toISOString();
-    record.period.to = payload.occurredAt;
-    this.processedCustomerSales.add(idempotencyKey);
 
     if (this.scenario === "TIMEOUT_AFTER_IMPORT") {
       await new Promise((resolve) => setTimeout(resolve, 15000));
     }
-    return { customerId, orderId: payload.orderId, duplicate: false };
+    return { customerId, orderId: payload.orderId, duplicate: result.duplicate };
+  }
+
+  async recordCustomerPayment(
+    customerId: string,
+    body: unknown,
+    idempotencyKey?: string
+  ): Promise<CustomerSaleResponse> {
+    const payload = this.parseCustomerPayment(body);
+    if (!customerId.trim() || !idempotencyKey?.trim()) {
+      throw new BadRequestException("customerId e Idempotency-Key son obligatorios");
+    }
+    const expectedKey = `erp-payment:${payload.orderId}:${customerId}`;
+    if (idempotencyKey !== expectedKey) {
+      throw new BadRequestException("Idempotency-Key no corresponde al pago");
+    }
+    try {
+      const result = await this.historyStore.recordPayment({ customerId, idempotencyKey, ...payload });
+      return { customerId, orderId: payload.orderId, duplicate: result.duplicate };
+    } catch (error) {
+      if (error instanceof ErpSaleNotFoundError) throw new NotFoundException(error.message);
+      if (error instanceof ErpHistoryConflictError) throw new ConflictException(error.message);
+      throw error;
+    }
+  }
+
+  private parseCustomerPayment(body: unknown): CustomerPaymentPayload {
+    if (!body || typeof body !== "object" || Object.keys(body).length !== 2) {
+      throw new BadRequestException("Payload de pago inválido");
+    }
+    const payload = body as Record<string, unknown>;
+    if (
+      typeof payload.orderId !== "string" ||
+      payload.orderId.trim().length === 0 ||
+      typeof payload.paidAt !== "string" ||
+      Number.isNaN(Date.parse(payload.paidAt))
+    ) {
+      throw new BadRequestException("Payload de pago inválido");
+    }
+    return payload as unknown as CustomerPaymentPayload;
   }
 
   private parseCustomerSale(body: unknown): CustomerSalePayload {

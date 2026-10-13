@@ -20,6 +20,7 @@ import {
 } from '@sgo/contracts';
 import { OutboxService, extractReturnedRows } from '@sgo/outbox';
 import { randomUUID } from 'node:crypto';
+import { enqueueErpPayment } from './erp-payment-outbox.js';
 
 /** Cobro tal como lo necesita la conciliación; incluye el alias ficticio de la tarjeta. */
 export interface ReconcilablePayment {
@@ -211,6 +212,16 @@ export class PaymentReconciliationStore {
           current.order_id,
           input.correlationId,
         );
+        const updated: Array<{ updated_at: Date }> = await queryRunner.query(
+          `SELECT "updated_at" FROM "payments"."payments" WHERE "id" = $1`,
+          [input.paymentId],
+        );
+        await enqueueErpPayment(this.outbox, queryRunner.manager, {
+          orderId: current.order_id,
+          userId: current.customer_id,
+          paidAt: updated[0].updated_at.toISOString(),
+          correlationId: input.correlationId,
+        });
       }
 
       if (

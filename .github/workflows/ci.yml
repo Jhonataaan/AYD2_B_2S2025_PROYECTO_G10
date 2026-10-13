@@ -1,7 +1,8 @@
 # CI de SGO-Logic (SGO3-11): build, lint, typecheck, pruebas unitarias,
-# pruebas de integración con PostgreSQL y simuladores, y publicación de
-# imágenes Docker en GHCR. El deploy va en una etapa posterior; este workflow
-# solo usa el GITHUB_TOKEN y secretos efímeros generados en cada ejecución.
+# pruebas de integración con PostgreSQL y simuladores, publicación de imágenes
+# Docker (GHCR y, en develop, Artifact Registry) y deploy a staging en Cloud Run.
+# Las credenciales de GCP son de corta duración (WIF); los identificadores
+# llegan por vars.* y nunca se escriben en el repositorio.
 name: CI
 
 on:
@@ -12,7 +13,21 @@ on:
     # Los tags de release (v1, v2, ...) publican imágenes con ese nombre.
     tags: ['v*']
   # Permite relanzar el CI a mano desde una rama de feature sin abrir PR.
+  # Sobre develop, además, permite aplicar el deploy a staging.
   workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Aplicar el deploy a staging (solo sobre develop). Sin marcar: modo seco.'
+        type: boolean
+        default: false
+      sha:
+        description: 'Commit completo ya publicado desde develop a desplegar (vacío: el commit del run).'
+        type: string
+        default: ''
+      deploy_simulators:
+        description: 'Desplegar también los simuladores (reinicia su estado en memoria).'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -170,7 +185,14 @@ jobs:
           echo "::add-mask::${seed_password}"
           echo "AUTH_SEED_PASSWORD=${seed_password}" >> "$GITHUB_ENV"
 
-      # Levanta postgres-outbox-test, payklik y messaging (depends_on con
+      # El ERP requiere su esquema persistente antes del healthcheck. La base
+      # transaccional de las e2e permanece separada en postgres-outbox-test.
+      - name: Preparar base del simulador ERP
+        run: |
+          docker compose --profile tools up -d postgres
+          docker compose --profile tools run --rm migrate
+
+      # Levanta postgres-outbox-test y los simuladores (depends_on con
       # healthcheck) y ejecuta las e2e con reportes JUnit y JSON en un volumen.
       - name: Pruebas de integración del backend
         id: e2e
@@ -242,7 +264,7 @@ jobs:
         # Valores de relleno solo para interpolar compose si se falló antes de generar los secretos.
         run: |
           JWT_SECRET="${JWT_SECRET:-sin-generar}" AUTH_SEED_PASSWORD="${AUTH_SEED_PASSWORD:-sin-generar}" \
-            docker compose --profile tools logs --no-color --tail=200 postgres-outbox-test payklik messaging
+            docker compose --profile tools logs --no-color --tail=200 postgres postgres-outbox-test erp payklik messaging
 
       - name: Publicar reportes de integración
         if: always()
@@ -259,9 +281,13 @@ jobs:
           JWT_SECRET="${JWT_SECRET:-sin-generar}" AUTH_SEED_PASSWORD="${AUTH_SEED_PASSWORD:-sin-generar}" \
             docker compose --profile tools down -v --remove-orphans
 
-  # Construye cada imagen una sola vez. Solo se publica en GHCR en push a
-  # develop y en tags v*; en pull_request se construye sin publicar para validar.
-  # El deploy futuro debe usar el digest publicado y no reconstruir.
+  # Construye cada imagen una sola vez. Se publica en GHCR en push a develop y
+  # en tags v*; en pull_request se construye sin publicar para validar.
+  # En push a develop el MISMO build se publica también en Artifact Registry
+  # (un solo build, dos destinos, mismo digest). Nunca en PR ni en tags: la
+  # identidad WIF de staging solo confía en refs/heads/develop.
+  # Cada servicio deja su digest como salida del job (digest_<servicio>); en
+  # una matriz las salidas con nombre distinto se combinan.
   images:
     name: imagen ${{ matrix.service }}
     needs: [build-test, integration]
@@ -270,22 +296,71 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Solo para el token OIDC de WIF; se usa únicamente en push a develop.
+      id-token: write
+    outputs:
+      digest_backend: ${{ steps.digest.outputs.digest_backend }}
+      digest_frontend: ${{ steps.digest.outputs.digest_frontend }}
+      digest_simulators: ${{ steps.digest.outputs.digest_simulators }}
     strategy:
       fail-fast: false
       matrix:
         service: [backend, frontend, simulators]
     env:
       PUBLISH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v')) }}
+      PUBLISH_AR: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_ARTIFACT_REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
     steps:
       - name: Obtener código
         uses: actions/checkout@v4
 
+      # Falla al inicio, nombrando las variables ausentes, antes de construir.
+      - name: Validar variables de Artifact Registry
+        if: env.PUBLISH_AR == 'true'
+        run: >-
+          bash Fase3/deploy/check-vars.sh
+          GCP_PROJECT_ID GCP_REGION GCP_ARTIFACT_REPOSITORY
+          GCP_WORKLOAD_IDENTITY_PROVIDER GCP_DEPLOY_SERVICE_ACCOUNT
+
+      - name: Autenticar en Google Cloud mediante WIF
+        id: gcp-auth
+        if: env.PUBLISH_AR == 'true'
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          token_format: access_token
+
+      - name: Iniciar sesión en Artifact Registry
+        if: env.PUBLISH_AR == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.gcp-auth.outputs.access_token }}
+
       # GHCR exige nombres en minúsculas: ghcr.io/<owner>/<repo>/<servicio>.
+      # En develop se agrega el destino de Artifact Registry al mismo build.
       - name: Nombre de la imagen
         id: image
         env:
           SERVICE: ${{ matrix.service }}
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/${SERVICE}" >> "$GITHUB_OUTPUT"
+        run: |
+          ghcr="ghcr.io/${GITHUB_REPOSITORY,,}/${SERVICE}"
+          echo "name=${ghcr}" >> "$GITHUB_OUTPUT"
+          {
+            echo "images<<EOF"
+            echo "${ghcr}"
+            if [[ "${PUBLISH_AR}" == "true" ]]; then
+              echo "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPOSITORY}/${SERVICE}"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       # Etiquetas: sha-<commit completo> siempre y el nombre del tag en tags v*.
       # Labels OCI (revisión, fuente, fecha) sin modificar los Dockerfiles.
@@ -293,7 +368,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ steps.image.outputs.name }}
+          images: ${{ steps.image.outputs.images }}
           tags: |
             type=sha,prefix=sha-,format=long
             type=ref,event=tag
@@ -325,18 +400,170 @@ jobs:
             type=gha,scope=${{ matrix.service }}-test
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
 
-      # Deja el digest en el resumen del run; es la referencia que usará el deploy.
-      - name: Resumen de la imagen
+      # El digest es la referencia que usa el deploy: sale del job y queda en
+      # el resumen. Las etiquetas de Artifact Registry no se listan en el
+      # resumen porque incluyen el proyecto.
+      - name: Digest y resumen de la imagen
+        id: digest
         if: env.PUBLISH == 'true'
         env:
+          SERVICE: ${{ matrix.service }}
           IMAGE: ${{ steps.image.outputs.name }}
           DIGEST: ${{ steps.build.outputs.digest }}
-          TAGS: ${{ steps.meta.outputs.tags }}
         run: |
+          if [[ ! "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::El build no devolvió un digest válido para ${SERVICE}."
+            exit 1
+          fi
+          echo "digest_${SERVICE}=${DIGEST}" >> "$GITHUB_OUTPUT"
           {
-            echo "### Imagen ${IMAGE}"
+            echo "### Imagen ${SERVICE}"
             echo ""
-            echo "- Digest: \`${IMAGE}@${DIGEST}\`"
-            echo "- Etiquetas:"
-            echo "${TAGS}" | sed 's/^/  - /'
+            echo "- GHCR: \`${IMAGE}@${DIGEST}\`"
+            if [[ "${PUBLISH_AR}" == "true" ]]; then
+              echo "- Artifact Registry: publicada con el mismo digest y la etiqueta \`sha-${GITHUB_SHA}\`."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Pruebas de los scripts de deploy con stubs de gcloud y curl: no usan
+  # credenciales ni red. Corren también en PR para validar cambios al deploy.
+  deploy-scripts:
+    name: scripts de deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      # shellcheck viene preinstalado en ubuntu-latest.
+      - name: Shellcheck
+        run: |
+          shellcheck --version
+          shellcheck -x Fase3/deploy/*.sh Fase3/deploy/test/*.sh Fase3/deploy/test/stubs/*.sh
+
+      - name: Pruebas de los scripts de deploy
+        run: bash Fase3/deploy/test/run-tests.sh
+
+  # Un job omitido no ejecuta pasos: este deja en el resumen del run por qué
+  # se omitió deploy-staging en un push a develop.
+  deploy-staging-omitido:
+    name: deploy a staging (omitido)
+    if: github.ref == 'refs/heads/develop' && github.event_name == 'push' && vars.STAGING_DEPLOY_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Registrar por qué se omite el deploy
+        run: |
+          mensaje="Deploy a staging omitido: la variable de repositorio STAGING_DEPLOY_ENABLED no vale 'true'. Se habilita cuando SGO3-18 cargue las variables de Fase3/docs/ci-cd-despliegue.md (sección 4)."
+          echo "::notice title=Deploy a staging omitido::${mensaje}"
+          {
+            echo "### Deploy a staging omitido"
+            echo ""
+            echo "${mensaje}"
+            echo ""
+            echo "Un \`workflow_dispatch\` sobre \`develop\` lo ejecuta igualmente."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Deploy a staging en Cloud Run por digest. Solo sobre develop:
+  #   - push a develop: en modo seco (valida, resuelve digests y publica el
+  #     plan sin escribir en GCP), solo si vars.STAGING_DEPLOY_ENABLED == 'true';
+  #     si no, queda omitido (no en rojo) y deploy-staging-omitido lo explica.
+  #   - workflow_dispatch sobre develop: corre siempre, porque es intencional;
+  #     si faltan variables falla nombrándolas. Con apply=true despliega y con
+  #     sha despliega un commit ya publicado (por ejemplo, una release).
+  # Depende del éxito de build, pruebas e imágenes: si fallan, no se despliega.
+  # Las variables se documentan en Fase3/docs/ci-cd-despliegue.md.
+  deploy-staging:
+    name: deploy a staging
+    needs: [build-test, integration, images, deploy-scripts]
+    if: >-
+      github.ref == 'refs/heads/develop' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && vars.STAGING_DEPLOY_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Token OIDC para WIF; la identidad solo confía en refs/heads/develop.
+      id-token: write
+    # Nunca dos deploys a la vez ni cancelación a mitad de un deploy.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    env:
+      APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply }}
+      DEPLOY_SIMULATORS: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_simulators }}
+      DEPLOY_SHA: ${{ inputs.sha || github.sha }}
+      # Solo en push: el digest en Artifact Registry debe ser el que construyó este run.
+      EXPECTED_DIGEST_BACKEND: ${{ github.event_name == 'push' && needs.images.outputs.digest_backend || '' }}
+      EXPECTED_DIGEST_FRONTEND: ${{ github.event_name == 'push' && needs.images.outputs.digest_frontend || '' }}
+      EXPECTED_DIGEST_SIMULATORS: ${{ github.event_name == 'push' && needs.images.outputs.digest_simulators || '' }}
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_ARTIFACT_REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      CLOUD_RUN_SERVICE_API: ${{ vars.CLOUD_RUN_SERVICE_API }}
+      CLOUD_RUN_SERVICE_WEB: ${{ vars.CLOUD_RUN_SERVICE_WEB }}
+      CLOUD_RUN_JOB_MIGRATE: ${{ vars.CLOUD_RUN_JOB_MIGRATE }}
+      CLOUD_RUN_JOB_ERP_GRANTS: ${{ vars.CLOUD_RUN_JOB_ERP_GRANTS }}
+      CLOUD_RUN_WORKER_POOL: ${{ vars.CLOUD_RUN_WORKER_POOL }}
+      CLOUD_RUN_SIMULATOR_SERVICE_TEMPLATE: ${{ vars.CLOUD_RUN_SIMULATOR_SERVICE_TEMPLATE }}
+      GCP_RUNTIME_SA_API: ${{ vars.GCP_RUNTIME_SA_API }}
+      GCP_RUNTIME_SA_WORKER: ${{ vars.GCP_RUNTIME_SA_WORKER }}
+      GCP_RUNTIME_SA_MIGRATE: ${{ vars.GCP_RUNTIME_SA_MIGRATE }}
+      GCP_RUNTIME_SA_WEB: ${{ vars.GCP_RUNTIME_SA_WEB }}
+      GCP_RUNTIME_SA_SIMULATORS: ${{ vars.GCP_RUNTIME_SA_SIMULATORS }}
+      GCP_RUNTIME_SA_ERP: ${{ vars.GCP_RUNTIME_SA_ERP }}
+      GCP_VPC_NETWORK: ${{ vars.GCP_VPC_NETWORK }}
+      GCP_VPC_SUBNET: ${{ vars.GCP_VPC_SUBNET }}
+      STAGING_DB_HOST: ${{ vars.STAGING_DB_HOST }}
+      STAGING_DB_NAME: ${{ vars.STAGING_DB_NAME }}
+      STAGING_DB_APP_USER: ${{ vars.STAGING_DB_APP_USER }}
+      STAGING_DB_MIGRATE_USER: ${{ vars.STAGING_DB_MIGRATE_USER }}
+      STAGING_DB_ERP_USER: ${{ vars.STAGING_DB_ERP_USER }}
+      STAGING_SECRET_DB_APP_PASSWORD: ${{ vars.STAGING_SECRET_DB_APP_PASSWORD }}
+      STAGING_SECRET_DB_MIGRATE_PASSWORD: ${{ vars.STAGING_SECRET_DB_MIGRATE_PASSWORD }}
+      STAGING_SECRET_DB_ERP_PASSWORD: ${{ vars.STAGING_SECRET_DB_ERP_PASSWORD }}
+      STAGING_SECRET_JWT: ${{ vars.STAGING_SECRET_JWT }}
+      STAGING_SECRET_PAYKLIK_API_KEY: ${{ vars.STAGING_SECRET_PAYKLIK_API_KEY }}
+      STAGING_SECRET_LOGIEXPRESS_WEBHOOK: ${{ vars.STAGING_SECRET_LOGIEXPRESS_WEBHOOK }}
+      STAGING_ERP_EXPORT_INTERVAL_MS: ${{ vars.STAGING_ERP_EXPORT_INTERVAL_MS }}
+      SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL }}
+      SMOKE_ATTEMPTS: ${{ vars.SMOKE_ATTEMPTS }}
+      SMOKE_INTERVAL_SECONDS: ${{ vars.SMOKE_INTERVAL_SECONDS }}
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      # Las variables de autenticación se validan antes de pedir el token; el
+      # resto las valida deploy-staging.sh antes de cualquier llamada a gcloud.
+      - name: Validar variables de autenticación
+        run: >-
+          bash Fase3/deploy/check-vars.sh
+          GCP_PROJECT_ID GCP_REGION GCP_WORKLOAD_IDENTITY_PROVIDER GCP_DEPLOY_SERVICE_ACCOUNT
+
+      - name: Autenticar en Google Cloud mediante WIF
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Instalar Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      # Modo seco salvo apply=true: sin apply solo hace lecturas.
+      - name: Plan y deploy
+        id: deploy
+        run: bash Fase3/deploy/deploy-staging.sh
+
+      # Tras aplicar: smoke por el proxy del frontend. Si el smoke falla, o si
+      # el deploy falló a mitad, revierte el tráfico de API y frontend a las
+      # revisiones previas y el job termina en rojo. El Worker Pool, las
+      # migraciones y los simuladores no tienen rollback automático.
+      - name: Smoke y rollback
+        if: always() && env.APPLY == 'true' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure')
+        env:
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+        run: bash Fase3/deploy/verify-staging.sh

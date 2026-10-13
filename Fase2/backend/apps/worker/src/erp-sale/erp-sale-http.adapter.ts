@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { fetchSimulator } from '@sgo/platform';
 import type {
+  ErpPaymentRegistrationRequest,
   ErpSaleRegistrationRequest,
   ErpSaleRegistrationResponse,
 } from '@sgo/contracts';
@@ -30,6 +31,24 @@ export class ErpSaleHttpAdapter {
     request: ErpSaleRegistrationRequest,
     cancellationSignal: AbortSignal,
   ): Promise<ErpSaleDeliveryOutcome> {
+    return this.send('record-sale', 'erp-sale', customerId, request, cancellationSignal);
+  }
+
+  async registerPayment(
+    customerId: string,
+    request: ErpPaymentRegistrationRequest,
+    cancellationSignal: AbortSignal,
+  ): Promise<ErpSaleDeliveryOutcome> {
+    return this.send('record-payment', 'erp-payment', customerId, request, cancellationSignal);
+  }
+
+  private async send(
+    path: 'record-sale' | 'record-payment',
+    keyPrefix: 'erp-sale' | 'erp-payment',
+    customerId: string,
+    request: ErpSaleRegistrationRequest | ErpPaymentRegistrationRequest,
+    cancellationSignal: AbortSignal,
+  ): Promise<ErpSaleDeliveryOutcome> {
     const timeoutController = new AbortController();
     const timeout = setTimeout(() => timeoutController.abort(), this.timeoutMs);
     const signal = AbortSignal.any([
@@ -39,24 +58,24 @@ export class ErpSaleHttpAdapter {
 
     try {
       const response = await fetchSimulator(
-        `${this.baseUrl}/customers/${encodeURIComponent(customerId)}/record-sale`,
+        `${this.baseUrl}/customers/${encodeURIComponent(customerId)}/${path}`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Idempotency-Key': `erp-sale:${request.orderId}:${customerId}`,
+            'Idempotency-Key': `${keyPrefix}:${request.orderId}:${customerId}`,
           },
           body: JSON.stringify(request),
           signal,
         },
       );
 
-      if (response.status >= 500) return { kind: 'UNAVAILABLE' };
+      // La venta puede seguir en otro job del outbox; reintentar el pago.
+      if ((path === 'record-payment' && response.status === 404) || response.status >= 500) {
+        return { kind: 'UNAVAILABLE' };
+      }
       if (!response.ok) return { kind: 'REJECTED' };
-
-      const body = (await response
-        .json()
-        .catch(() => null)) as ErpSaleRegistrationResponse | null;
+      const body = (await response.json().catch(() => null)) as ErpSaleRegistrationResponse | null;
       if (
         !body ||
         body.customerId !== customerId ||

@@ -28,9 +28,14 @@ export class ErpController {
 
   // --- Monitoreo y Health ---
 
-  @Get(["health", "health/live", "health/ready"])
+  @Get(["health", "health/live"])
   getHealth() {
     return this.erpService.getHealth();
+  }
+
+  @Get('health/ready')
+  getReadiness() {
+    return this.erpService.getReadiness();
   }
 
   // --- Administracion de Escenarios y Datos ---
@@ -118,5 +123,14 @@ export class ErpController {
     @Body() body?: unknown
   ) {
     return this.erpService.recordCustomerSale(customerId, body, idempotencyKey);
+  }
+
+  @Post("customers/:customerId/record-payment")
+  recordPayment(
+    @Param("customerId") customerId: string,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Body() body?: unknown
+  ) {
+    return this.erpService.recordCustomerPayment(customerId, body, idempotencyKey);
   }
 }

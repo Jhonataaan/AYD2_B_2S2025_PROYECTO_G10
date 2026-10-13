@@ -1,4 +1,10 @@
 import { ORDER_PLACED_JOB_TYPE } from '@sgo/contracts/orders/checkout.contracts.js';
+import { CREDIT_APPLICATION_DECIDED_EVENT_V1 } from '@sgo/contracts/credit/credit-events.contracts.js';
+import {
+  projectCreditDecisionPayload,
+  type SafeCreditDecisionPayload,
+} from './credit-decision-payload.projection.js';
+export type { SafeCreditDecisionPayload } from './credit-decision-payload.projection.js';
 import {
   INCIDENT_STATUS_NOTIFICATION_JOB_TYPE,
   ORDER_STATUS_NOTIFICATION_JOB_TYPE,
@@ -104,6 +110,7 @@ export interface SafePosInventoryEventPayload {
 }
 
 export type SafeOutboxPayload =
+  | SafeCreditDecisionPayload
   | SafeOrderStatusPayload
   | SafeOrderPlacedPayload
   | SafePaymentReconciliationPayload
@@ -120,6 +127,11 @@ export function projectOutboxPayload(
   payload: unknown,
 ): SafeOutboxPayload | null {
   if (!isUuid(aggregateId)) return null;
+
+  if (jobType === CREDIT_APPLICATION_DECIDED_EVENT_V1 && payloadVersion === 1) {
+    if (aggregateType !== 'CREDIT_APPLICATION') return null;
+    return projectCreditDecisionPayload(aggregateId, payload);
+  }
 
   if (jobType === ORDER_STATUS_NOTIFICATION_JOB_TYPE && payloadVersion === 1) {
     if (aggregateType !== 'ORDER') return null;

@@ -33,7 +33,7 @@ describe('UNIT-01 señales elegibles devuelven la decisión y la versión correc
     const decision = evaluate();
 
     expect(decision.status).toBe('ELIGIBLE');
-    expect(decision.policyVersion).toBe('v1.0.0');
+    expect(decision.policyVersion).toBe('v1.1.0');
     expect(decision.publicReasonCodes).toEqual([]);
     expect(decision.evaluatedAt).toBe(NOW.toISOString());
     expect(decision.validUntil).toBe('2026-10-11T12:15:00.000Z');
@@ -206,7 +206,7 @@ describe('UNIT-03 sin historial o incompleto devuelve un estado distinto del err
     expect(decision.publicReasonCodes).toEqual(['HISTORY_OUTDATED']);
   });
 
-  it('sin registros de pagos, devoluciones ni incidencias no hay señal negativa y sigue siendo elegible', () => {
+  it('sin pagos realizados no alcanza el historial, aunque existan compras', () => {
     const decision = evaluate(
       buildSnapshot({
         payments: { status: 'NO_HISTORY', source: 'test' },
@@ -215,7 +215,27 @@ describe('UNIT-03 sin historial o incompleto devuelve un estado distinto del err
       }),
     );
 
-    expect(decision.status).toBe('ELIGIBLE');
+    expect(decision.status).toBe('INELIGIBLE');
+    expect(decision.publicReasonCodes).toEqual(['INSUFFICIENT_HISTORY']);
+    expect(decision.checks.find((check) => check.rule === 'HAS_PAYMENT_HISTORY')?.passed).toBe(false);
+  });
+
+  it('dos checkouts sin pagar no fabrican elegibilidad', () => {
+    const decision = evaluate(buildSnapshot({
+      purchases: {
+        status: 'AVAILABLE', source: 'test', observedAt: '2026-10-10T12:00:00.000Z',
+        period: { from: '2026-04-11T00:00:00.000Z', to: '2026-10-11T00:00:00.000Z' },
+        data: { orderCount: 2, totalAmount: { amountMinor: 20_000, currency: 'GTQ' } },
+      },
+      payments: {
+        status: 'AVAILABLE', source: 'test', observedAt: '2026-10-10T12:00:00.000Z',
+        period: { from: '2026-04-11T00:00:00.000Z', to: '2026-10-11T00:00:00.000Z' },
+        data: { dueCount: 0, paidOnTimeCount: 0, paidLateCount: 0, unpaidCount: 0 },
+      },
+    }));
+
+    expect(decision.status).toBe('INELIGIBLE');
+    expect(decision.publicReasonCodes).toEqual(['INSUFFICIENT_HISTORY']);
   });
 
   it('en el límite exacto de frescura todavía es evaluable', () => {

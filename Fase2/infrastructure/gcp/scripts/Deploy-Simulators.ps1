@@ -78,6 +78,10 @@ if (-not $Apply) {
   return
 }
 
+# Este camino anterior no configura la base persistente ni la identidad exclusiva del ERP.
+# Impedir un despliegue parcial que deje al simulador sin acceso a su historial.
+throw 'Despliegue manual de simuladores deshabilitado: usa el workflow de staging con deploy_simulators=true, que ejecuta migraciones, permisos SQL y configura ERP_DB_*.'
+
 foreach ($simulator in $simulators) {
   $serviceName = "sgo-$($simulator.Name)-staging"
   $environment = "NODE_ENV=production,SIMULATOR_NAME=$($simulator.DisplayName)"

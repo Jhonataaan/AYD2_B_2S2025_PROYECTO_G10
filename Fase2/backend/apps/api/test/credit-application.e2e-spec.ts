@@ -312,7 +312,7 @@ creditDescribe('Crédito propio con PostgreSQL real', () => {
       [created.applicationId],
     );
     expect(application.status).toBe('APPROVED');
-    expect(application.policy_version).toBe('v1.0.0');
+    expect(application.policy_version).toBe('v1.1.0');
     expect(application.due_at.toISOString()).toBe('2026-11-10T12:00:00.000Z');
 
     const obligations = await one(

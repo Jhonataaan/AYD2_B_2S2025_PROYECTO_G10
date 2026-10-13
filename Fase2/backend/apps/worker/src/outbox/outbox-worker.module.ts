@@ -60,6 +60,10 @@ import { OutboxWorkerService } from './outbox-worker.service.js';
     OutboxJobDispatcher,
     OutboxWorkerService,
   ],
-  exports: [OutboxHandlerRegistry, OUTBOX_WORKER_OPTIONS],
+  exports: [
+    OutboxHandlerRegistry,
+    OUTBOX_WORKER_OPTIONS,
+    NotificationDeliveryService,
+  ],
 })
 export class OutboxWorkerModule {}

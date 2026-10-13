@@ -94,6 +94,53 @@ habilitada. Los accesos `secretAccessor` se concedieron por secreto, no para tod
 el proyecto. El contenido de las credenciales no se imprimió ni se guardó en el
 repositorio.
 
+## GitHub Actions y Workload Identity Federation
+
+La identidad de despliegue para staging se configura con:
+
+```powershell
+./Fase2/infrastructure/gcp/scripts/Initialize-GitHubWorkloadIdentity.ps1
+./Fase2/infrastructure/gcp/scripts/Initialize-GitHubWorkloadIdentity.ps1 -Apply
+```
+
+El modo predeterminado solo inspecciona. `-Apply` crea el pool y proveedor OIDC,
+la cuenta `sgo-github-deploy-staging` y sus permisos. La confianza se limita al
+repositorio `Jhonataaan/AYD2_B_2S2025_PROYECTO_G10` y a `develop`; no se permite
+que un workflow de otra rama use esta identidad. No se crean claves JSON.
+
+**Configuración verificada (12/10/2026):**
+
+- Pool: `gha-staging-g10`.
+- Proveedor: `github-g10`.
+- `GCP_WORKLOAD_IDENTITY_PROVIDER`:
+  `projects/705169245793/locations/global/workloadIdentityPools/gha-staging-g10/providers/github-g10`.
+- `GCP_DEPLOY_SERVICE_ACCOUNT`:
+  `sgo-github-deploy-staging@sgo-logic-f3-g10.iam.gserviceaccount.com`.
+- Condición del proveedor: repositorio `Jhonataaan/AYD2_B_2S2025_PROYECTO_G10`
+  y rama `refs/heads/develop`.
+
+Esta identidad está creada en GCP. Se preparó `.github/workflows/gcp-wif-smoke.yml`
+para comprobar, de forma no mutante, la autenticación WIF y la lectura de recursos
+de Artifact Registry y Cloud Run. También se configuraron en GitHub las variables
+de staging que consume el job. El smoke se ejecutó desde `develop` el 12/10/2026
+y pasó: [ejecución de GitHub Actions #38](https://github.com/Jhonataaan/AYD2_B_2S2025_PROYECTO_G10/actions/runs/38295495171).
+Validó la identidad federada y la lectura de recursos; no despliega imágenes ni
+valida un flujo de compra. Los tokens usados por `Test-InternalSimulators.ps1`
+provienen del metadata server de Cloud Run y solo autorizan llamadas internas a
+simuladores; no prueban WIF de GitHub.
+
+El rol `roles/artifactregistry.writer` se concede únicamente al repositorio
+`sgo-containers`; `roles/iam.serviceAccountUser` se concede solo sobre las cuentas
+runtime de staging y `roles/run.developer` en el proyecto de staging. No reutilizar
+esta identidad para producción; producción debe tener su proyecto/identidad y
+controles de aprobación separados.
+
+El workflow de CI actual publica imágenes en GHCR y no despliega a GCP. Antes de
+automatizar el despliegue, CI/CD debe publicar o copiar la imagen inmutable a
+Artifact Registry y usar el digest probado. Los identificadores de proveedor y
+cuenta que debe consumir el workflow se imprimen al terminar la configuración;
+son identificadores, no secretos.
+
 ## Migraciones como Cloud Run Job
 
 El job usa la misma imagen inmutable del backend, una identidad separada y la

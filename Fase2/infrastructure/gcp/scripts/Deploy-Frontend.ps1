@@ -72,7 +72,7 @@ if (-not $existingServiceAccount) {
   "--service-account=$frontendServiceAccount" `
   '--ingress=all' '--allow-unauthenticated' '--port=3000' `
   '--min=0' '--max=2' '--cpu=1' '--memory=512Mi' `
-  '--timeout=60' '--concurrency=40' `
+  '--timeout=300' '--concurrency=40' `
   '--set-env-vars' "NODE_ENV=production,API_INTERNAL_URL=$apiUrl" '--quiet'
 if ($LASTEXITCODE -ne 0) {
   throw 'Falló el despliegue del frontend.'

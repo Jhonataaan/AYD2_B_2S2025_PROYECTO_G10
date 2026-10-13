@@ -43,6 +43,12 @@ export interface OutboxJobDetail extends OutboxJobSummary {
 /** Proyecciones seguras devueltas por el backend; no representan el payload bruto. */
 export type SafeOutboxPayload =
   | {
+      applicationId: string;
+      orderId: string;
+      decision: 'APPROVED' | 'REJECTED';
+      occurredAt: string;
+    }
+  | {
       statusHistoryId: string;
       orderId: string;
       orderNumber: string;

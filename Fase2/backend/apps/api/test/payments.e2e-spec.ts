@@ -103,6 +103,13 @@ paymentsDescribe('Pagos con PostgreSQL y PayKlik reales', () => {
   afterAll(async () => {
     if (dataSource?.isInitialized) {
       await dataSource.query(
+        `DELETE FROM "integration"."outbox_jobs"
+          WHERE "aggregate_id" IN (
+            SELECT "id"::text FROM "orders"."orders" WHERE "customer_id" = $1
+          )`,
+        [userId],
+      );
+      await dataSource.query(
         `DELETE FROM "payments"."payments" WHERE "customer_id" = $1`,
         [userId],
       );
@@ -168,6 +175,13 @@ paymentsDescribe('Pagos con PostgreSQL y PayKlik reales', () => {
       amount: { amountMinor: 25000, currency: 'GTQ' },
     });
     expect(await orderStatus()).toBe('PAID');
+    const erpJobs = (await dataSource.query(
+      `SELECT "payload" FROM "integration"."outbox_jobs"
+        WHERE "aggregate_id" = $1 AND "job_type" = 'erp.customer-payment-registration.v1'`,
+      [orderId],
+    )) as Array<{ payload: Record<string, unknown> }>;
+    expect(erpJobs).toHaveLength(1);
+    expect(erpJobs[0].payload).toMatchObject({ orderId, customerId: userId });
     const operations = await provider('/payments');
     expect(operations.body.meta.total).toBe(1);
     expect(operations.body.data[0]).toMatchObject({
@@ -196,6 +210,12 @@ paymentsDescribe('Pagos con PostgreSQL y PayKlik reales', () => {
     expect(second.id).toBe(first.id);
     expect(replay.id).toBe(first.id);
     expect((await provider('/payments')).body.meta.total).toBe(1);
+    const erpJobs = (await dataSource.query(
+      `SELECT "id" FROM "integration"."outbox_jobs"
+        WHERE "aggregate_id" = $1 AND "job_type" = 'erp.customer-payment-registration.v1'`,
+      [orderId],
+    )) as Array<{ id: string }>;
+    expect(erpJobs).toHaveLength(1);
   });
 
   it('con llaves distintas solo un cobro queda vigente por orden', async () => {

@@ -302,6 +302,8 @@ const INCIDENT_EVENT_LABELS: Record<string, string> = {
 };
 
 function getEventLabel(eventType: string): string {
+  if (eventType === 'CREDIT_APPROVED') return 'Crédito aprobado';
+  if (eventType === 'CREDIT_REJECTED') return 'Crédito rechazado';
   if (eventType === 'ORDER_STATUS_CHANGED') return 'Cambio de estado de orden';
   if (eventType === 'PAYMENT_STATUS_UNKNOWN') return 'Pago en verificación';
   if (eventType === 'PAYMENT_REJECTED') return 'Pago rechazado';

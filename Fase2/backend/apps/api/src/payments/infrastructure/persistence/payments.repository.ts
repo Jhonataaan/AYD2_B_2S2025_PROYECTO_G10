@@ -16,6 +16,7 @@ import {
   type PaymentReconciliationJobPayload,
 } from '@sgo/contracts';
 import { OutboxService } from '@sgo/outbox';
+import { enqueueErpPayment } from '@sgo/payments';
 import {
   ACTIVE_PAYMENT_STATUSES,
   type PaymentAttemptRecord,
@@ -223,6 +224,18 @@ export class PaymentsRepository implements PaymentsRepositoryPort {
         ],
       );
       const payment = await this.requireById(queryRunner, input.paymentId);
+      if (previousStatus !== 'APPROVED' && payment.status === 'APPROVED') {
+        const attempts: Array<{ correlation_id: string }> = await queryRunner.query(
+          `SELECT "correlation_id" FROM "payments"."payment_attempts" WHERE "id" = $1`,
+          [input.attemptId],
+        );
+        await enqueueErpPayment(this.outbox, queryRunner.manager, {
+          orderId: payment.orderId,
+          userId: payment.customerId,
+          paidAt: payment.updatedAt.toISOString(),
+          correlationId: attempts[0]?.correlation_id ?? payment.id,
+        });
+      }
       if (
         payment.status !== previousStatus &&
         (payment.status === 'UNKNOWN' || payment.status === 'REJECTED')

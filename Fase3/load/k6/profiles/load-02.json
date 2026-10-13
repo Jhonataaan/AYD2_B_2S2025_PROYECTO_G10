@@ -1,0 +1,16 @@
+{
+  "id": "load-02",
+  "objective": "Baseline de la ruta de crédito a 30 días (clientes elegibles), modelo cerrado acotado a la capacidad del barrido de recuperación (~20 órdenes/min)",
+  "status": "por aprobar",
+  "executor": "constant-vus",
+  "vus": 5,
+  "duration": "10m",
+  "rampUp": "1m",
+  "creditRatio": 1,
+  "creditWarmup": 2,
+  "thinkTimeMs": 5000,
+  "users": 5,
+  "quantity": 1,
+  "stock": { "throughputIterations": 200, "contentionStock": 10 },
+  "thresholds": {}
+}

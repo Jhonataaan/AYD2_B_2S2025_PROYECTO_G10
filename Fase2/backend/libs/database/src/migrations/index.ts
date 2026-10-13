@@ -27,6 +27,8 @@ import { UpdateCatalogProductImages1789004600000 } from './1789004600000-update-
 import { AddIncidentItemInventoryMovement1789004700000 } from './1789004700000-add-incident-item-inventory-movement.js';
 import { AddCreditPendingOrderStatus1789004800000 } from './1789004800000-add-credit-pending-order-status.js';
 import { CreateCreditTables1789005000000 } from './1789005000000-create-credit-tables.js';
+import { NotifyNotificationHistoryChanges1789005100000 } from './1789005100000-notify-notification-history-changes.js';
+import { CreateErpSimulatorHistory1789005200000 } from './1789005200000-create-erp-simulator-history.js';
 
 export const MODULE_MIGRATIONS = [
   CreateModuleSchemas1789002602325,
@@ -57,9 +59,13 @@ export const MODULE_MIGRATIONS = [
   AddIncidentItemInventoryMovement1789004700000,
   AddCreditPendingOrderStatus1789004800000,
   CreateCreditTables1789005000000,
+  NotifyNotificationHistoryChanges1789005100000,
+  CreateErpSimulatorHistory1789005200000,
 ];
 
 export {
+  CreateErpSimulatorHistory1789005200000,
+  NotifyNotificationHistoryChanges1789005100000,
   CreateModuleSchemas1789002602325,
   CreateIdentityTables1789002700000,
   CreateCatalogTables1789002800000,

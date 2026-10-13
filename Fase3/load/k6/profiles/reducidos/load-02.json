@@ -1,0 +1,16 @@
+{
+  "id": "load-02-reducido",
+  "objective": "Versión reducida de LOAD-02 (2 min): ruta de crédito, modelo cerrado acotado al barrido",
+  "status": "por aprobar",
+  "executor": "constant-vus",
+  "vus": 5,
+  "duration": "2m",
+  "rampUp": "10s",
+  "creditRatio": 1,
+  "creditWarmup": 2,
+  "thinkTimeMs": 5000,
+  "users": 5,
+  "quantity": 1,
+  "stock": { "throughputIterations": 40, "contentionStock": 10 },
+  "thresholds": {}
+}
