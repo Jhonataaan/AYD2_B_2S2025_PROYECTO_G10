@@ -5,7 +5,8 @@
  * Uso:
  *   node Fase3/load/fixtures/prepare.mjs --users 25 --throughput-iterations 500 \
  *     [--quantity 1] [--contention-stock 10] [--price 100.00] \
- *     [--location STORE-01] [--category tecnologia] [--run-id <id>]
+ *     [--location STORE-01] [--category tecnologia] [--run-id <id>] \
+ *     [--credit-users 25] [--credit-warmup 2]
  *
  * Crea, todo etiquetado con el run-id:
  *   1. Un cliente por VU, copiando dentro del SQL el hash de contraseña de un
@@ -14,6 +15,11 @@
  *      × 1.2) y contención (stock pequeño y conocido).
  *   3. El stock de ambos por la API real (POST /inventory/movements), con
  *      Idempotency-Key determinista: reintentarlo no duplica unidades.
+ *   4. Con --credit-users > 0: un tercer SKU (warmup) y el calentamiento de los
+ *      primeros N clientes (lib/warmup.mjs): --credit-warmup checkouts PayKlik
+ *      sin pagar cada uno, espera por SQL a que su venta al ERP llegue a SUCCESS
+ *      y verificación de que todos son ELIGIBLE. Depende del historial
+ *      auto-fabricable del simulador ERP (ver lib/warmup.mjs).
  *
  * El manifest se escribe antes de cada paso (lo planeado) y después (lo
  * creado). Si algo falla, se desactivan de inmediato los SKU/productos ya
@@ -26,6 +32,8 @@
  *   - LOAD_STOCK_PASSWORD: su contraseña (obligatoria; nunca se imprime ni se guarda).
  *   - LOAD_USER_TEMPLATE_EMAIL: cliente activo cuyo hash se copia (por defecto cliente@megastore.com).
  *   - LOAD_RUNS_DIR: carpeta de manifests (por defecto Fase3/load/runs/, ignorada por Git).
+ *   - LOAD_CLIENT_PASSWORD: contraseña de los clientes (la de la plantilla); obligatoria con --credit-users.
+ *   - LOAD_WARMUP_TIMEOUT_S: espera máxima de las ventas al ERP del calentamiento (180).
  */
 import { parseArgs } from 'node:util';
 import { assertSafeTarget, GuardError } from './lib/guard.mjs';
@@ -34,6 +42,7 @@ import { createApi, ApiError } from './lib/api.mjs';
 import { buildPlan, normalizeOptions, PlanError } from './lib/plan.mjs';
 import { manifestExists, manifestPath, ManifestError, redact, writeManifest } from './lib/manifest.mjs';
 import { handlePrepareFailure } from './lib/failure.mjs';
+import { assertAllEligible, checkEligibility, waitErpSales, warmupCheckouts, WarmupError } from './lib/warmup.mjs';
 
 const env = process.env;
 
@@ -49,6 +58,8 @@ function readOptions(argv) {
       price: { type: 'string' },
       location: { type: 'string' },
       category: { type: 'string' },
+      'credit-users': { type: 'string' },
+      'credit-warmup': { type: 'string' },
     },
     strict: true,
   });
@@ -61,6 +72,8 @@ function readOptions(argv) {
     price: values.price,
     location: values.location,
     categorySlug: values.category,
+    creditUsers: values['credit-users'],
+    creditWarmup: values['credit-warmup'],
   });
 }
 
@@ -189,6 +202,13 @@ async function main() {
   const stockPassword = env.LOAD_STOCK_PASSWORD;
   if (!stockPassword) throw new PlanError('Falta LOAD_STOCK_PASSWORD: contraseña del usuario de inventario que carga el stock por la API.');
   const templateEmail = env.LOAD_USER_TEMPLATE_EMAIL?.trim() || 'cliente@megastore.com';
+  if (params.creditUsers > 0 && !env.LOAD_CLIENT_PASSWORD) {
+    throw new PlanError('Falta LOAD_CLIENT_PASSWORD: el calentamiento de crédito inicia sesión con los clientes de la corrida.');
+  }
+  const warmupTimeoutSeconds = Number(env.LOAD_WARMUP_TIMEOUT_S || 180);
+  if (!Number.isFinite(warmupTimeoutSeconds) || warmupTimeoutSeconds <= 0) {
+    throw new PlanError('LOAD_WARMUP_TIMEOUT_S debe ser un número positivo de segundos.');
+  }
   const secretValues = [stockPassword, env.LOAD_CLIENT_PASSWORD, env.DB_PASSWORD].filter(Boolean);
 
   if (manifestExists(params.runId, env)) {
@@ -247,8 +267,29 @@ async function main() {
       });
     }
     const balances = await step('stock:verify', () => verifyStock(db, plan));
-    save({ status: 'ready', balances });
+    save({ balances });
     console.log(`  stock: ${balances.map((row) => `${row.code}@${row.location_id}=${row.physical}`).join(', ')}`);
+
+    if (plan.creditEmails.length > 0) {
+      const warmupSku = plan.skus.find((sku) => sku.role === 'warmup');
+      const throughputSku = plan.skus.find((sku) => sku.role === 'throughput');
+      const common = { api, runId: plan.runId, emails: plan.creditEmails, password: env.LOAD_CLIENT_PASSWORD, quantity: params.quantityPerIteration };
+      const log = (line) => console.log(line);
+      console.log(`  calentamiento de ${plan.creditEmails.length} clientes de crédito (${params.creditWarmup} checkouts sin pagar cada uno)`);
+      const orderIds = await step('warmup:checkouts', () => warmupCheckouts({
+        ...common, sku: warmupSku, location: params.location, checkoutsPerUser: params.creditWarmup, log,
+      }));
+      manifest.created.warmup = { creditUsers: plan.creditEmails.length, checkoutsPerUser: params.creditWarmup, orderIds };
+      const erp = await step('warmup:erp', () => waitErpSales({ db, orderIds, timeoutMs: warmupTimeoutSeconds * 1000, log }));
+      manifest.created.warmup.erpSales = erp;
+      // El endpoint evalúa el carrito: se usa el SKU que comprará la carga.
+      const eligibility = await step('warmup:eligibility', () => checkEligibility({ ...common, sku: throughputSku }));
+      manifest.created.warmup.eligibility = { checkedAt: new Date().toISOString(), byStatus: eligibility };
+      save();
+      assertAllEligible(eligibility, plan.creditEmails.length);
+      console.log(`  elegibilidad: ${JSON.stringify(eligibility)}`);
+    }
+    save({ status: 'ready' });
     console.log(`Corrida ${plan.runId} lista.`);
   } catch (error) {
     console.error(`Manifest parcial: ${manifestPath(plan.runId, env)}`);
@@ -258,7 +299,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  const known = [GuardError, DbError, ApiError, PlanError, ManifestError].some((type) => error instanceof type);
+  const known = [GuardError, DbError, ApiError, PlanError, ManifestError, WarmupError].some((type) => error instanceof type);
   const secrets = [env.LOAD_STOCK_PASSWORD, env.LOAD_CLIENT_PASSWORD, env.DB_PASSWORD].filter(Boolean);
   console.error(redact(known ? error.message : error.stack, secrets));
   process.exitCode = 1;

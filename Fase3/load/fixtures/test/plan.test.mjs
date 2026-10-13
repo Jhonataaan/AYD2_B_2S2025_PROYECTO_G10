@@ -31,10 +31,27 @@ test('normalizeOptions aplica valores por defecto y calcula el stock', () => {
     quantityPerIteration: 1,
     throughputStock: 600,
     contentionStock: 10,
+    creditUsers: 0,
+    creditWarmup: 2,
+    warmupStock: 0,
     price: '100.00',
     location: 'STORE-01',
     categorySlug: 'tecnologia',
   });
+});
+
+test('con clientes de crédito se agrega el SKU warmup dimensionado para el calentamiento', () => {
+  const params = normalizeOptions({ runId: 'abc123', users: '25', throughputIterations: '500', creditUsers: '10', creditWarmup: '2' });
+  assert.equal(params.warmupStock, 24); // 10 × 2 × 1 × 1.2
+  const plan = buildPlan(params);
+  assert.deepEqual(plan.skus.map((sku) => [sku.role, sku.code, sku.stock]), [
+    ['throughput', 'LOAD-ABC123-THROUGHPUT', 600],
+    ['contention', 'LOAD-ABC123-CONTENTION', 10],
+    ['warmup', 'LOAD-ABC123-WARMUP', 24],
+  ]);
+  assert.deepEqual(plan.creditEmails, plan.emails.slice(0, 10));
+  assert.throws(() => normalizeOptions({ runId: 'abc123', users: '5', throughputIterations: '1', creditUsers: '6' }), /--credit-users/);
+  assert.throws(() => normalizeOptions({ runId: 'abc123', users: '5', throughputIterations: '1', creditWarmup: '11' }), /--credit-warmup/);
 });
 
 test('normalizeOptions rechaza entradas inválidas', () => {

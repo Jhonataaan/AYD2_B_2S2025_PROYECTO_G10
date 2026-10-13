@@ -4,7 +4,8 @@
  *
  * Identificación EXACTA de los datos de la corrida, sin LIKE ni comodines:
  *   - SKU:       catalog.skus.attributes->>'loadRunId' = <runId>.
- *   - Productos: slug igual a load-<runId>-throughput o load-<runId>-contention.
+ *   - Productos: slug igual a load-<runId>-<rol>, con rol throughput, contention
+ *                o warmup (SKU_ROLES de plan.mjs).
  *   - Clientes:  starts_with(email, 'load-<runId>-u'), terminado en '@example.com',
  *                con longitud exacta y cinco dígitos tras la "u" (el formato que
  *                genera plan.mjs: load-<runId>-u00001@example.com).
@@ -18,11 +19,10 @@
  * Solo se tocan esos datos (todo con UPDATE, sin DELETE). Las reservas activas
  * de clientes ajenos sobre los SKU de la corrida se cuentan pero no se liberan.
  */
-import { assertRunId } from './plan.mjs';
+import { assertRunId, SKU_ROLES } from './plan.mjs';
 
 const EMAIL_DOMAIN = '@example.com';
 const USER_NUMBER_DIGITS = 5;
-const SKU_ROLES = ['throughput', 'contention'];
 
 /** Parámetros SQL que identifican la corrida. */
 export function runCriteria(runId) {

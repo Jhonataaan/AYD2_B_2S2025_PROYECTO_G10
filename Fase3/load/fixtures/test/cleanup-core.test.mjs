@@ -9,7 +9,7 @@ test('runCriteria deriva prefijo, longitud y slugs exactos', () => {
     run_id: 'abc123',
     user_prefix: 'load-abc123-u',
     user_email_len: 'load-abc123-u'.length + 5 + '@example.com'.length,
-    slugs: ['load-abc123-throughput', 'load-abc123-contention'],
+    slugs: ['load-abc123-throughput', 'load-abc123-contention', 'load-abc123-warmup'],
   });
   assert.throws(() => runCriteria('abc-123'), /run-id inválido/);
 });
@@ -17,7 +17,11 @@ test('runCriteria deriva prefijo, longitud y slugs exactos', () => {
 test('el criterio de clientes coincide con todos los correos que genera el plan', () => {
   const plan = buildPlan(normalizeOptions({ runId: 'abc123', users: '25', throughputIterations: '1' }));
   for (const email of plan.emails) assert.ok(isRunUserEmail(email, 'abc123'), email);
-  assert.deepEqual(plan.skus.map((sku) => sku.slug), runCriteria('abc123').slugs);
+  // Sin clientes de crédito no hay SKU warmup; el criterio de limpieza los cubre todos.
+  const slugs = runCriteria('abc123').slugs;
+  for (const sku of plan.skus) assert.ok(slugs.includes(sku.slug), sku.slug);
+  const credit = buildPlan(normalizeOptions({ runId: 'abc123', users: '25', throughputIterations: '1', creditUsers: '25' }));
+  assert.deepEqual(credit.skus.map((sku) => sku.slug), slugs);
 });
 
 test('run-id parecidos no se mezclan (abc123 frente a abc1234)', () => {

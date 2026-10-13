@@ -2,7 +2,9 @@
 
 Harness común para las pruebas de carga (SGO3-13, LOAD-01..05) y de estrés (SGO3-16). El contrato de perfiles, métricas y SLO está en [`Fase3/docs/carga-contrato-y-perfiles.md`](../docs/carga-contrato-y-perfiles.md).
 
-Estado actual: preparación y limpieza de datos de prueba (`fixtures/`). El núcleo k6 y los perfiles se agregan después.
+Estado actual: fixtures (con calentamiento de clientes de crédito), núcleo k6 con la ruta tradicional (PayKlik), `run-profile.mjs` (con `--dry-run`) y el perfil LOAD-01. La ruta de crédito en k6 y LOAD-02..05 se agregan después.
+
+**Pendiente (SGO3-16):** el campo `payklik` del perfil (escenario y latencia del simulador por perfil, contrato §5.2) no está implementado; los perfiles usan el simulador tal como esté configurado. Queda para los perfiles de estrés.
 
 ## Requisitos
 
@@ -18,7 +20,21 @@ Los comandos se ejecutan desde la raíz del repositorio.
 Fase3/load/
   README.md
   .gitignore                 # ignora runs/
-  runs/<run-id>/manifest.json  # manifest de cada corrida (local, no se versiona)
+  run-profile.mjs            # salvaguarda → prepare → k6 en Docker → cleanup (finally) → resumen
+  lib/summary.mjs            # resumen de la corrida (summary.json y summary.md)
+  test/*.test.mjs
+  runs/<run-id>/             # local, no se versiona: manifest, perfil efectivo, logs y resumen
+  k6/
+    main.js                  # entrada única de k6
+    profiles/load-01.json    # perfiles ejecutables
+    lib/config.js            # perfil JSON y overrides LOAD_*
+    lib/run-data.js          # datos del manifest y cuerpos de las peticiones
+    lib/flows/traditional.js # ruta PayKlik
+    lib/http.js              # peticiones, llaves de idempotencia y métricas
+    lib/classify.js          # error técnico vs. rechazo válido vs. dependencia
+    lib/session.js, jwt.js   # sesiones y renovación del token
+    lib/summary-text.js      # handleSummary: métricas sin setup_data
+    test/*.test.mjs
   fixtures/
     prepare.mjs              # crea usuarios, SKU y stock de una corrida
     cleanup.mjs              # limpieza idempotente de una corrida
@@ -72,7 +88,8 @@ Los parámetros SQL viajan como variables de `psql` (`:'nombre'`); los valores n
 | `LOAD_STOCK_IDENTIFIER` | `inventario@megastore.com` | Usuario con rol INVENTORY o ADMIN que hace `POST /inventory/movements`. |
 | `LOAD_USER_TEMPLATE_EMAIL` | `cliente@megastore.com` | Cliente activo con rol CLIENT cuyo hash de contraseña se copia **dentro del SQL** a los usuarios de carga. El hash nunca sale de la base. Los usuarios de carga inician sesión con la contraseña de esta cuenta. |
 | `LOAD_RUNS_DIR` | `Fase3/load/runs/` | Carpeta de los manifests. |
-| `LOAD_CLIENT_PASSWORD` | — | Contraseña de los clientes de carga; la usará el núcleo k6. Hoy los fixtures solo la tratan como secreto a ocultar. |
+| `LOAD_CLIENT_PASSWORD` | — | Contraseña de los clientes de carga (la de la cuenta plantilla). La usan k6 y el calentamiento de crédito para iniciar sesión; llega al contenedor de k6 por nombre (`docker run -e LOAD_CLIENT_PASSWORD`) y nunca se imprime. Obligatoria con `--credit-users`. |
+| `LOAD_WARMUP_TIMEOUT_S` | `180` | Espera máxima, en segundos, a que las ventas al ERP del calentamiento lleguen a `SUCCESS` en el outbox. |
 | `DB_PASSWORD` | — | Si existe en el entorno, se trata como secreto a ocultar en salidas y manifests. |
 
 ## `prepare.mjs`
@@ -91,12 +108,26 @@ node Fase3/load/fixtures/prepare.mjs --users <n> --throughput-iterations <n> [op
 | `--location` | `STORE-01` | Ubicación donde se carga el stock. |
 | `--category` | `tecnologia` | Slug de la categoría existente donde se crean los productos. |
 | `--run-id` | generado | 6 a 24 caracteres `[a-z0-9]`, sin guiones. |
+| `--credit-users` | `0` | Clientes de crédito a calentar: los primeros N (0 a `--users`). Con N > 0 se crea el SKU de calentamiento. |
+| `--credit-warmup` | `2` | Checkouts sin pagar por cliente de crédito (1 a 10). La política exige 2 compras (`CREDIT_MIN_ORDER_COUNT`). |
 
 Qué crea, todo derivado del run-id:
 
 - Clientes `load-<run-id>-u00001@example.com`… con rol CLIENT y perfil de cliente.
-- Productos y SKU `LOAD-<RUN-ID>-THROUGHPUT` y `LOAD-<RUN-ID>-CONTENTION`, con slug `load-<run-id>-<rol>` y `attributes.loadRunId = <run-id>`.
+- Productos y SKU `LOAD-<RUN-ID>-THROUGHPUT` y `LOAD-<RUN-ID>-CONTENTION` (y `LOAD-<RUN-ID>-WARMUP` con clientes de crédito), con slug `load-<run-id>-<rol>` y `attributes.loadRunId = <run-id>`.
 - Stock por la API real (`POST /inventory/movements`), con `Idempotency-Key` y `X-Correlation-Id` iguales a `load-<run-id>-stock-<rol>`. Reintentarlo no duplica unidades.
+
+### Calentamiento de clientes de crédito (`--credit-users`)
+
+La política v1 exige al menos 2 compras en el historial del simulador ERP. Un cliente nuevo es `INELIGIBLE / INSUFFICIENT_HISTORY`. Por cada cliente de crédito, `prepare` (`lib/warmup.mjs`):
+
+1. Hace `--credit-warmup` checkouts PayKlik **sin pagar** del SKU `LOAD-<RUN-ID>-WARMUP`, por la API pública (`Idempotency-Key` `load-<run-id>-warmup-u<n>-c<k>`). Ese SKU es dedicado: las órdenes quedan `PENDING_PAYMENT` y retienen su unidad (reserva `CONSUMED`) sin barrido, sin tocar el stock que mide la carga.
+2. Espera **por SQL** a que los jobs `erp.customer-sale-registration.v1` de esas órdenes lleguen a `SUCCESS` en el outbox (`LOAD_WARMUP_TIMEOUT_S`). Si alguno llega a `DEAD_LETTER`, falla.
+3. Verifica con `GET /checkouts/credit-eligibility` que todos sean `ELIGIBLE`. El endpoint evalúa el carrito, así que agrega una unidad del SKU de throughput y vacía el carrito después. Si alguno no es elegible, `prepare` falla con el desglose por motivo.
+
+El resultado queda en el manifest (`created.warmup`: órdenes, espera del ERP y elegibilidad). La elegibilidad se vuelve a verificar justo antes de medir: el historial vive **en memoria** del simulador ERP y se pierde si se reinicia.
+
+**Depende del historial auto-fabricable** (registro de solicitudes, fila 7): el simulador cuenta como compra una orden que nunca se pagó. Si se corrige para contar solo órdenes pagadas, el calentamiento tendrá que pagar sus órdenes.
 
 El manifest (`runs/<run-id>/manifest.json`) se escribe antes y después de cada paso. No contiene contraseñas, tokens ni hashes, y se revisa antes de cada escritura.
 
@@ -130,12 +161,55 @@ Qué hace, todo con `UPDATE` (sin `DELETE`) y solo sobre datos de ese run-id:
 Los criterios de identificación son exactos, sin `LIKE` ni comodines:
 
 - SKU: `attributes->>'loadRunId' = <run-id>`.
-- Productos: slug igual a `load-<run-id>-throughput` o `load-<run-id>-contention`.
+- Productos: slug igual a `load-<run-id>-throughput`, `load-<run-id>-contention` o `load-<run-id>-warmup`.
 - Clientes: `starts_with(email, 'load-<run-id>-u')`, dominio `@example.com`, longitud exacta y cinco dígitos.
 
 Como el run-id no admite guiones, `abc123` no puede coincidir con `abc1234`.
 
 Es idempotente: una segunda ejecución reporta todo como "ya estaba". Si el manifest existe, debe ser del mismo run-id y del mismo hostname; se le añade el resultado en `cleanups[]`.
+
+## `run-profile.mjs`
+
+```
+node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [--run-id <id>]
+```
+
+1. **Salvaguarda** (`TARGET_URL`, `LOAD_ALLOWED_HOSTS`, `LOAD_TEST_CONFIRM`, `LOAD_TARGET_ENV`) y validación del perfil. Si falla, no se crea nada.
+2. **`prepare.mjs`** con los clientes, la cantidad y el stock que pide el perfil (`users`, `quantity`, `stock.throughputIterations`, `stock.contentionStock`).
+3. **k6 en Docker** (`grafana/k6:0.54.0`, o `LOAD_K6_IMAGE`) con `k6/` montado en solo lectura. `setup()` inicia sesión con todos los clientes fuera de la medición; cada VU usa su propio cliente y carrito.
+4. **`cleanup.mjs`**, siempre, en un `finally`: también si `prepare` o k6 fallan o si se interrumpe con Ctrl+C.
+5. **Resumen** en `runs/<run-id>/`: `summary.md` y `summary.json` (latencia p50/p95/p99/máx. por paso y clasificación de respuestas), `k6-summary.json` (métricas, sin `setup_data`), `k6.log`, `cleanup.log`, `profile.json` (perfil efectivo) y `manifest.json`.
+
+| Variable | Por defecto | Descripción |
+| --- | --- | --- |
+| `LOAD_STOCK_PASSWORD`, `LOAD_CLIENT_PASSWORD` | — | Obligatorias. Solo por entorno; nunca se imprimen. |
+| `LOAD_K6_TARGET_URL` | `TARGET_URL` con `localhost`/`127.0.0.1` → `host.docker.internal` | URL de la API vista desde el contenedor de k6. |
+| `LOAD_K6_IMAGE` | `grafana/k6:0.54.0` | Imagen de k6. |
+| `LOAD_HTTP_TIMEOUT` | `30s` | Timeout por petición. |
+| `LOAD_VUS`, `LOAD_DURATION`, `LOAD_RAMP_UP`, `LOAD_THINK_TIME_MS`, `LOAD_USERS`, `LOAD_THROUGHPUT_ITERATIONS`, … | — | Overrides para pruebas reducidas (`k6/lib/config.js`). Quedan registrados en el resumen. |
+
+El código de salida es 0 solo si k6 y `cleanup` terminan en 0. Los perfiles no tienen thresholds mientras no haya SLO aprobados: el resumen presenta cifras y no declara éxito. Las submétricas por motivo (`valid_rejections{reason:...}`) son de observación (`count>=0`) y nunca fallan.
+
+### Perfiles
+
+| Perfil | Ruta | Forma de carga | Comando |
+| --- | --- | --- | --- |
+| LOAD-01 | Tradicional (PayKlik) | 25 VUs, rampa 1 min + 10 min (`constant-vus` con rampa; k6 lo ejecuta como `ramping-vus`) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json` |
+
+Plan sin crear nada (usuarios, stock de cada SKU, duración aproximada y avisos):
+
+```bash
+node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json --dry-run
+```
+
+La cota de iteraciones es superior a propósito: en modelos cerrados cuenta solo el think time (latencia 0); en abiertos, la integral de la tasa. Toda iteración consume stock mientras dura la corrida (pagada, crédito aprobado o pendiente con reserva `CONSUMED`, crédito rechazado con reserva `ACTIVE` hasta su TTL de 900 s). Con `creditRatio > 0`, `run-profile` calienta a todos los clientes (`--credit-users = users`) con `creditWarmup` checkouts (2 por defecto).
+
+Prueba reducida (5 VUs, 60 s):
+
+```bash
+LOAD_VUS=5 LOAD_DURATION=60s LOAD_RAMP_UP=10s LOAD_THROUGHPUT_ITERATIONS=200 \
+  node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json
+```
 
 ## Ejemplo de ejecución local
 
@@ -176,10 +250,10 @@ No guardes contraseñas en el repositorio, en scripts ni en el manifest.
 ## Pruebas
 
 ```
-node --test "Fase3/load/fixtures/test/*.test.mjs"
+node --test "Fase3/load/fixtures/test/*.test.mjs" "Fase3/load/k6/test/*.test.mjs" "Fase3/load/test/*.test.mjs"
 ```
 
-No necesitan Docker ni base de datos: prueban la salvaguarda, el acceso SQL (argumentos y redacción), el plan, el manifest, los criterios de limpieza y el manejo de un prepare fallido con una base simulada.
+No necesitan Docker ni base de datos: prueban la salvaguarda, el acceso SQL (argumentos y redacción), el plan, el manifest, los criterios de limpieza, el manejo de un prepare fallido con una base simulada, la configuración de perfiles, la clasificación de respuestas, los datos del run para k6 y el resumen (incluido que nunca exporte `setup_data`).
 
 ## Límites conocidos
 
