@@ -185,7 +185,14 @@ jobs:
           echo "::add-mask::${seed_password}"
           echo "AUTH_SEED_PASSWORD=${seed_password}" >> "$GITHUB_ENV"
 
-      # Levanta postgres-outbox-test, payklik y messaging (depends_on con
+      # El ERP requiere su esquema persistente antes del healthcheck. La base
+      # transaccional de las e2e permanece separada en postgres-outbox-test.
+      - name: Preparar base del simulador ERP
+        run: |
+          docker compose --profile tools up -d postgres
+          docker compose --profile tools run --rm migrate
+
+      # Levanta postgres-outbox-test y los simuladores (depends_on con
       # healthcheck) y ejecuta las e2e con reportes JUnit y JSON en un volumen.
       - name: Pruebas de integración del backend
         id: e2e
@@ -257,7 +264,7 @@ jobs:
         # Valores de relleno solo para interpolar compose si se falló antes de generar los secretos.
         run: |
           JWT_SECRET="${JWT_SECRET:-sin-generar}" AUTH_SEED_PASSWORD="${AUTH_SEED_PASSWORD:-sin-generar}" \
-            docker compose --profile tools logs --no-color --tail=200 postgres-outbox-test payklik messaging
+            docker compose --profile tools logs --no-color --tail=200 postgres postgres-outbox-test erp payklik messaging
 
       - name: Publicar reportes de integración
         if: always()
