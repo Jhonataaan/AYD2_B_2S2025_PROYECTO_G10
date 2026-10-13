@@ -15,7 +15,7 @@
  * para contar solo órdenes pagadas, el calentamiento tendrá que pagarlas.
  * El historial vive en memoria del simulador: se pierde si el ERP se reinicia.
  */
-import { checkoutBody } from '../../k6/lib/run-data.js';
+import { checkoutBody } from './request-bodies.mjs';
 
 export const ERP_SALE_JOB_TYPE = 'erp.customer-sale-registration.v1';
 
