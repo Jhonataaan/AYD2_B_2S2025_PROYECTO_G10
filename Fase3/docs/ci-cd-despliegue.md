@@ -1,7 +1,7 @@
 # Despliegue a staging desde GitHub Actions — SGO3-11
 
 > Responsable: Javier (202307775), ticket SGO3-11. Infraestructura y valores del entorno: Jhonatan (SGO3-18).
-> Workflow: `.github/workflows/ci.yml` (jobs `images`, `deploy-scripts` y `deploy-staging`). Lógica: `Fase3/deploy/*.sh`.
+> Workflow: `.github/workflows/ci.yml` (jobs `images`, `deploy-scripts`, `deploy-staging` y `deploy-staging-omitido`). Lógica: `Fase3/deploy/*.sh`.
 > Este documento **no contiene identificadores de GCP**: proyecto, cuentas, IP, URL y rutas de WIF viven solo en variables de GitHub (`vars.*`).
 
 ## 1. Flujo
@@ -9,9 +9,9 @@
 | Evento | `images` | `deploy-staging` |
 | --- | --- | --- |
 | `pull_request` hacia `develop` o `main` | Construye sin publicar | No corre |
-| `push` a `develop` | Publica el **mismo build** en GHCR y en Artifact Registry (etiqueta `sha-<commit>`, mismo digest) | **Modo seco**: valida variables, resuelve digests, lee las revisiones actuales y publica el plan. No escribe en GCP |
+| `push` a `develop` | Publica el **mismo build** en GHCR y en Artifact Registry (etiqueta `sha-<commit>`, mismo digest) | Con `STAGING_DEPLOY_ENABLED=true`: **modo seco** (valida variables, resuelve digests, lee las revisiones actuales y publica el plan; no escribe en GCP). Sin el interruptor: **omitido**, y `deploy-staging-omitido` lo explica en el resumen del run |
 | `push` de tag `v*` | Publica solo en GHCR (WIF no confía en tags) | No corre |
-| `workflow_dispatch` sobre `develop` | Construye sin publicar | Modo seco, o **despliega** con `apply=true` |
+| `workflow_dispatch` sobre `develop` | Construye sin publicar | Corre siempre, con o sin interruptor: modo seco, o **despliega** con `apply=true`. Si faltan variables, falla nombrándolas |
 | `workflow_dispatch` sobre otra rama | Construye sin publicar | No corre |
 
 `deploy-staging` depende de `build-test`, `integration`, `images` y `deploy-scripts`: si falla cualquier prueba, no se despliega.
@@ -59,6 +59,18 @@ Los flags (CPU, memoria, instancias, concurrencia, ingress, VPC, variables de en
 ## 4. Variables de GitHub Actions
 
 Todas son **variables de repositorio** (`Settings > Secrets and variables > Actions > Variables`). Ninguna es un secreto: los secretos viven en Secret Manager y aquí solo van sus **nombres**. Si falta una obligatoria, el job falla al inicio con un mensaje que nombra todas las ausentes, sin llamar a `gcloud`.
+
+### Interruptor `STAGING_DEPLOY_ENABLED`
+
+| Valor | Push a `develop` | `workflow_dispatch` sobre `develop` |
+| --- | --- | --- |
+| Ausente o distinto de `true` | `deploy-staging` queda **omitido** (gris, no rojo); el job `deploy-staging-omitido` deja un aviso y una nota en el resumen del run con el motivo | Corre igual |
+| `true` | `deploy-staging` corre en modo seco en cada push | Corre igual |
+
+- **Quién lo activa:** quien administre las variables del repositorio (dueño del repositorio, con Jhonatan, SGO3-18). Lo confirma Javier (SGO3-11).
+- **Cuándo:** cuando estén cargadas todas las variables obligatorias de esta sección y un `workflow_dispatch` en modo seco sobre `develop` termine en verde. Antes de eso, activarlo pondría en rojo cada push a `develop`.
+- **Cómo desactivarlo:** borrar la variable o darle otro valor. Un `workflow_dispatch` sigue funcionando para desplegar o probar el plan.
+- No reemplaza la aprobación de un environment: con o sin interruptor, `apply=true` solo se aplica por `workflow_dispatch` (ver sección 6, punto 5).
 
 ### Ya configuradas (smoke de WIF, 12/10/2026)
 

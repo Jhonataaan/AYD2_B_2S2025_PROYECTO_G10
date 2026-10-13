@@ -437,17 +437,42 @@ jobs:
       - name: Pruebas de los scripts de deploy
         run: bash Fase3/deploy/test/run-tests.sh
 
+  # Un job omitido no ejecuta pasos: este deja en el resumen del run por qué
+  # se omitió deploy-staging en un push a develop.
+  deploy-staging-omitido:
+    name: deploy a staging (omitido)
+    if: github.ref == 'refs/heads/develop' && github.event_name == 'push' && vars.STAGING_DEPLOY_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Registrar por qué se omite el deploy
+        run: |
+          mensaje="Deploy a staging omitido: la variable de repositorio STAGING_DEPLOY_ENABLED no vale 'true'. Se habilita cuando SGO3-18 cargue las variables de Fase3/docs/ci-cd-despliegue.md (sección 4)."
+          echo "::notice title=Deploy a staging omitido::${mensaje}"
+          {
+            echo "### Deploy a staging omitido"
+            echo ""
+            echo "${mensaje}"
+            echo ""
+            echo "Un \`workflow_dispatch\` sobre \`develop\` lo ejecuta igualmente."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Deploy a staging en Cloud Run por digest. Solo sobre develop:
-  #   - push a develop: siempre en modo seco (valida, resuelve digests y
-  #     publica el plan sin escribir en GCP).
-  #   - workflow_dispatch sobre develop con apply=true: despliega. Con sha se
-  #     despliega un commit ya publicado (por ejemplo, para volver a una release).
+  #   - push a develop: en modo seco (valida, resuelve digests y publica el
+  #     plan sin escribir en GCP), solo si vars.STAGING_DEPLOY_ENABLED == 'true';
+  #     si no, queda omitido (no en rojo) y deploy-staging-omitido lo explica.
+  #   - workflow_dispatch sobre develop: corre siempre, porque es intencional;
+  #     si faltan variables falla nombrándolas. Con apply=true despliega y con
+  #     sha despliega un commit ya publicado (por ejemplo, una release).
   # Depende del éxito de build, pruebas e imágenes: si fallan, no se despliega.
   # Las variables se documentan en Fase3/docs/ci-cd-despliegue.md.
   deploy-staging:
     name: deploy a staging
     needs: [build-test, integration, images, deploy-scripts]
-    if: github.ref == 'refs/heads/develop' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: >-
+      github.ref == 'refs/heads/develop' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && vars.STAGING_DEPLOY_ENABLED == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
