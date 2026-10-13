@@ -47,17 +47,18 @@ test_modo_seco_solo_lee_e_imprime_el_plan() {
 }
 
 test_modo_seco_bloquea_escrituras_aunque_se_invoquen() {
-  # Segunda barrera: gcloud_write se niega sin APPLY=true.
+  # Segunda barrera: gcloud_write se niega sin APPLY=true. APPLY se pasa solo
+  # a la llamada; no se modifica ninguna variable del shell de la prueba.
   set +e
   (
     # shellcheck source=Fase3/deploy/lib.sh
     source "$DEPLOY_DIR/lib.sh"
-    APPLY=false
-    gcloud_write run deploy algo
+    APPLY=false gcloud_write run deploy algo
   ) 2>"$WORK_DIR/stderr"
   STATUS=$?
   set -e
-  assert_failed
+  # die termina con 1: otro código indicaría un fallo distinto al bloqueo.
+  [[ "$STATUS" == "1" ]] || fail "gcloud_write debía terminar en 1 en modo seco, terminó en $STATUS"
   assert_contains "$WORK_DIR/stderr" "Bloqueado en modo seco"
   assert_no_writes
 }
@@ -113,7 +114,8 @@ test_frontend_recibe_la_url_de_la_api_y_secretos_por_nombre() {
 
 test_digest_distinto_al_del_run_bloquea_el_deploy() {
   export APPLY=true
-  export EXPECTED_DIGEST_BACKEND="sha256:$(printf '%064d' 9)"
+  EXPECTED_DIGEST_BACKEND="sha256:$(printf '%064d' 9)"
+  export EXPECTED_DIGEST_BACKEND
   run_script deploy-staging.sh
   assert_failed
   assert_contains "$WORK_DIR/stderr" "no coincide"
