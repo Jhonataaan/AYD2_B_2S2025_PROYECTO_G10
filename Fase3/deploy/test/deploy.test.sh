@@ -163,7 +163,31 @@ test_simuladores_se_despliegan_solo_con_el_input_y_por_digest() {
   [[ "$count" == "6" ]] || fail "se esperaban 6 simuladores, hubo $count"
   assert_contains "$STUB_LOG" "simulators@sha256:$(printf '%064d' 3)"
   assert_contains "$STUB_LOG" "SGO_WEBHOOK_URL=https://api-prueba.stub.invalid/shipments/webhooks/logiexpress"
+  assert_contains "$STUB_LOG" "ERP_DB_HOST=db-prueba,ERP_DB_PORT=5432,ERP_DB_USER=usuario-erp,ERP_DB_NAME=base-prueba"
+  assert_contains "$STUB_LOG" "ERP_DB_PASSWORD=secreto-db-erp:latest"
+  assert_contains "$STUB_LOG" "run jobs execute erp-grants-prueba"
+  assert_contains "$STUB_LOG" "run deploy sim-erp-prueba --project=proyecto-prueba --region=region-prueba"
+  assert_contains "$STUB_LOG" "--service-account=cuenta-erp"
   assert_not_contains "$STUB_LOG" "add-iam-policy-binding"
+}
+
+test_simuladores_exigen_credenciales_erp_dedicadas() {
+  export DEPLOY_SIMULATORS=true GCP_RUNTIME_SA_SIMULATORS="cuenta-simuladores"
+  unset STAGING_DB_ERP_USER STAGING_SECRET_DB_ERP_PASSWORD
+  run_script deploy-staging.sh
+  assert_failed
+  assert_contains "$WORK_DIR/stderr" "STAGING_DB_ERP_USER"
+  assert_contains "$WORK_DIR/stderr" "STAGING_SECRET_DB_ERP_PASSWORD"
+  assert_no_writes
+}
+
+test_simuladores_exigen_job_de_permisos_erp() {
+  export DEPLOY_SIMULATORS=true GCP_RUNTIME_SA_SIMULATORS="cuenta-simuladores"
+  unset CLOUD_RUN_JOB_ERP_GRANTS
+  run_script deploy-staging.sh
+  assert_failed
+  assert_contains "$WORK_DIR/stderr" "CLOUD_RUN_JOB_ERP_GRANTS"
+  assert_no_writes
 }
 
 test_intervalo_erp_opcional_llega_a_api_y_worker() {

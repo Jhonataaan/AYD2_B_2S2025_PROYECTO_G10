@@ -40,11 +40,11 @@ required=(
   STAGING_SECRET_PAYKLIK_API_KEY STAGING_SECRET_LOGIEXPRESS_WEBHOOK
 )
 if [[ "$DEPLOY_SIMULATORS" == "true" ]]; then
-  required+=(GCP_RUNTIME_SA_SIMULATORS)
+  required+=(GCP_RUNTIME_SA_SIMULATORS GCP_RUNTIME_SA_ERP CLOUD_RUN_JOB_ERP_GRANTS STAGING_DB_ERP_USER STAGING_SECRET_DB_ERP_PASSWORD)
 fi
 require_vars "${required[@]}"
 mask_vars GCP_PROJECT_ID GCP_RUNTIME_SA_API GCP_RUNTIME_SA_WORKER GCP_RUNTIME_SA_MIGRATE \
-  GCP_RUNTIME_SA_WEB GCP_RUNTIME_SA_SIMULATORS STAGING_DB_HOST
+  GCP_RUNTIME_SA_WEB GCP_RUNTIME_SA_SIMULATORS GCP_RUNTIME_SA_ERP STAGING_DB_HOST
 
 [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || die "DEPLOY_SHA debe ser un SHA de commit completo (40 caracteres hexadecimales)."
 [[ "$CLOUD_RUN_SIMULATOR_SERVICE_TEMPLATE" == *"{simulador}"* ]] ||
@@ -169,6 +169,17 @@ migration_status="$(gcloud_read run jobs executions list --job="$CLOUD_RUN_JOB_M
   die "No se pudo leer el resultado de la ejecución de migraciones."
 [[ "$migration_status" == "True" ]] || die "La última ejecución de migraciones no terminó correctamente ($migration_status)."
 
+if [[ "$DEPLOY_SIMULATORS" == "true" ]]; then
+  # El Job preconfigurado concede solo USAGE/SELECT/INSERT al rol del ERP.
+  # Se ejecuta después de migrar, incluso si el esquema se creó en un deploy previo.
+  log "Permisos SQL del ERP"
+  gcloud_write run jobs execute "$CLOUD_RUN_JOB_ERP_GRANTS" "${common[@]}" --wait --quiet
+  grants_status="$(gcloud_read run jobs executions list --job="$CLOUD_RUN_JOB_ERP_GRANTS" "${common[@]}" \
+    --limit=1 --sort-by=~metadata.creationTimestamp --format='value(status.conditions[0].status)')" ||
+    die "No se pudo leer el resultado de los permisos SQL del ERP."
+  [[ "$grants_status" == "True" ]] || die "Los permisos SQL del ERP no se aplicaron ($grants_status)."
+fi
+
 log "2/5 Simuladores"
 if [[ "$DEPLOY_SIMULATORS" == "true" ]]; then
   simulators_image="$(image_ref simulators "$simulators_digest")" || exit 1
@@ -177,6 +188,7 @@ if [[ "$DEPLOY_SIMULATORS" == "true" ]]; then
   )
   for simulator in "${SIMULATORS[@]}"; do
     simulator_env="NODE_ENV=production,SIMULATOR_NAME=${display_names[$simulator]}"
+    simulator_sa="$GCP_RUNTIME_SA_SIMULATORS"
     extra=()
     case "$simulator" in
       logiexpress)
@@ -187,10 +199,15 @@ if [[ "$DEPLOY_SIMULATORS" == "true" ]]; then
       payklik)
         extra=(--set-secrets="PAYKLIK_API_KEY=$payklik_secret")
         ;;
+      erp)
+        simulator_sa="$GCP_RUNTIME_SA_ERP"
+        simulator_env+=",ERP_DB_HOST=$STAGING_DB_HOST,ERP_DB_PORT=5432,ERP_DB_USER=$STAGING_DB_ERP_USER,ERP_DB_NAME=$STAGING_DB_NAME"
+        extra=(--set-secrets="ERP_DB_PASSWORD=$(secret_ref "$STAGING_SECRET_DB_ERP_PASSWORD")")
+        ;;
     esac
     gcloud_write run deploy "$(simulator_service "$simulator")" "${common[@]}" \
       --image="$simulators_image" --command=node --args="dist/apps/$simulator/main.js" \
-      --service-account="$GCP_RUNTIME_SA_SIMULATORS" \
+      --service-account="$simulator_sa" \
       --network="$GCP_VPC_NETWORK" --subnet="$GCP_VPC_SUBNET" --vpc-egress=private-ranges-only \
       --ingress=internal --port=8080 --min=0 --max=1 --cpu=1 --memory=512Mi \
       --timeout=300 --concurrency=40 --set-env-vars="$simulator_env" "${extra[@]}" --quiet

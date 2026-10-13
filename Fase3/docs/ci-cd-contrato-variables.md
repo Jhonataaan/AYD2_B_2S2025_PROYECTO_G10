@@ -84,6 +84,11 @@ Los valores por defecto de las URL (`http://<servicio>:3000`) solo funcionan den
 | `POS_TIMEOUT_SCENARIO_DELAY_MS` | pos | `5000` (compose) | No | compose |
 | `MESSAGING_TIMEOUT_SCENARIO_DELAY_MS` | messaging | `5000` (compose) | No | compose |
 | `SGO_WEBHOOK_URL` / `LOGIEXPRESS_WEBHOOK_URL` | logiexpress | `http://api:3000/shipments/webhooks/logiexpress` | Sí en cloud si la API no se llama `api` | código; compose no la pasa |
+| `ERP_DB_HOST` / `ERP_DB_PORT` / `ERP_DB_NAME` | erp | sin valor de cloud | Sí | compose local; pipeline de staging usa la IP privada de Cloud SQL |
+| `ERP_DB_USER` | erp | sin valor | Sí | usuario exclusivo `sgo_erp_history` en staging |
+| `ERP_DB_PASSWORD` | erp | sin valor | Sí | Secret Manager `sgo-erp-db-password-staging`; no guardar en GitHub |
+
+El ERP usa PostgreSQL para el historial crediticio compartido entre réplicas. Su cuenta de runtime es distinta de la de los demás simuladores y solo lee su secreto. El Job `sgo-erp-db-grants-staging` aplica `USAGE` del esquema y `SELECT`/`INSERT` de sus tablas después de la migración. `/health/ready` comprueba acceso a la tabla; `/health/live` no depende de la base.
 
 ### Frontend (`web`)
 

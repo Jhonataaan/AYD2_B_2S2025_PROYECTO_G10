@@ -28,9 +28,14 @@ export class ErpController {
 
   // --- Monitoreo y Health ---
 
-  @Get(["health", "health/live", "health/ready"])
+  @Get(["health", "health/live"])
   getHealth() {
     return this.erpService.getHealth();
+  }
+
+  @Get('health/ready')
+  getReadiness() {
+    return this.erpService.getReadiness();
   }
 
   // --- Administracion de Escenarios y Datos ---

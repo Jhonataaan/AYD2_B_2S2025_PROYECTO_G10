@@ -19,7 +19,7 @@
 ### Pasos al aplicar
 
 1. **Migraciones**: Cloud Run Job con la imagen `backend@sha256:…`, una ejecución con `--wait` y sin reintentos. Si la ejecución no termina en `True`, el deploy se detiene antes de tocar worker, API o frontend.
-2. **Simuladores**: solo con el input `deploy_simulators=true`. Desplegarlos crea revisiones nuevas y **borra su estado en memoria** (escenarios, historial ERP).
+2. **Simuladores**: solo con el input `deploy_simulators=true`. El Job de permisos SQL del ERP se ejecuta después de migrar y antes de desplegarlos. Las revisiones nuevas borran los escenarios en memoria, pero el historial crediticio ERP ya reside en PostgreSQL.
 3. **Worker Pool**: imagen `backend@sha256:…`, una instancia.
 4. **API**: imagen `backend@sha256:…`; después `update-traffic --to-latest` para que reciba el 100 % aunque un rollback anterior haya fijado el tráfico.
 5. **Frontend**: imagen `frontend@sha256:…`, con `API_INTERNAL_URL` igual a la URL de la API (el proxy `/api` la lee en tiempo de ejecución); también `--to-latest`.
@@ -114,6 +114,10 @@ Los nombres de secreto sin versión usan `:latest`, como los scripts actuales. P
 | Variable | Uso | Por defecto |
 | --- | --- | --- |
 | `GCP_RUNTIME_SA_SIMULATORS` | Cuenta de runtime de los simuladores; obligatoria solo con `deploy_simulators=true` | — |
+| `GCP_RUNTIME_SA_ERP` | Cuenta exclusiva del ERP; obligatoria con `deploy_simulators=true` | — |
+| `CLOUD_RUN_JOB_ERP_GRANTS` | Job que concede permisos SQL mínimos al ERP tras la migración; obligatorio con `deploy_simulators=true` | — |
+| `STAGING_DB_ERP_USER` | Usuario SQL exclusivo del ERP; obligatorio con `deploy_simulators=true` | — |
+| `STAGING_SECRET_DB_ERP_PASSWORD` | Secreto de su contraseña; obligatorio con `deploy_simulators=true` | — |
 | `STAGING_ERP_EXPORT_INTERVAL_MS` | `ERP_EXPORT_INTERVAL_MS` de API y worker | sin definir: valor del código |
 | `SMOKE_BASE_URL` | Base del smoke | URL del servicio frontend |
 | `SMOKE_ATTEMPTS` / `SMOKE_INTERVAL_SECONDS` | Reintentos del smoke | `10` / `6` |
@@ -127,7 +131,7 @@ Los valores de proyecto, cuentas, IP de la base y URL se enmascaran en los logs 
 - Una variable ausente da un error que la nombra, sin llamar a `gcloud`.
 - El modo seco solo hace lecturas, y `gcloud_write` se niega a escribir sin `APPLY=true`.
 - Toda imagen se despliega por `@sha256:`, nunca por etiqueta.
-- Orden migraciones → worker → API → frontend; simuladores solo con el input.
+- Orden migraciones → permisos SQL del ERP → simuladores (solo con el input) → worker → API → frontend.
 - Un digest distinto al construido, un commit sin imagen, tráfico dividido o una migración fallida detienen el deploy antes de tocar la API.
 - Un smoke fallido revierte API y frontend a sus revisiones previas y termina en rojo; un deploy fallido a mitad revierte solo lo que tocó.
 
