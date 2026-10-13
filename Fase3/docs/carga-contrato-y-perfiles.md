@@ -180,6 +180,8 @@ Fase3/load/
     sample-resources.mjs       # pg_stat_activity, outbox; docker stats solo en local
 ```
 
+**Desviación implementada (13/10/2026):** `verify.mjs` vive en `Fase3/load/verify.mjs` (con su lógica en `Fase3/load/lib/verify.mjs`), **fuera de `fixtures/`**. `fixtures/` es el paquete que se copia a la imagen del Cloud Run Job de fixtures de staging, y el usuario SQL de ese Job (`sgo_load_fixture`, `fixtures/setup-db.sql`) solo tiene permisos sobre las tablas de identidad, catálogo e inventario que usan `prepare` y `cleanup`. `verify` lee además órdenes, pagos, crédito, outbox y notificaciones, así que en staging no se ejecuta (modo `--external-fixtures`, sin SQL). Tampoco existe `sample-resources.mjs`: el backlog del outbox y la configuración efectiva los registra `run-profile` (`lib/decisions.mjs`, `lib/runtime-config.mjs`); el muestreo de CPU y memoria queda pendiente.
+
 ### 5.2 Parámetros de un perfil (JSON)
 
 | Campo | Uso |
