@@ -1,0 +1,15 @@
+{
+  "id": "load-01",
+  "objective": "Baseline de la ruta tradicional (PayKlik), modelo cerrado",
+  "status": "por aprobar",
+  "executor": "constant-vus",
+  "vus": 25,
+  "duration": "10m",
+  "rampUp": "1m",
+  "creditRatio": 0,
+  "thinkTimeMs": 1000,
+  "users": 25,
+  "quantity": 1,
+  "stock": { "throughputIterations": 3000, "contentionStock": 10 },
+  "thresholds": {}
+}
