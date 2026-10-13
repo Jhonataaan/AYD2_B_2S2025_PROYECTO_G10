@@ -11,6 +11,7 @@ import { randomUUID } from 'crypto';
 import {
   CREDIT_APPLICATION_PORT,
   CREDIT_ELIGIBILITY_PORT,
+  ERP_SALE_REGISTRATION_JOB_TYPE,
   INVENTORY_RESERVATION_PORT,
   ORDER_PLACED_JOB_TYPE,
   PAYMENT_PORT,
@@ -23,6 +24,7 @@ import {
   type CreditEligibilityPort,
   type CreditEligibilityResultV1,
   type DeliveryDetailsDto,
+  type ErpSaleRegistrationJobPayload,
   type InventoryReservationPort,
   type OperationContext,
   type OrderDto,
@@ -313,6 +315,23 @@ export class CheckoutService implements CheckoutUseCases {
         correlationId,
       });
 
+      const erpSalePayload: ErpSaleRegistrationJobPayload = {
+        orderId,
+        customerId,
+        amountMinor: snapshot.total.amountMinor,
+        currency: totalCurrency,
+        occurredAt: new Date().toISOString(),
+      };
+      await this.outboxService.enqueue(queryRunner.manager, {
+        jobType: ERP_SALE_REGISTRATION_JOB_TYPE,
+        aggregateType: 'ORDER',
+        aggregateId: orderId,
+        payloadVersion: 1,
+        payload: erpSalePayload,
+        deduplicationKey: `erp-sale-registration:${orderId}`,
+        correlationId,
+      });
+
       await queryRunner.commitTransaction();
     } catch (err: any) {
       await queryRunner.rollbackTransaction();
@@ -343,27 +362,6 @@ export class CheckoutService implements CheckoutUseCases {
       await this.cartService.clearCart(customerId, channel);
     } catch {
       // La orden confirmada no se revierte si falla esta limpieza secundaria.
-    }
-
-    // Notificar al simulador ERP sobre la compra para acumular historial crediticio
-    const erpBaseUrl = process.env.ERP_BASE_URL || 'http://erp:3000';
-    void fetch(
-      `${erpBaseUrl}/customers/${encodeURIComponent(customerId)}/record-sale`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amountMinor: snapshot.total.amountMinor }),
-      },
-    ).catch(() => {});
-    if (user.id && user.id !== customerId) {
-      void fetch(
-        `${erpBaseUrl}/customers/${encodeURIComponent(user.id)}/record-sale`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ amountMinor: snapshot.total.amountMinor }),
-        },
-      ).catch(() => {});
     }
 
     // 7. Si es compra a crédito, registrar solicitud de crédito asíncrona

@@ -7,6 +7,9 @@ import {
 import { AuthModule } from '../auth/auth.module.js';
 import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
+import { NotificationStreamController } from './realtime/notification-stream.controller.js';
+import { NotificationStreamService } from './realtime/notification-stream.service.js';
+import { PostgresNotificationListener } from './realtime/postgres-notification-listener.service.js';
 
 @Module({
   imports: [
@@ -16,7 +19,11 @@ import { NotificationsService } from './notifications.service.js';
       NotificationPreferenceEntity,
     ]),
   ],
-  controllers: [NotificationsController],
-  providers: [NotificationsService],
+  controllers: [NotificationsController, NotificationStreamController],
+  providers: [
+    NotificationsService,
+    NotificationStreamService,
+    PostgresNotificationListener,
+  ],
 })
 export class NotificationsModule {}

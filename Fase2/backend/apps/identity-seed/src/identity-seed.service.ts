@@ -106,7 +106,14 @@ export class IdentitySeedService {
       );
     }
 
-    for (const account of ACCOUNTS) {
+    const onlyRole = this.configService.get<string>('IDENTITY_SEED_ONLY_ROLE');
+    if (onlyRole && onlyRole !== 'INVENTORY') {
+      throw new Error('IDENTITY_SEED_ONLY_ROLE solo admite INVENTORY.');
+    }
+    const accounts = onlyRole
+      ? ACCOUNTS.filter((account) => account.role === onlyRole)
+      : ACCOUNTS;
+    for (const account of accounts) {
       await this.ensureAccount(account, password);
     }
   }

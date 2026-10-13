@@ -408,7 +408,7 @@ describe('CheckoutService', () => {
       );
       expect(result.paymentRedirectUrl).toContain('/payment');
       expect(result.outboxMessageId).toBe('outbox-job-1');
-      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(1);
+      expect(mockOutboxService.enqueue).toHaveBeenCalledTimes(2);
       const [transactionManager, job] = mockOutboxService.enqueue.mock.calls[0];
       expect(transactionManager).toBe(mockQueryRunner.manager);
       const insertedOrderId = mockQueryRunner.query.mock.calls[0]?.[1]?.[0];
@@ -424,6 +424,23 @@ describe('CheckoutService', () => {
       expect(job.payload).not.toHaveProperty('delivery');
       expect(job.payload).not.toHaveProperty('phone');
       expect(job.payload).not.toHaveProperty('addressLine');
+      const [erpTransactionManager, erpJob] =
+        mockOutboxService.enqueue.mock.calls[1];
+      expect(erpTransactionManager).toBe(mockQueryRunner.manager);
+      expect(erpJob).toMatchObject({
+        jobType: 'erp.customer-sale-registration.v1',
+        aggregateType: 'ORDER',
+        aggregateId: insertedOrderId,
+        payloadVersion: 1,
+        deduplicationKey: `erp-sale-registration:${insertedOrderId}`,
+        correlationId: sampleContext.correlationId,
+        payload: {
+          orderId: insertedOrderId,
+          customerId: 'cust-123',
+          amountMinor: 35000,
+          currency: 'GTQ',
+        },
+      });
       expect(
         mockQueryRunner.query.mock.calls.some(([sql]) =>
           String(sql).includes('outbox_messages'),

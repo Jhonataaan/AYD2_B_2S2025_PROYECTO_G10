@@ -114,8 +114,9 @@ export class ErpController {
   @Post("customers/:customerId/record-sale")
   async recordSale(
     @Param("customerId") customerId: string,
-    @Body() body?: any
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Body() body?: unknown
   ) {
-    return this.erpService.recordCustomerSale(customerId, body);
+    return this.erpService.recordCustomerSale(customerId, body, idempotencyKey);
   }
 }

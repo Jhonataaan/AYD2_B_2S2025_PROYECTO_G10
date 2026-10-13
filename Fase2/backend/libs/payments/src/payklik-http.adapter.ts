@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetchSimulator } from '@sgo/platform';
 import {
   PaymentProviderError,
   type CreateProviderPaymentRequest,
@@ -162,7 +163,7 @@ export class PayklikHttpAdapter implements PaymentProviderPort {
       };
       if (options.body !== undefined) init.body = JSON.stringify(options.body);
 
-      const response = await fetch(`${this.baseUrl}${path}`, init);
+      const response = await fetchSimulator(`${this.baseUrl}${path}`, init);
 
       if (!response.ok) {
         if (response.status === 404 && options.allowNotFound) return null;

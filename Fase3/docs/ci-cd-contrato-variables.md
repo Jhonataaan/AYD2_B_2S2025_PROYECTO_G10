@@ -118,15 +118,15 @@ En la ejecución de pruebas de CI, las credenciales de la base de pruebas (`sgo_
 
 ## c) Variables propias del pipeline
 
-Todas están **pendientes de SGO3-18 (Jhonatan)**. Los nombres son una propuesta de este contrato y se pueden ajustar.
+Las cinco variables `GCP_*` para staging que consume el smoke de WIF ya están configuradas a nivel de repositorio. Las variables específicas del deploy que siguen pendientes se pueden ajustar según el pipeline.
 
 | Variable (propuesta) | Tipo | Uso en el pipeline | Estado |
 | --- | --- | --- | --- |
-| `GCP_PROJECT_ID` | GH Env var | Proyecto de destino | Pendiente de SGO3-18 (Jhonatan) |
-| `GCP_REGION` | GH Env var | Región de Artifact Registry y de los servicios | Pendiente de SGO3-18 (Jhonatan) |
-| `GCP_ARTIFACT_REPOSITORY` | GH Env var | Repositorio de Artifact Registry donde se publican las imágenes | Pendiente de SGO3-18 (Jhonatan) |
-| `GCP_WIF_PROVIDER` | GH Env var | Recurso completo del proveedor del pool de Workload Identity | Pendiente de SGO3-18 (Jhonatan) |
-| `GCP_DEPLOY_SERVICE_ACCOUNT` | GH Env var | Cuenta de servicio que el pipeline suplanta para desplegar | Pendiente de SGO3-18 (Jhonatan) |
+| `GCP_PROJECT_ID` | GitHub repository variable | Proyecto de destino | Configurada en GitHub para staging (12/10/2026) |
+| `GCP_REGION` | GitHub repository variable | Región de Artifact Registry y de los servicios | Configurada en GitHub para staging (12/10/2026) |
+| `GCP_ARTIFACT_REPOSITORY` | GitHub repository variable | Repositorio de Artifact Registry donde se publican las imágenes | Configurada en GitHub para staging (12/10/2026) |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | GitHub repository variable | Recurso completo del proveedor del pool de Workload Identity | Configurada en GitHub para staging (12/10/2026) |
+| `GCP_DEPLOY_SERVICE_ACCOUNT` | GitHub repository variable | Cuenta de servicio que el pipeline suplanta para desplegar | Configurada en GitHub para staging (12/10/2026) |
 | `DEPLOY_TARGET` | GH Env var | Topología: VM con compose o Cloud Run | Pendiente de SGO3-18 (Jhonatan) |
 | Nombres de servicios o VM (p. ej. `CLOUD_RUN_SERVICE_API`, `CLOUD_RUN_SERVICE_WEB`, o `GCE_INSTANCE_NAME` y `GCE_ZONE`) | GH Env var | Destino concreto del deploy, según `DEPLOY_TARGET` | Pendiente de SGO3-18 (Jhonatan) |
 | `CLOUD_SQL_CONNECTION_NAME` | GH Env var | Solo si se usa Cloud SQL | Pendiente de SGO3-18 (Jhonatan) |
@@ -161,7 +161,63 @@ Si falta alguna variable obligatoria, la etapa de deploy debe fallar al inicio c
 7. Como dueño del repositorio en GitHub:
    - Protección de ramas en `develop` y `main` que exija el check de CI.
    - Creación de los GitHub Environments.
-   - Carga de las variables de la sección c).
+    - Carga de las variables de la sección c): completada para las cinco variables `GCP_*` del smoke de staging; faltan las variables específicas del deploy.
+
+### Respuesta verificada de SGO3-18 (12/10/2026)
+
+- **Topología:** Cloud Run para frontend, API y simuladores; Cloud SQL para
+  PostgreSQL; migraciones como Cloud Run Job y worker del Outbox como Worker Pool.
+- **Staging:** proyecto `sgo-logic-f3-g10`, número `705169245793`, región
+  `us-central1`, Artifact Registry `sgo-containers`.
+- **WIF para staging:** pool `gha-staging-g10`, proveedor `github-g10`, con
+  confianza limitada al repositorio `Jhonataaan/AYD2_B_2S2025_PROYECTO_G10` y a
+  `refs/heads/develop`. La configuración completa del proveedor es
+  `projects/705169245793/locations/global/workloadIdentityPools/gha-staging-g10/providers/github-g10`.
+- **Variables no secretas para GitHub Actions:**
+
+  ```text
+  GCP_PROJECT_ID=sgo-logic-f3-g10
+  GCP_PROJECT_NUMBER=705169245793
+  GCP_REGION=us-central1
+  GCP_ARTIFACT_REGISTRY_HOST=us-central1-docker.pkg.dev
+  GCP_ARTIFACT_REPOSITORY=sgo-containers
+  GCP_WORKLOAD_IDENTITY_PROVIDER=projects/705169245793/locations/global/workloadIdentityPools/gha-staging-g10/providers/github-g10
+  GCP_DEPLOY_SERVICE_ACCOUNT=sgo-github-deploy-staging@sgo-logic-f3-g10.iam.gserviceaccount.com
+  GCP_SQL_CONNECTION_NAME=sgo-logic-f3-g10:us-central1:sgo-postgres-staging
+  ```
+- **Cuenta de despliegue:**
+  `sgo-github-deploy-staging@sgo-logic-f3-g10.iam.gserviceaccount.com`.
+  Tiene `roles/artifactregistry.writer` solo en `sgo-containers`,
+  `roles/run.developer` en el proyecto de staging y
+  `roles/iam.serviceAccountUser` solo en las cuentas runtime de staging.
+  No se generó ni compartió una clave JSON.
+- **Cloud SQL:** instancia `sgo-postgres-staging`, connection name
+  `sgo-logic-f3-g10:us-central1:sgo-postgres-staging`.
+- **Servicios staging:** `sgo-api-staging`, `sgo-frontend-staging`,
+  `sgo-erp-staging`, `sgo-logiexpress-staging`, `sgo-messaging-staging`,
+  `sgo-payklik-staging`, `sgo-pos-staging` y `sgo-sat-staging`; Worker Pool
+  `sgo-worker-staging` está `Ready`.
+- **Smoke público:** frontend `sgo-frontend-staging`,
+  `https://sgo-frontend-staging-jihizlji4q-uc.a.run.app`.
+- **Secret Manager:** nombres staging: `sgo-db-app-password-staging`,
+  `sgo-db-migrate-password-staging`, `sgo-jwt-secret-staging`,
+  `sgo-payklik-api-key-staging` y `sgo-logiexpress-webhook-secret-staging`.
+  No publicar valores. `AUTH_SEED_PASSWORD` no está entre esos cinco secretos;
+  el código lo requiere para ejecutar los jobs explícitos de seed, no para cada
+  despliegue. No agregarlo al workflow de despliegue; si se automatiza un seed,
+  deberá tener un paso/identidad separado y acceso temporal.
+
+**WIF de staging validado (12/10/2026):** el smoke de GitHub Actions autenticó
+con la cuenta federada y consultó Artifact Registry y Cloud Run sin hacer cambios.
+[Ejecución #38](https://github.com/Jhonataaan/AYD2_B_2S2025_PROYECTO_G10/actions/runs/38295495171).
+Esto valida WIF y los permisos de lectura del smoke, pero no un despliegue ni una
+compra completa. El workflow de CI actual publica imágenes en GHCR y aún no
+despliega a GCP; CI/CD debe alinear publicación/lectura de imágenes con
+`sgo-containers` y desplegar usando el digest probado. La identidad creada solo
+autoriza `develop`; producción requiere identidad y permisos separados.
+
+Los smoke tests anteriores que obtuvieron tokens OIDC desde Cloud Run validan la
+invocación interna de simuladores, no la federación GitHub Actions → GCP.
 
 ## f) Pendientes de seguridad detectados
 
