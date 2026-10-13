@@ -1,7 +1,8 @@
 # CI de SGO-Logic (SGO3-11): build, lint, typecheck, pruebas unitarias,
-# pruebas de integración con PostgreSQL y simuladores, y publicación de
-# imágenes Docker en GHCR. El deploy va en una etapa posterior; este workflow
-# solo usa el GITHUB_TOKEN y secretos efímeros generados en cada ejecución.
+# pruebas de integración con PostgreSQL y simuladores, publicación de imágenes
+# Docker (GHCR y, en develop, Artifact Registry) y deploy a staging en Cloud Run.
+# Las credenciales de GCP son de corta duración (WIF); los identificadores
+# llegan por vars.* y nunca se escriben en el repositorio.
 name: CI
 
 on:
@@ -12,7 +13,21 @@ on:
     # Los tags de release (v1, v2, ...) publican imágenes con ese nombre.
     tags: ['v*']
   # Permite relanzar el CI a mano desde una rama de feature sin abrir PR.
+  # Sobre develop, además, permite aplicar el deploy a staging.
   workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Aplicar el deploy a staging (solo sobre develop). Sin marcar: modo seco.'
+        type: boolean
+        default: false
+      sha:
+        description: 'Commit completo ya publicado desde develop a desplegar (vacío: el commit del run).'
+        type: string
+        default: ''
+      deploy_simulators:
+        description: 'Desplegar también los simuladores (reinicia su estado en memoria).'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -402,3 +417,107 @@ jobs:
               echo "- Artifact Registry: publicada con el mismo digest y la etiqueta \`sha-${GITHUB_SHA}\`."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Pruebas de los scripts de deploy con stubs de gcloud y curl: no usan
+  # credenciales ni red. Corren también en PR para validar cambios al deploy.
+  deploy-scripts:
+    name: scripts de deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      # shellcheck viene preinstalado en ubuntu-latest.
+      - name: Shellcheck
+        run: |
+          shellcheck --version
+          shellcheck -x Fase3/deploy/*.sh Fase3/deploy/test/*.sh Fase3/deploy/test/stubs/*.sh
+
+      - name: Pruebas de los scripts de deploy
+        run: bash Fase3/deploy/test/run-tests.sh
+
+  # Deploy a staging en Cloud Run por digest. Solo sobre develop:
+  #   - push a develop: siempre en modo seco (valida, resuelve digests y
+  #     publica el plan sin escribir en GCP).
+  #   - workflow_dispatch sobre develop con apply=true: despliega. Con sha se
+  #     despliega un commit ya publicado (por ejemplo, para volver a una release).
+  # Depende del éxito de build, pruebas e imágenes: si fallan, no se despliega.
+  # Las variables se documentan en Fase3/docs/ci-cd-despliegue.md.
+  deploy-staging:
+    name: deploy a staging
+    needs: [build-test, integration, images, deploy-scripts]
+    if: github.ref == 'refs/heads/develop' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Token OIDC para WIF; la identidad solo confía en refs/heads/develop.
+      id-token: write
+    # Nunca dos deploys a la vez ni cancelación a mitad de un deploy.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    env:
+      APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply }}
+      DEPLOY_SIMULATORS: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_simulators }}
+      DEPLOY_SHA: ${{ inputs.sha || github.sha }}
+      # Solo en push: el digest en Artifact Registry debe ser el que construyó este run.
+      EXPECTED_DIGEST_BACKEND: ${{ github.event_name == 'push' && needs.images.outputs.digest_backend || '' }}
+      EXPECTED_DIGEST_FRONTEND: ${{ github.event_name == 'push' && needs.images.outputs.digest_frontend || '' }}
+      EXPECTED_DIGEST_SIMULATORS: ${{ github.event_name == 'push' && needs.images.outputs.digest_simulators || '' }}
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_ARTIFACT_REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      CLOUD_RUN_SERVICE_API: ${{ vars.CLOUD_RUN_SERVICE_API }}
+      CLOUD_RUN_SERVICE_WEB: ${{ vars.CLOUD_RUN_SERVICE_WEB }}
+      CLOUD_RUN_JOB_MIGRATE: ${{ vars.CLOUD_RUN_JOB_MIGRATE }}
+      CLOUD_RUN_WORKER_POOL: ${{ vars.CLOUD_RUN_WORKER_POOL }}
+      CLOUD_RUN_SIMULATOR_SERVICE_TEMPLATE: ${{ vars.CLOUD_RUN_SIMULATOR_SERVICE_TEMPLATE }}
+      GCP_RUNTIME_SA_API: ${{ vars.GCP_RUNTIME_SA_API }}
+      GCP_RUNTIME_SA_WORKER: ${{ vars.GCP_RUNTIME_SA_WORKER }}
+      GCP_RUNTIME_SA_MIGRATE: ${{ vars.GCP_RUNTIME_SA_MIGRATE }}
+      GCP_RUNTIME_SA_WEB: ${{ vars.GCP_RUNTIME_SA_WEB }}
+      GCP_RUNTIME_SA_SIMULATORS: ${{ vars.GCP_RUNTIME_SA_SIMULATORS }}
+      GCP_VPC_NETWORK: ${{ vars.GCP_VPC_NETWORK }}
+      GCP_VPC_SUBNET: ${{ vars.GCP_VPC_SUBNET }}
+      STAGING_DB_HOST: ${{ vars.STAGING_DB_HOST }}
+      STAGING_DB_NAME: ${{ vars.STAGING_DB_NAME }}
+      STAGING_DB_APP_USER: ${{ vars.STAGING_DB_APP_USER }}
+      STAGING_DB_MIGRATE_USER: ${{ vars.STAGING_DB_MIGRATE_USER }}
+      STAGING_SECRET_DB_APP_PASSWORD: ${{ vars.STAGING_SECRET_DB_APP_PASSWORD }}
+      STAGING_SECRET_DB_MIGRATE_PASSWORD: ${{ vars.STAGING_SECRET_DB_MIGRATE_PASSWORD }}
+      STAGING_SECRET_JWT: ${{ vars.STAGING_SECRET_JWT }}
+      STAGING_SECRET_PAYKLIK_API_KEY: ${{ vars.STAGING_SECRET_PAYKLIK_API_KEY }}
+      STAGING_SECRET_LOGIEXPRESS_WEBHOOK: ${{ vars.STAGING_SECRET_LOGIEXPRESS_WEBHOOK }}
+      STAGING_ERP_EXPORT_INTERVAL_MS: ${{ vars.STAGING_ERP_EXPORT_INTERVAL_MS }}
+      SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL }}
+      SMOKE_ATTEMPTS: ${{ vars.SMOKE_ATTEMPTS }}
+      SMOKE_INTERVAL_SECONDS: ${{ vars.SMOKE_INTERVAL_SECONDS }}
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      # Las variables de autenticación se validan antes de pedir el token; el
+      # resto las valida deploy-staging.sh antes de cualquier llamada a gcloud.
+      - name: Validar variables de autenticación
+        run: >-
+          bash Fase3/deploy/check-vars.sh
+          GCP_PROJECT_ID GCP_REGION GCP_WORKLOAD_IDENTITY_PROVIDER GCP_DEPLOY_SERVICE_ACCOUNT
+
+      - name: Autenticar en Google Cloud mediante WIF
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Instalar Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      # Modo seco salvo apply=true: sin apply solo hace lecturas.
+      - name: Plan y deploy
+        id: deploy
+        run: bash Fase3/deploy/deploy-staging.sh
