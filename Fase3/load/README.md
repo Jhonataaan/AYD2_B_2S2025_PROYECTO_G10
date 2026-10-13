@@ -2,7 +2,7 @@
 
 Harness común para las pruebas de carga (SGO3-13, LOAD-01..05) y de estrés (SGO3-16). El contrato de perfiles, métricas y SLO está en [`Fase3/docs/carga-contrato-y-perfiles.md`](../docs/carga-contrato-y-perfiles.md).
 
-Estado actual: fixtures (con calentamiento de clientes de crédito), núcleo k6 con las rutas tradicional (PayKlik) y de crédito a 30 días, `run-profile.mjs` (con `--dry-run`) y los perfiles LOAD-01 y LOAD-02. La espera de las decisiones de crédito, `verify.mjs` y LOAD-03..05 se agregan después.
+Estado actual: fixtures (con calentamiento de clientes de crédito), núcleo k6 con las rutas tradicional (PayKlik) y de crédito a 30 días, `run-profile.mjs` (con `--dry-run`) y los perfiles LOAD-01 y LOAD-02. `run-profile` espera las decisiones de crédito por SQL y registra la configuración efectiva y el backlog del outbox. `verify.mjs` y LOAD-03..05 se agregan después.
 
 **Pendiente (SGO3-16):** el campo `payklik` del perfil (escenario y latencia del simulador por perfil, contrato §5.2) no está implementado; los perfiles usan el simulador tal como esté configurado. Queda para los perfiles de estrés.
 
@@ -22,6 +22,8 @@ Fase3/load/
   .gitignore                 # ignora runs/
   run-profile.mjs            # salvaguarda → prepare → k6 en Docker → cleanup (finally) → resumen
   lib/summary.mjs            # resumen de la corrida (summary.json y summary.md)
+  lib/decisions.mjs          # espera y medición de decisiones de crédito, backlog del outbox (SQL)
+  lib/runtime-config.mjs     # configuración efectiva del servidor (lista blanca, solo compose)
   test/*.test.mjs
   runs/<run-id>/             # local, no se versiona: manifest, perfil efectivo, logs y resumen
   k6/
@@ -179,8 +181,10 @@ node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [-
 1. **Salvaguarda** (`TARGET_URL`, `LOAD_ALLOWED_HOSTS`, `LOAD_TEST_CONFIRM`, `LOAD_TARGET_ENV`) y validación del perfil. Si falla, no se crea nada.
 2. **`prepare.mjs`** con los clientes, la cantidad y el stock que pide el perfil (`users`, `quantity`, `stock.throughputIterations`, `stock.contentionStock`).
 3. **k6 en Docker** (`grafana/k6:0.54.0`, o `LOAD_K6_IMAGE`) con `k6/` montado en solo lectura. `setup()` inicia sesión con todos los clientes fuera de la medición; cada VU usa su propio cliente y carrito.
-4. **`cleanup.mjs`**, siempre, en un `finally`: también si `prepare` o k6 fallan o si se interrumpe con Ctrl+C.
-5. **Resumen** en `runs/<run-id>/`: `summary.md` y `summary.json` (latencia p50/p95/p99/máx. por paso y clasificación de respuestas), `k6-summary.json` (métricas, sin `setup_data`), `k6.log`, `cleanup.log`, `profile.json` (perfil efectivo) y `manifest.json`.
+4. **Espera de decisiones de crédito** (solo con `creditRatio > 0`), por SQL: hasta que no queden órdenes `CREDIT_PENDING` ni solicitudes `PENDING_EVALUATION` de la corrida, con tope `LOAD_DECISION_WAIT_MAX_S`. Por el defecto del id, la solicitud la crea el barrido de recuperación del worker: ~180 s de desfase y **a lo sumo 25 órdenes por minuto** (`CREDIT_RECOVERY_BATCH_SIZE` cada `CREDIT_RECOVERY_SWEEP_INTERVAL_MS`). Reporta decididas, sin decidir, la distribución por decisión y motivo, y el tiempo hasta la decisión en dos tramos (orden → solicitud y solicitud → decisión), **solo sobre las decididas** y marcado como truncado si quedan sin decidir. Ctrl+C corta la espera.
+5. **Configuración efectiva y outbox**, antes de limpiar: variables `ERP_EXPORT_INTERVAL_MS`, `CREDIT_*` y `JWT_ACCESS_TTL_SECONDS` del worker y de la API (lista blanca, por `docker compose exec`; en modo `url` se marca como no disponible) y backlog del outbox, global y de la corrida, sin `orders.order-placed.v1` (no tiene consumidor y siempre queda `PENDING`).
+6. **`cleanup.mjs`**, siempre, en un `finally`: también si `prepare`, k6 o la espera fallan, o si se interrumpe con Ctrl+C.
+7. **Resumen** en `runs/<run-id>/`: `summary.md` y `summary.json` (latencia p50/p95/p99/máx. por paso y clasificación de respuestas), `k6-summary.json` (métricas, sin `setup_data`), `k6.log`, `cleanup.log`, `profile.json` (perfil efectivo) y `manifest.json`.
 
 | Variable | Por defecto | Descripción |
 | --- | --- | --- |
@@ -188,6 +192,8 @@ node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [-
 | `LOAD_K6_TARGET_URL` | `TARGET_URL` con `localhost`/`127.0.0.1` → `host.docker.internal` | URL de la API vista desde el contenedor de k6. |
 | `LOAD_K6_IMAGE` | `grafana/k6:0.54.0` | Imagen de k6. |
 | `LOAD_HTTP_TIMEOUT` | `30s` | Timeout por petición. |
+| `LOAD_DECISION_WAIT_MAX_S` | `900` | Tope de la espera de decisiones de crédito tras k6. |
+| `LOAD_DECISION_POLL_S` | `10` | Intervalo de consulta de esa espera. |
 | `LOAD_MIX_SEED` | run-id | Semilla de la mezcla crédito/tradicional. Con la misma semilla, dos corridas del mismo perfil siguen la misma secuencia de rutas por VU e iteración. |
 | `LOAD_VUS`, `LOAD_DURATION`, `LOAD_RAMP_UP`, `LOAD_THINK_TIME_MS`, `LOAD_USERS`, `LOAD_THROUGHPUT_ITERATIONS`, … | — | Overrides para pruebas reducidas (`k6/lib/config.js`). Quedan registrados en el resumen. |
 
@@ -211,6 +217,8 @@ Plan sin crear nada (usuarios, stock de cada SKU, duración aproximada y avisos)
 ```bash
 node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json --dry-run
 ```
+
+El plan incluye el tiempo que necesita el barrido para decidir todo el crédito del perfil (25 por minuto, ~180 s de desfase) y avisa si la espera tras k6 supera `LOAD_DECISION_WAIT_MAX_S`. Hoy esas decisiones terminan `REJECTED` por el defecto del id (la solicitud se evalúa con `users.id` y el historial del ERP está en `customers.id`).
 
 La cota de iteraciones es superior a propósito: en modelos cerrados cuenta solo el think time (latencia 0); en abiertos, la integral de la tasa. Toda iteración consume stock mientras dura la corrida (pagada, crédito aprobado o pendiente con reserva `CONSUMED`, crédito rechazado con reserva `ACTIVE` hasta su TTL de 900 s). Con `creditRatio > 0`, `run-profile` calienta a todos los clientes (`--credit-users = users`) con `creditWarmup` checkouts (2 por defecto).
 

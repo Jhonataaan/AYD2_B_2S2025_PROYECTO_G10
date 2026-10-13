@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Ejecuta un perfil de carga de punta a punta (SGO3-13 / SGO3-16):
- *   salvaguarda → prepare.mjs → k6 en Docker → cleanup.mjs (siempre, en finally)
- *   → resumen en runs/<run-id>/ (summary.json y summary.md).
+ *   salvaguarda → prepare.mjs → k6 en Docker → espera de decisiones de crédito
+ *   (SQL) → configuración efectiva y backlog del outbox → cleanup.mjs (siempre,
+ *   en finally) → resumen en runs/<run-id>/ (summary.json y summary.md).
  *
  * Uso:
  *   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [--run-id <id>]
@@ -21,6 +22,8 @@
  *   - LOAD_K6_TARGET_URL: URL de la API vista desde el contenedor de k6. Por
  *     defecto, TARGET_URL con localhost/127.0.0.1 cambiado a host.docker.internal.
  *   - LOAD_K6_IMAGE: imagen de k6 (grafana/k6:0.54.0).
+ *   - LOAD_DECISION_WAIT_MAX_S: tope de la espera de decisiones de crédito (900).
+ *   - LOAD_DECISION_POLL_S: intervalo de consulta de esa espera (10).
  *   - Overrides de lib/config.js para pruebas reducidas: LOAD_VUS, LOAD_DURATION,
  *     LOAD_RAMP_UP, LOAD_THINK_TIME_MS, LOAD_USERS, LOAD_THROUGHPUT_ITERATIONS, ...
  *
@@ -38,7 +41,9 @@ import { createDb, DbError } from './fixtures/lib/db.mjs';
 import { makeRunId, assertRunId, PlanError } from './fixtures/lib/plan.mjs';
 import { redact, runsDir } from './fixtures/lib/manifest.mjs';
 import { buildSummary, summaryMarkdown } from './lib/summary.mjs';
-import { planRun, planText, warmupCheckouts } from './lib/stock-plan.mjs';
+import { DEFAULT_DECISION_WAIT_MAX_SECONDS, planRun, planText, warmupCheckouts } from './lib/stock-plan.mjs';
+import { buildDecisionReport, decisionDetails, outboxBacklog, waitDecisions } from './lib/decisions.mjs';
+import { readRuntimeConfig } from './lib/runtime-config.mjs';
 
 const LOAD_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(LOAD_DIR, '..', '..');
@@ -46,7 +51,14 @@ const DEFAULT_K6_IMAGE = 'grafana/k6:0.54.0';
 const OVERRIDE_VARS = [
   'LOAD_VUS', 'LOAD_DURATION', 'LOAD_RAMP_UP', 'LOAD_THINK_TIME_MS', 'LOAD_RATE', 'LOAD_MAX_VUS',
   'LOAD_PRE_ALLOCATED_VUS', 'LOAD_USERS', 'LOAD_CREDIT_RATIO', 'LOAD_THROUGHPUT_ITERATIONS', 'LOAD_MIX_SEED',
+  'LOAD_DECISION_WAIT_MAX_S',
 ];
+
+function secondsVar(name, fallback) {
+  const value = Number(env[name] || fallback);
+  if (!Number.isFinite(value) || value <= 0) throw new RunError(`${name} debe ser un número positivo de segundos.`);
+  return value;
+}
 const env = process.env;
 
 class RunError extends Error {
@@ -137,7 +149,9 @@ async function main() {
   if (!Number.isInteger(iterations) || iterations < 1) {
     throw new RunError(`El perfil ${profile.id} necesita stock.throughputIterations (entero positivo) para dimensionar el stock.`);
   }
-  const plan = planRun(profile);
+  const decisionWaitMax = secondsVar('LOAD_DECISION_WAIT_MAX_S', DEFAULT_DECISION_WAIT_MAX_SECONDS);
+  const decisionPoll = secondsVar('LOAD_DECISION_POLL_S', 10);
+  const plan = planRun(profile, { decisionWaitMaxSeconds: decisionWaitMax });
   if (values['dry-run']) {
     console.log(planText(plan));
     return;
@@ -168,6 +182,9 @@ async function main() {
 
   let k6ExitCode = null;
   let cleanupExitCode = null;
+  let decisions = null;
+  let runtimeConfig = null;
+  let outbox = null;
   try {
     // 2. Fixtures del run.
     const prepareArgs = [
@@ -204,14 +221,42 @@ async function main() {
       k6Image, 'run', '--quiet', '/k6/main.js',
     ];
     k6ExitCode = await run('docker', k6Args, { logFile: path.join(runDir, 'k6.log') });
+
+    // 4. Decisiones de crédito: llegan minutos después de k6 (barrido de
+    //    recuperación, 25 por minuto). Se esperan antes de verificar y limpiar.
+    //    Un fallo aquí se registra y no impide la limpieza.
+    if (plan.creditUsers > 0) {
+      try {
+        const wait = await waitDecisions(db, runId, {
+          maxSeconds: decisionWaitMax, pollSeconds: decisionPoll, log: (line) => console.log(line), shouldStop: () => interrupted,
+        });
+        decisions = buildDecisionReport(wait, decisionDetails(db, runId));
+        console.log(`  decisiones: ${decisions.decided}/${decisions.creditOrders} decididas tras ${decisions.waitedSeconds} s; sin decidir: ${decisions.undecided}${decisions.timedOut ? ' (tope alcanzado)' : ''}; ${JSON.stringify(decisions.byDecision)}`);
+      } catch (error) {
+        decisions = { error: redact(error.message, secrets()) };
+        console.error(`No se pudieron medir las decisiones de crédito: ${decisions.error}`);
+      }
+    }
+
+    // 5. Configuración efectiva y backlog del outbox, antes de limpiar.
+    try {
+      runtimeConfig = readRuntimeConfig(env);
+    } catch (error) {
+      runtimeConfig = { available: false, reason: redact(error.message, secrets()) };
+    }
+    try {
+      outbox = outboxBacklog(db, runId);
+    } catch (error) {
+      outbox = { error: redact(error.message, secrets()) };
+    }
   } finally {
-    // 4. Limpieza siempre, incluso si prepare o k6 fallaron o hubo interrupción.
+    // 6. Limpieza siempre, incluso si prepare o k6 fallaron o hubo interrupción.
     mkdirSync(runDir, { recursive: true });
     cleanupExitCode = await run(process.execPath, [path.join(LOAD_DIR, 'fixtures', 'cleanup.mjs'), '--run-id', runId], {
       logFile: path.join(runDir, 'cleanup.log'),
     });
 
-    // 5. Resumen (aunque k6 no haya llegado a correr).
+    // 7. Resumen (aunque k6 no haya llegado a correr).
     const exportFile = path.join(runDir, 'k6-summary.json');
     const exported = existsSync(exportFile) ? JSON.parse(readFileSync(exportFile, 'utf8')) : null;
     if (exported) {
@@ -236,6 +281,9 @@ async function main() {
         k6Image,
         startedAt,
         finishedAt: new Date().toISOString(),
+        decisions,
+        runtimeConfig,
+        outbox,
       },
     });
     const json = redact(`${JSON.stringify(summary, null, 2)}\n`, secrets());
