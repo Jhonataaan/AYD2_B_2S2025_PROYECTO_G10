@@ -1,0 +1,80 @@
+# Solicitudes y dependencias de SGO3-13 (carga)
+
+> Registro de lo que se pidió al equipo para el ticket SGO3-13, con su estado y el plan alterno si no hay respuesta.
+> Contrato de carga: [`carga-contrato-y-perfiles.md`](./carga-contrato-y-perfiles.md).
+> Responsable del ticket: Javier (202307775). Solicitud enviada: **2026-10-11**.
+> Fecha de entrega final de Fase 3: **2026-10-14**.
+
+## 1. Mensaje enviado al equipo
+
+```
+Hola equipo, subí a mi rama el contrato de carga de SGO3-13 (perfiles LOAD-01..05,
+SLO propuestos y diseño del harness):
+https://github.com/Jhonataaan/AYD2_B_2S2025_PROYECTO_G10/blob/202307775/sgo3-13-perfiles-de-carga/Fase3/docs/carga-contrato-y-perfiles.md
+
+Ningún valor está aprobado y el ticket pide fijar los SLO antes de declarar éxito.
+Necesito, idealmente hoy o mañana:
+
+1. Todos: aprobar o corregir los SLO "por aprobar" (estado < 5 s, operaciones < 3 s)
+   y definir los "a definir por el equipo": p99, tasa máxima de errores, throughput
+   y proporción crédito/tradicional.
+2. Daniel (SGO3-16): confirmar que k6 (imagen grafana/k6) y la estructura
+   Fase3/load/ te sirven para estrés. Lo vas a reutilizar con perfiles stress-*.json.
+3. Dueños de SGO3-9 y SGO3-15: hoy la solicitud de crédito vive en memoria de cada
+   réplica y el adaptador del ERP (PR #31) no está conectado a la elegibilidad. Por
+   eso no puedo verificar la coherencia pedido/crédito (C10 a C12). ¿Van a persistirla
+   o conectarlo antes del 14/10?
+4. Jhonatan (SGO3-18): ¿habrá entorno cloud de pruebas con URL y forma de crear
+   fixtures (acceso a la BD o túnel)? Sigue pendiente también la topología del deploy
+   (VM con compose + Nginx o Cloud Run), que afecta a SGO3-11.
+```
+
+## 2. Seguimiento
+
+Plazo de respuesta propuesto: **lunes 2026-10-12, por la tarde**. Pasado ese plazo se continúa con el plan alterno de cada fila.
+
+| # | A quién | Qué se pidió | Estado | Respuesta (fecha) | Plan alterno si no hay respuesta |
+|---|---|---|---|---|---|
+| 1 | Todo el equipo | Aprobar o corregir los SLO "por aprobar" y definir los "a definir por el equipo" (p99, tasa máxima de errores, throughput, proporción crédito/tradicional) | Pendiente | — | Se mide con los valores propuestos y se reportan los números **sin declarar éxito**, indicando que la aprobación está pendiente |
+| 2 | Daniel Chinchilla (SGO3-16) | Confirmar que k6 y `Fase3/load/` sirven como harness de estrés compartido | Pendiente | — | Se continúa; cualquier objeción debe llegar **antes** de construir el núcleo k6, donde se fija la herramienta |
+| 3 | Daniel Estuardo Salvatierra (SGO3-9) y Edison Garcia (SGO3-3) | **Respondido en parte por el código:** la persistencia de solicitudes y la conexión con el ERP llegaron en develop (PR #33 y #35). **Nueva pregunta:** ¿se corrigen antes del 14/10 los dos defectos del checkout de crédito? (a) **id del cliente:** `customerId = user.customerId \|\| user.id` (`checkout.service.ts:112`) mientras la orden usa `users.id` (`:218`); `createApplication` con `customers.id` (`:373-375`) choca con la FK a `identity.users` y el `catch {}` lo oculta (`:382`); `GET .../credit-application` compara con `customers.id` (`:455`). Efecto observado en la sonda del 12/10: 0 solicitudes al hacer el checkout; la solicitud la crea el barrido de recuperación a los 139.9 s, y el `GET` devuelve `null` incluso con la solicitud aprobada. (b) **reserva retenida:** el checkout reserva (`:131`) antes de evaluar la elegibilidad (`:166-186`), así que un `400` de crédito deja la reserva `ACTIVE` hasta el TTL (900 s) | Respondido en parte | 2026-10-11 (PR #33 y #35, por código); defectos pendientes | Se mide con los defectos documentados como límite: C10 se verifica por SQL tras el barrido; el tiempo hasta la decisión se reporta por SQL separando espera y evaluación; el stock de crédito se sobredimensiona |
+| 4 | Jhonatan (SGO3-18) | Entorno cloud de pruebas (URL), forma de crear fixtures (acceso a la BD o túnel), **credencial del usuario de stock** (usuario INVENTORY o ADMIN y su contraseña, entregada fuera del repositorio para `LOAD_STOCK_PASSWORD`) y topología del deploy | Pendiente | — | Se mide solo en local y se documenta la diferencia local vs. entorno representativo como límite. La topología sigue bloqueando el cierre real de SGO3-11 |
+| 5 | Dueños del simulador ERP (202100204, 202202768) | Una forma reproducible de tener clientes elegibles para crédito | **Resuelto por calentamiento** | 2026-10-12 (PR #36, por código; sonda) | Ya no hace falta un endpoint de administración. Desde PR #36, cada checkout llama a `POST /customers/:id/record-sale` del simulador (`checkout.service.ts:348-367`; `erp.service.ts:518-554`), así que 2 checkouts PayKlik sin pagar por la **API pública** dejan al cliente `ELIGIBLE` (confirmado en la sonda). Funciona en cualquier entorno donde la API sea accesible, sin acceso a la red interna del simulador, que Nginx no publica. Límites: el historial vive en memoria del simulador (se pierde si `erp` se reinicia) y depende de que `record-sale` cuente órdenes sin pagar (fila 7) |
+| 6 | Equipo (cambio introducido por 202202768 en PR #36) | Decidir el intervalo de exportación al ERP: `ERP_EXPORT_INTERVAL_MS`, 180000 (3 min) por defecto en `compose.yaml:37` frente a 1800000 (30 min) en el código (`erp-export.sweeper.ts:37-40`); no figura en `.env.example`. Registrar la decisión en un ADR | Pendiente | — | Cada corrida fija el valor explícitamente y lo anota en su reporte; solo se comparan corridas con el mismo intervalo |
+| 7 | Javier (SGO3-14), con copia a los dueños del ERP y de crédito | **Hallazgo de seguridad: historial auto-fabricable.** `record-sale` suma una compra **y un pago puntual** por cada checkout (`erp.service.ts:548,551`), aunque la orden nunca se pague: 2 órdenes sin pagar hacen elegible a cualquier cliente y eluden la política. Agravante: el módulo de crédito no tiene tope por cliente (ni de solicitudes abiertas, ni de obligaciones vigentes, ni de monto acumulado; solo unicidad por orden y por llave, `1789005000000-create-credit-tables.ts:30-32,66-67`) | Pendiente | — | Se registra en el threat model de SGO3-14. Para la carga, el calentamiento lo usa tal cual y queda documentado como dependencia |
+
+Valores posibles de **Estado**: Pendiente, Respondido, Respondido en parte, Resuelto (indicando cómo), Aprobado, Rechazado, Sin respuesta (plan alterno aplicado).
+
+## 3. Trabajo que continúa sin esperar respuestas
+
+Nada de lo siguiente depende de las solicitudes anteriores:
+
+- Acceso SQL configurable para fixtures (`Fase3/load/fixtures/lib/db.mjs`). **Hecho.**
+- Preparación de usuarios, SKU y stock aislados por corrida (`prepare.mjs`, con manifest por run-id). **Hecho.**
+- Limpieza idempotente por run-id (`cleanup.mjs`), con desactivación de usuarios. **Hecho.**
+- Salvaguardas de destino: lista de hosts permitidos y confirmación igual al hostname. **Hecho.**
+- Calentamiento de clientes de crédito (`--credit-warmup`, fila 5): propuesto, pendiente de aprobación.
+
+Con las respuestas pendientes se retoma:
+
+- Núcleo k6 y flujos de compra: tras la confirmación de Daniel (fila 2).
+- Verificación de consistencia C10 a C12: ya verificable por SQL; su interpretación depende de la fila 3.
+- Mediciones finales: tras entorno, SLO e intervalo del ERP (filas 1, 4 y 6).
+
+## 4. Límites que quedan documentados si no hay respuesta
+
+- Si los defectos de la fila 3 siguen: la solicitud de crédito se crea en el barrido de recuperación, el tiempo hasta la decisión incluye esa espera (unos 120 s más el barrido) y la decisión no se puede consultar por la API.
+- Los créditos rechazados retienen su reserva hasta el TTL, y las órdenes de calentamiento sin pagar retienen stock indefinidamente.
+- Los clientes elegibles dependen del historial en memoria del simulador ERP y de que `record-sale` cuente órdenes sin pagar.
+- Sin umbrales aprobados, el reporte presenta resultados pero no declara éxito de ningún perfil.
+- Sin entorno cloud, no hay medición en un entorno representativo.
+
+## 5. Bitácora de respuestas
+
+Registrar aquí cada respuesta con fecha, quién la dio y su efecto en el contrato.
+
+| Fecha | Quién | Respuesta | Efecto en el contrato o en el plan |
+|---|---|---|---|
+| 2026-10-11 | Código de develop (PR #33 y #35) | Solicitudes y obligaciones persistidas en `credit.*`; elegibilidad con la política v1 y el historial del simulador ERP | Desaparecen los fakes; C10–C12 pasan a ser verificables por SQL. Fila 3 respondida en parte; se detectan los defectos del id y de la reserva |
+| 2026-10-11 | Código de develop (PR #36) | `record-sale` en cada checkout; `ERP_EXPORT_INTERVAL_MS` en 3 min por defecto en compose | Clientes elegibles por calentamiento (fila 5); nuevas filas 6 (intervalo) y 7 (hallazgo de seguridad) |
+| 2026-10-12 | Sonda propia en un compose aislado | Confirmó el calentamiento (`ELIGIBLE` tras 2 checkouts sin pagar), el defecto del id (0 solicitudes en el checkout, `APPROVED` a los 139.9 s vía recuperación, `GET` en `null`) y la retención de stock | Contrato actualizado: medición de la decisión por SQL, nuevas métricas de crédito y límites conocidos |

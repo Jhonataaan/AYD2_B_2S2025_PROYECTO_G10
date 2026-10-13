@@ -1,0 +1,211 @@
+# Contrato de carga y perfiles LOAD-01..05 — SGO3-13
+
+> **Estado:** contrato inicial **por aprobar**. Ningún valor de este documento es un SLO aprobado. Los umbrales con fuente se marcan "propuesto, por aprobar"; los que no tienen fuente, "a definir por el equipo". No se declara éxito de ningún perfil hasta que el equipo apruebe estos valores (puerta de cierre del ticket).
+
+- **Ticket:** SGO3-13 — Medir cinco perfiles de carga de crédito y pago tradicional (Release 4, QA4).
+- **Relacionados:** SGO3-16 (estrés, Daniel Chinchilla reutiliza este harness), SGO3-18 (entorno cloud), SGO2-30 (carga de Fase 2), SGO3-9/SGO3-15 (crédito).
+- **Revisión base inspeccionada:** `fa57a32` (11 de octubre de 2026) para la versión inicial; actualizado el 12 de octubre de 2026 con develop integrado (`736a670`: crédito real, historial ERP y `record-sale`). Inspección del código más una sonda en un proyecto compose aislado; no es una medición de rendimiento.
+- **Herramienta aprobada:** k6 ejecutado con la imagen Docker `grafana/k6` para la carga; Node (`.mjs`) para fixtures, verificación y limpieza. Estructura en `Fase3/load/`.
+
+## 1. Perfiles LOAD-01..05
+
+### 1.1 Rutas de compra que se cargan
+
+Cada usuario virtual (VU) de k6 usa **su propio cliente y su propio carrito**; ningún perfil comparte un único cliente/carrito. Las sesiones se abren en la preparación (`setup`), fuera de la medición, para que el costo de argon2id del login no contamine la latencia de compra.
+
+| Ruta | Secuencia por iteración (prefijo `/api` por Nginx) |
+| --- | --- |
+| **Tradicional (PayKlik)** | `DELETE /carts/current` → `GET /products/:slug` → `POST /carts/current/items` → `POST /checkouts` (`paymentMode: PAYKLIK`, `Idempotency-Key` única) → `POST /orders/:id/payments` (`Idempotency-Key` única) → `GET /orders/:id/status` → `GET /orders/:id/payments` |
+| **Crédito (30 días)** | `DELETE /carts/current` → `GET /products/:slug` → `POST /carts/current/items` → `GET /checkouts/credit-eligibility` → `POST /checkouts` (`paymentMode: CREDIT_30_DAYS`, `Idempotency-Key` única) → `GET /orders/:id/status` |
+
+`DELETE /carts/current` al inicio es necesario porque la limpieza del carrito después del checkout es *best-effort*. El monto de cada carrito queda muy por debajo del límite de monto de la política real (`CREDIT_MAX_AMOUNT_MINOR`, Q50,000; `credit-policy.ts:45`).
+
+El flujo k6 de crédito **no consulta la decisión por la API**: hoy `GET /checkouts/orders/:id/credit-application` responde `null` para los clientes con perfil, incluso después de aprobada la solicitud (defecto del id, sección 4). La decisión de cada orden se verifica por SQL al terminar la corrida (C10–C12) y su tiempo se mide por SQL (sección 1.3).
+
+### 1.1.1 Clientes elegibles para crédito (calentamiento)
+
+La política exige al menos 2 compras en el historial del ERP (`CREDIT_MIN_ORDER_COUNT=2`, `credit-policy.ts:46,167`). Un cliente nuevo de `prepare.mjs` empieza sin historial y es `INELIGIBLE / INSUFFICIENT_HISTORY`. Desde develop `736a670`, cada checkout llama al simulador ERP (`POST /customers/:id/record-sale`, `checkout.service.ts:348-367`), que suma una compra y un pago puntual por llamada (`erp.service.ts:518-554`). Por eso:
+
+- **Calentamiento por la API:** 2 checkouts PayKlik **sin pagar** por cada cliente de crédito, durante la preparación y fuera de la medición. La sonda del 12/10/2026 lo confirmó: tras los 2 checkouts el ERP reporta 2 compras y la elegibilidad pasa a `ELIGIBLE`.
+- **SKU dedicado al calentamiento** (`LOAD-<RUN-ID>-WARMUP`), con stock `clientes de crédito × 2 × cantidad` más margen. Así no se consume el stock de throughput: las órdenes de calentamiento quedan en `PENDING_PAYMENT` y retienen su unidad indefinidamente (sección 4).
+- **Verificación de elegibilidad** al terminar `prepare` y otra vez justo antes de medir: el historial vive en memoria del simulador ERP y se pierde si el contenedor `erp` se reinicia.
+- **Iteraciones por VU:** el módulo de crédito no tiene límites por cliente (ni de solicitudes abiertas, ni de obligaciones vigentes, ni de monto acumulado). La unicidad es solo por orden y por llave de idempotencia (`1789005000000-create-credit-tables.ts:30-32,66-67`), y el monto se evalúa por orden (`credit-eligibility.service.ts:59,81`). Un cliente calentado puede iterar el flujo de crédito muchas veces: cada checkout vuelve a sumar historial y genera su propia solicitud y, si se aprueba, su obligación.
+
+La propuesta de implementarlo como `prepare.mjs --credit-users <n> --credit-warmup <k>` está pendiente de aprobación.
+
+### 1.2 Parámetros por perfil
+
+Los números de concurrencia y duración son **valores de trabajo para preparar el harness, por aprobar**. La única referencia previa es la carga base de SGO2-30 (25 clientes concurrentes; 200 como 8x). El ticket aclara que no es obligatorio repetir el 8x.
+
+| Perfil | Objetivo (ticket) | Ruta | Executor k6 | Duración | Concurrencia / tasa | Ramp-up | Proporción crédito / tradicional |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **LOAD-01** | Baseline de la ruta tradicional | Tradicional | `constant-vus` (modelo cerrado) | 10 min (por aprobar) | 25 VUs (referencia SGO2-30, por aprobar) | 1 min | 0 % / 100 % |
+| **LOAD-02** | Baseline de clientes elegibles / crédito | Crédito | `constant-vus` (modelo cerrado) | Igual que LOAD-01 | Igual que LOAD-01 | Igual que LOAD-01 | 100 % / 0 % |
+| **LOAD-03** | Mezcla representativa de ambas modalidades | Ambas, elegida por iteración | `constant-vus` (modelo cerrado) | Igual que LOAD-01 | Igual que LOAD-01 | Igual que LOAD-01 | **A definir por el equipo** (el harness acepta `creditRatio`; para pruebas del propio harness se usa 0.3 como valor provisional) |
+| **LOAD-04** | Carga sostenida objetivo acordada | Mezcla de LOAD-03 | `constant-arrival-rate` (modelo abierto) | **A definir por el equipo**; mayor que la vida del access token (≥ 30 min propuesto) | Tasa objetivo en iteraciones/min: **a definir por el equipo** | 2–5 min con `ramping-arrival-rate` previo | Igual que LOAD-03 |
+| **LOAD-05** | Pico dentro del rango normal y retorno a baseline | Mezcla de LOAD-03 | `ramping-arrival-rate` (modelo abierto) | Base 5 min → subida 1 min → pico 5 min → bajada 1 min → base 5 min | Base = tasa de LOAD-04; pico **a definir por el equipo** (dentro del rango normal esperado, no estrés) | Definido por las etapas | Igual que LOAD-03 |
+
+Por qué difieren:
+
+- **LOAD-01 vs. LOAD-02:** misma forma de carga, **ruta distinta**. Permite comparar el costo de cada modalidad sobre la misma base.
+- **LOAD-03:** misma forma, **rutas mezcladas**; mide la interferencia entre modalidades (stock, pool de BD, outbox).
+- **LOAD-04:** **forma distinta**: modelo abierto sostenido. Con tasa fija de llegada, si el sistema se degrada la carga ofrecida no baja, a diferencia de `constant-vus`. Cruza el vencimiento del token de 900 s, por lo que el harness renueva sesión.
+- **LOAD-05:** **forma distinta**: escalón con retorno. Lo que se evalúa es la recuperación: si al volver a la base las latencias, el backlog del outbox y las reservas vivas regresan a valores de baseline.
+
+Tiempo de espera entre pasos (*think time*): **a definir por el equipo**; valor provisional de 1 s para el desarrollo del harness.
+
+### 1.3 Métricas por perfil
+
+Todos los perfiles reportan las mismas métricas para que sean comparables:
+
+| Grupo | Métrica | Fuente |
+| --- | --- | --- |
+| Latencia | p50, p95, p99 y máximo por endpoint (tag `endpoint`) y por modalidad (tag `mode`) | k6 `http_req_duration` |
+| Throughput | Iteraciones/s, órdenes/min por modalidad, peticiones/s | k6 + contadores propios |
+| Errores | **Errores técnicos** separados de **rechazos válidos** (tabla 1.4) | Contadores propios de k6 |
+| Recursos | CPU y memoria por servicio (`api`, `api-2`, `worker`, `postgres`, `nginx`, `payklik`, `erp`, `sat`, `logiexpress`). `erp` cuenta en **todos** los perfiles: cada checkout le envía dos `record-sale`; `sat` y `logiexpress` intervienen cuando un crédito aprobado se factura y se despacha | Local: `docker stats`. Cloud: según SGO3-18 (sección 6) |
+| Base de datos | Conexiones totales y `idle in transaction` | `pg_stat_activity` |
+| Pendientes | Órdenes `CREDIT_PENDING` y `PENDING_PAYMENT` del run; reservas `ACTIVE` del run; stock reservado (`ACTIVE` + `CONSUMED` sin despacho) por SKU | SQL al final y por muestreo |
+| Crédito | Solicitudes `PENDING_EVALUATION`; órdenes `CREDIT_PENDING` aún sin solicitud; jobs de evaluación de crédito en el outbox; decisiones `APPROVED`/`REJECTED` y sus códigos públicos; **tiempo hasta la decisión** | SQL al final y por muestreo |
+| Cola / notificaciones | Jobs del outbox activos, en `DEAD_LETTER`, intentos máximos y antigüedad del más viejo; filas en `notifications.notification_history` del run | SQL + `GET /admin/outbox/metrics` |
+
+**Tiempo hasta la decisión de crédito.** Se mide por SQL, no consultando la API (que hoy devuelve `null`): de `orders.created_at` a `credit_applications.created_at` (espera hasta tener solicitud) y de ahí a `credit_applications.decided_at` (evaluación). Hoy, por el defecto del id, la solicitud no se crea en el checkout sino en el barrido de recuperación del worker. El tiempo total incluye entonces `CREDIT_ORPHAN_ORDER_SECONDS` (120 s por defecto) más el intervalo del barrido (`CREDIT_RECOVERY_SWEEP_INTERVAL_MS`, 60 s; `credit-recovery.sweeper.ts:39-42`). En la sonda fue de 139.9 s. **No es la latencia de la evaluación**, y se reportan las dos partes por separado.
+
+**Configuración que se registra en cada reporte**, además del commit y el hardware:
+- `ERP_EXPORT_INTERVAL_MS`: fijado explícitamente; compose usa 180000 (3 min) por defecto (`compose.yaml:37`) y el código 1800000 (30 min). La exportación periódica genera picos de trabajo en el worker durante la corrida.
+- `CREDIT_*` (política y barridos).
+- `PAYKLIK_BASE_LATENCY_MS` y `PAYKLIK_REQUEST_TIMEOUT_MS`.
+- `JWT_ACCESS_TTL_SECONDS`.
+
+### 1.4 Clasificación de respuestas
+
+| Tipo | Respuestas | Tratamiento |
+| --- | --- | --- |
+| Éxito | 2xx esperados (`201` checkout PayKlik, `202` checkout crédito, `201` pago con `APPROVED`) | Cuenta para throughput |
+| **Rechazo válido** | `409 INSUFFICIENT_STOCK`; `400` por cliente no elegible (`INELIGIBLE`); pago `REJECTED` cuando el escenario de PayKlik lo provoca; repetición idempotente que devuelve el resultado original | No es error técnico, pero se reporta. En LOAD-01..05 el stock se dimensiona para que no haya `409` de stock: si aparece, se marca como hallazgo. Un `400 INDETERMINATE / HISTORY_UNAVAILABLE` (ERP no disponible) se cuenta aparte, como indisponibilidad de dependencia |
+| **Error técnico** | 5xx; error de red; timeout del cliente k6; `401` con token vigente; `400` de validación inesperado; `409 CART_VERSION_CONFLICT` (indica carrito compartido, es decir, un defecto del harness) | Cuenta para la tasa de errores técnicos |
+
+## 2. SLO propuestos
+
+| Métrica | Valor propuesto | Fuente | Estado |
+| --- | --- | --- | --- |
+| p95 de consulta de estado (`GET /orders/:id/status`) | < 5 s | Enunciado de Fase 2: consulta de estado de la orden "en menos de 5 segundos" | **Propuesto, por aprobar** |
+| p95 de operaciones de usuario (carrito, elegibilidad, checkout) | < 3 s | Enunciado de Fase 2, DoD arquitectural: "tiempo de respuesta < 3s" (lo da como **ejemplo**) | **Propuesto, por aprobar**; al ser un ejemplo, el equipo debe confirmarlo |
+| p95 de consulta de pagos (`GET /orders/:id/payments`) | < 1 s | Enunciado de Fase 2: consultas de intentos de cobro "en < 1 segundo" para Finanzas | **Propuesto, por aprobar** |
+| Pago con PayKlik (`POST /orders/:id/payments`) | Sin umbral propio. Condición de prueba: latencia simulada de 800 ms (`PAYKLIK_BASE_LATENCY_MS=800`) y timeout del adaptador de 5 s (`PAYKLIK_REQUEST_TIMEOUT_MS`, valor por defecto 5000) | Enunciado general: PayKlik con "latencia cercana a 800 milisegundos", hasta 5 s en alta demanda; Fase 1, RES-04 | Condición del entorno **por aprobar**; umbral de p95 **a definir por el equipo** |
+| p99 de cualquier endpoint | — | Sin fuente | **A definir por el equipo** |
+| Tasa máxima de errores técnicos | — | Sin fuente | **A definir por el equipo** |
+| Throughput objetivo (LOAD-04) y pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** |
+| Proporción crédito / tradicional (LOAD-03..05) | — | Sin fuente | **A definir por el equipo** |
+| Recuperación tras el pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** |
+| Tiempo hasta la decisión de crédito | — | Sin fuente; hoy está dominado por el barrido de recuperación (sección 1.3) | **A definir por el equipo**; no tiene sentido fijarlo mientras exista el defecto del id |
+| CPU, memoria, conexiones de BD, backlog del outbox | — | Sin fuente; SGO2-30 los registró como observación | **A definir por el equipo** |
+| Duplicados (órdenes, cobros, solicitudes) | 0 | Ticket SGO3-13: "cero duplicados" | Criterio de corrección, no SLO de rendimiento |
+
+Referencia, no umbral: en SGO2-30 (local, 23/09/2026) el p95 de checkout fue 1,290.7 ms con 25 clientes y 4,755.1 ms con 200. El simulador de PayKlik corría con latencia base de 0 ms, por lo que esa corrida no representa la latencia contractual.
+
+## 3. Verificaciones de consistencia
+
+`verify.mjs` las ejecuta por SQL al terminar cada perfil, filtrando por los datos del run (`run-id`).
+
+| # | Verificación | Verificable hoy |
+| --- | --- | --- |
+| C1 | Órdenes del run por modalidad en BD = checkouts exitosos contados por k6 (ni faltantes ni sobrantes) | Sí |
+| C2 | Ninguna orden tiene más de un pago `APPROVED` | Sí |
+| C3 | Cada orden con pago `APPROVED` está en un estado coherente con el pago; las órdenes de crédito no tienen pagos PayKlik y su estado corresponde a la decisión (C11) | Sí |
+| C4 | Stock del SKU del run: `reserved ≤ physical`, disponible ≥ 0 y `reserved = ACTIVE + CONSUMED sin despacho` (la regla de `cleanup.mjs`, igual que `ReservationsStore`) | Sí |
+| C5 | Repeticiones con la misma `Idempotency-Key` no crean una segunda orden ni un segundo cobro | Sí |
+| C6 | No quedan reservas activas del run huérfanas pasado su TTL (900 s). Incluye las de checkouts de crédito rechazados, que quedan `ACTIVE` hasta el TTL (sección 4) | Sí |
+| C7 | Sin transacciones `idle in transaction` al terminar | Sí |
+| C8 | Un job `orders.order-placed.v1` por orden del run en el outbox; registro de `DEAD_LETTER` | Sí |
+| C9 | Sin notificación visible duplicada por orden y canal | Sí, sujeto a revisar el esquema de `notifications.notification_history` al implementar |
+| C10 | Cada orden de crédito tiene exactamente una solicitud de crédito (`credit.credit_applications`, única por orden) | **Por SQL, después del barrido de recuperación.** En el checkout no se cumple por diseño: en ese instante no hay fila de solicitud (defecto del id, sección 4). Se verifica al terminar la corrida, cuando el barrido ya creó las solicitudes; las órdenes `CREDIT_PENDING` aún sin solicitud se reportan aparte |
+| C11 | Una obligación por solicitud `APPROVED` y ninguna por `REJECTED`; la orden es coherente con la decisión: `APPROVED` → `PENDING_FISCAL` o posterior (`CONFIRMED` tras la factura); `REJECTED` → `PENDING_PAYMENT` | **Sí, por SQL** (`credit_obligations` única por solicitud y por orden) |
+| C12 | La decisión se tomó con el historial real del ERP | **Sí, por SQL** (`policy_version`, `public_reason_codes` y `decision_checks` de la solicitud) **y contra el simulador ERP** (historial del cliente desde la red interna). Depende de tener clientes elegibles, es decir, del calentamiento (1.1.1) |
+
+## 4. Límites conocidos
+
+- **Pool de BD:** `database.options.ts` no configura tamaño de pool; `pg` usa 10 conexiones por proceso (≈30 entre `api`, `api-2` y `worker`). Es el cuello de botella más probable y se reportará como tal si se satura.
+- **Sin `/metrics`:** no hay endpoint de Prometheus. Las métricas del servidor salen de `pg_stat_activity`, `GET /admin/outbox/metrics` y `docker stats` (solo local).
+- **Access token de 900 s** (`JWT_ACCESS_TTL_SECONDS`): perfiles de más de 15 min deben renovar sesión (`POST /auth/refresh` o re-login) sin contarlo como parte del flujo de compra.
+- **Crédito real con defectos conocidos.** Desde develop `736a670` la elegibilidad usa la política v1 y el historial del simulador ERP, y las solicitudes y obligaciones se persisten en PostgreSQL; ya no hay fakes. Límites observados en el código y en la sonda del 12/10/2026:
+  - **Defecto del id.** El checkout calcula `customerId = user.customerId || user.id`, es decir `identity.customers.id` (`checkout.service.ts:112`), pero guarda la orden con `users.id` (`:218`). `createApplication` recibe `customers.id` (`:373-375`) y la FK de `credit_applications.customer_id` apunta a `identity.users`, así que el `INSERT` falla y el `catch {}` vacío lo oculta (`:382`). Por eso la solicitud la crea más tarde el barrido de recuperación, con `users.id`. Además, `GET .../credit-application` compara con `customers.id` (`:455`) y devuelve `null` siempre para clientes con perfil.
+  - **Reserva retenida en créditos rechazados.** El checkout reserva el carrito (`:131`) antes de evaluar la elegibilidad (`:166-186`). Un `400` por elegibilidad deja la reserva `ACTIVE` hasta su TTL (900 s), así que en perfiles con crédito hay que dimensionar el stock con ese margen.
+  - **Historial del ERP en memoria.** El simulador lo guarda en un `Map` del proceso (`erp.service.ts:57,518-554`): se pierde si el contenedor `erp` se reinicia, y entonces los clientes calentados vuelven a ser inelegibles.
+  - **El calentamiento depende de un historial auto-fabricable.** `record-sale` cuenta cada checkout como compra **y pago puntual** (`erp.service.ts:548,551`) aunque la orden nunca se pague. Si el equipo lo corrige para contar solo órdenes pagadas, el calentamiento tendrá que pagar sus órdenes.
+  - **Órdenes sin pagar retienen stock sin barrido.** Una orden `PENDING_PAYMENT` no expira: no hay barrido de órdenes en el worker. Su reserva queda `CONSUMED` y retiene `reserved` indefinidamente; solo baja lo disponible, no `physical`.
+  - **Un crédito aprobado genera trabajo adicional:** pasa a `PENDING_FISCAL`, se factura (simulador SAT), queda `CONFIRMED` (`invoice-generation.handler.ts:115-119`), se despacha (en la sonda, `physical` bajó una unidad) y entra en la exportación periódica al ERP. Todo eso suma carga de worker, `sat`, `logiexpress` y `erp` en los perfiles de crédito.
+- **`record-sale` sin timeout.** Cada checkout hace dos `fetch` al ERP que no se esperan y no tienen timeout (`checkout.service.ts:348-367`). En la sonda no añadieron latencia medible a la respuesta, pero con el ERP lento o detenido quedan peticiones pendientes en `api`. Con el ERP detenido, la elegibilidad responde `INDETERMINATE` y el crédito se rechaza con `400`.
+- **Login costoso y sin rate limiting:** argon2id (19 MiB, timeCost 2) en contenedores de 768 MB; el login se hace en la preparación, no dentro de la medición.
+- **Simulador de PayKlik:** limitado a 0.5 CPU; puede ser el cuello de botella antes que la API. Se reportará su CPU por separado.
+- **Productos de carga visibles durante la corrida:** el carrito exige `active=true` en el SKU, así que el producto de carga aparece en el catálogo mientras dura el perfil. Decisión aprobada: se desactiva al terminar con una limpieza idempotente por `run-id` ejecutada en `try/finally`, que también puede relanzarse a mano si el proceso se interrumpe.
+- **Local vs. entorno representativo:** una corrida local comparte CPU entre generador y sistema, y no se compara con una corrida cloud. Los resultados se reportan con el hardware/entorno, el commit y la configuración de límites de cada corrida.
+
+## 5. Diseño del harness compartido (SGO3-13 y SGO3-16)
+
+Un solo runner para carga y estrés: el ticket prohíbe otro runner equivalente. SGO3-16 agrega perfiles, no otro harness.
+
+### 5.1 Estructura
+
+```
+Fase3/load/
+  README.md                    # uso, variables, salvaguardas
+  run-profile.mjs              # orquesta: prepare → k6 → verify → cleanup (try/finally) → reporte
+  k6/
+    main.js                    # entrada única; PROFILE elige el perfil
+    lib/config.js              # lee el perfil JSON y las variables de entorno
+    lib/http.js                # peticiones con tags, Idempotency-Key y X-Correlation-Id
+    lib/classify.js            # error técnico vs. rechazo válido
+    lib/session.js             # renovación del token
+    lib/flows/traditional.js   # ruta PayKlik
+    lib/flows/credit.js        # ruta crédito
+    profiles/load-01.json … load-05.json
+  fixtures/
+    lib/db.mjs                 # SQL por `docker compose exec` (local) o por URL de BD (cloud)
+    prepare.mjs                # usuarios, SKU, precio y stock del run → manifest
+    verify.mjs                 # verificaciones C1..C12
+    cleanup.mjs                # --run-id, idempotente
+    sample-resources.mjs       # pg_stat_activity, outbox; docker stats solo en local
+```
+
+### 5.2 Parámetros de un perfil (JSON)
+
+| Campo | Uso |
+| --- | --- |
+| `id`, `objective` | Identificador (`load-01`, `stress-01`…) y objetivo que aparece en el reporte |
+| `executor`, `stages` / `vus` / `rate`, `duration` | Forma de carga de k6 |
+| `creditRatio` | Proporción de iteraciones de crédito (0..1) |
+| `thinkTimeMs` | Espera entre pasos |
+| `users` | Número de clientes de prueba (≥ VUs máximos) |
+| `stock` | Unidades del SKU del run (dimensionadas para no agotar, o limitadas a propósito) |
+| `payklik` | Escenario y latencia del simulador para el perfil |
+| `thresholds` | Umbrales k6; vacíos mientras los SLO no estén aprobados |
+
+La URL destino **no** va en el perfil: se pasa por variable de entorno (`TARGET_URL`).
+
+### 5.3 Salvaguardas de destino
+
+- `TARGET_URL` obligatoria; su host debe estar en `LOAD_ALLOWED_HOSTS`.
+- `LOAD_TEST_CONFIRM` debe ser igual al hostname destino (no basta `YES`).
+- Rechazo explícito de cualquier destino marcado como producción.
+- En CI, solo `workflow_dispatch` con un environment de GitHub; nunca en pull requests.
+- Todo dato creado lleva el `run-id` (emails, código y slug del SKU, `reason` de movimientos, `X-Correlation-Id`). La limpieza solo toca datos con ese `run-id`; no modifica datos ajenos.
+- k6 corre en Docker: contra un stack local en Windows el destino es `host.docker.internal:8080`; en Linux, `--network host`.
+
+### 5.4 Qué agrega Daniel (SGO3-16)
+
+- Perfiles `stress-*.json` por encima del rango normal (por ejemplo, rampas hasta el punto de quiebre con `ramping-arrival-rate`).
+- Inyección de fallas reutilizando los ganchos del harness: escenarios de PayKlik y ERP por sus endpoints de administración, y detención de una réplica (solo local).
+- Métricas de recuperación propias del estrés.
+- Cambios en `k6/lib/` o `fixtures/` se revisan por ambos para no romper los perfiles del otro.
+
+## 6. Dependencias de otros
+
+| Necesidad | De quién | Bloquea |
+| --- | --- | --- |
+| Entorno cloud representativo: URL destino, tamaño de recursos y forma de medir CPU/memoria sin `docker stats` (por ejemplo, la monitorización del proveedor) | Jhonatan (SGO3-18) | Medición final en entorno representativo |
+| Acceso a la BD del entorno (URL con usuario de permisos mínimos o túnel) **o** una forma acordada de crear fixtures en cloud (usuarios y SKU; hoy los SKU solo se crean por SQL) | Jhonatan (SGO3-18) | Preparación y limpieza en cloud |
+| Aprobación de SLO, proporción crédito/tradicional, concurrencia/tasa de LOAD-04 y pico de LOAD-05 | Equipo / PO (D3) | Declarar éxito de cualquier perfil |
+| Corrección del defecto del id en el checkout de crédito y de la reserva retenida en créditos rechazados | Daniel Estuardo Salvatierra (SGO3-9) y Edison Garcia (SGO3-3) | Que el "tiempo hasta la decisión" mida la evaluación y no el barrido; C10 en el checkout; consulta de la decisión por la API |
+| Decisión sobre `ERP_EXPORT_INTERVAL_MS` (3 o 30 min), registrada en un ADR | Equipo | Comparabilidad entre corridas |
+| Acuerdo sobre la interfaz de perfil y el formato del reporte | Daniel Chinchilla (SGO3-16) | Reutilización del harness en estrés |
