@@ -2,8 +2,9 @@
 /**
  * Ejecuta un perfil de carga de punta a punta (SGO3-13 / SGO3-16):
  *   salvaguarda → prepare.mjs → k6 en Docker → espera de decisiones de crédito
- *   (SQL) → configuración efectiva y backlog del outbox → cleanup.mjs (siempre,
- *   en finally) → resumen en runs/<run-id>/ (summary.json y summary.md).
+ *   (SQL) → verificación de consistencia C1 a C12 (lib/verify.mjs) →
+ *   configuración efectiva y backlog del outbox → cleanup.mjs (siempre, en
+ *   finally) → resumen en runs/<run-id>/ (summary.json y summary.md).
  *
  * Uso:
  *   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [--run-id <id>]
@@ -34,7 +35,7 @@
  *   - Overrides de lib/config.js para pruebas reducidas: LOAD_VUS, LOAD_DURATION,
  *     LOAD_RAMP_UP, LOAD_THINK_TIME_MS, LOAD_USERS, LOAD_THROUGHPUT_ITERATIONS, ...
  *
- * Código de salida: 0 solo si k6 y cleanup terminan en 0. Sin SLO aprobados el
+ * Código de salida: 0 solo si k6 y cleanup terminan en 0 y verify no tiene FALLAS. Sin SLO aprobados el
  * perfil no define thresholds, así que k6 solo falla por errores de ejecución.
  */
 import { spawn } from 'node:child_process';
@@ -46,7 +47,8 @@ import { applyOverrides, buildScenario, maxVus, parseProfile, plannedDurationSec
 import { assertSafeTarget, GuardError } from './fixtures/lib/guard.mjs';
 import { createDb, DbError } from './fixtures/lib/db.mjs';
 import { makeRunId, assertRunId, PlanError } from './fixtures/lib/plan.mjs';
-import { assertNoSecrets, extractManifest, ManifestError, redact, runsDir } from './fixtures/lib/manifest.mjs';
+import { assertNoSecrets, extractManifest, ManifestError, readManifest, redact, runsDir } from './fixtures/lib/manifest.mjs';
+import { runVerify, verifyText } from './lib/verify.mjs';
 import { buildSummary, summaryMarkdown } from './lib/summary.mjs';
 import { DEFAULT_DECISION_WAIT_MAX_SECONDS, planRun, planText, warmupCheckouts } from './lib/stock-plan.mjs';
 import { buildDecisionReport, decisionDetails, outboxBacklog, waitDecisions } from './lib/decisions.mjs';
@@ -148,6 +150,16 @@ function buildK6Args({ runId, runDir, k6Target, k6Image }) {
   ];
 }
 
+/**
+ * Comando de la corrida para el resumen: rutas relativas al repositorio y las
+ * variables de override (nunca secretos; solo nombres de OVERRIDE_VARS).
+ */
+function commandLine() {
+  const args = process.argv.slice(2).map((arg) => (path.isAbsolute(arg) ? path.relative(REPO_DIR, arg).split(path.sep).join('/') : arg));
+  const overrides = OVERRIDE_VARS.filter((name) => env[name]).map((name) => `${name}=${env[name]}`);
+  return [...overrides, 'node', 'Fase3/load/run-profile.mjs', ...args].join(' ');
+}
+
 /** Escribe summary.json y summary.md (aunque k6 no haya llegado a correr). */
 function writeRunSummary({ runDir, runId, profile, k6ExitCode, cleanupExitCode, meta }) {
   const exportFile = path.join(runDir, 'k6-summary.json');
@@ -168,6 +180,7 @@ function writeRunSummary({ runDir, runId, profile, k6ExitCode, cleanupExitCode, 
       k6Executor: buildScenario(profile).executor,
       plannedSeconds: plannedDurationSeconds(profile),
       commit: gitCommit(),
+      command: commandLine(),
       finishedAt: new Date().toISOString(),
       ...meta,
     },
@@ -309,6 +322,7 @@ async function main() {
   let k6ExitCode = null;
   let cleanupExitCode = null;
   let decisions = null;
+  let verification = null;
   let runtimeConfig = null;
   let outbox = null;
   try {
@@ -348,7 +362,18 @@ async function main() {
       }
     }
 
-    // 5. Configuración efectiva y backlog del outbox, antes de limpiar.
+    // 5. Verificación de consistencia (C1 a C12), con los datos aún en la base.
+    try {
+      const exportFile = path.join(runDir, 'k6-summary.json');
+      const exported = existsSync(exportFile) ? JSON.parse(readFileSync(exportFile, 'utf8')) : null;
+      verification = runVerify(db, { runId, manifest: readManifest(runId, env), exported });
+      console.log(verifyText(verification));
+    } catch (error) {
+      verification = { error: redact(error.message, secrets()) };
+      console.error(`No se pudo ejecutar la verificación: ${verification.error}`);
+    }
+
+    // 6. Configuración efectiva y backlog del outbox, antes de limpiar.
     try {
       runtimeConfig = readRuntimeConfig(env);
     } catch (error) {
@@ -360,13 +385,13 @@ async function main() {
       outbox = { error: redact(error.message, secrets()) };
     }
   } finally {
-    // 6. Limpieza siempre, incluso si prepare o k6 fallaron o hubo interrupción.
+    // 7. Limpieza siempre, incluso si prepare, k6 o verify fallaron o hubo interrupción.
     mkdirSync(runDir, { recursive: true });
     cleanupExitCode = await run(process.execPath, [path.join(LOAD_DIR, 'fixtures', 'cleanup.mjs'), '--run-id', runId], {
       logFile: path.join(runDir, 'cleanup.log'),
     });
 
-    // 7. Resumen (aunque k6 no haya llegado a correr).
+    // 8. Resumen (aunque k6 no haya llegado a correr).
     writeRunSummary({
       runDir,
       runId,
@@ -380,6 +405,7 @@ async function main() {
         k6Image,
         startedAt,
         decisions,
+        verification,
         runtimeConfig,
         outbox,
         fixtures: { mode: 'local' },
@@ -388,6 +414,11 @@ async function main() {
   }
 
   if (k6ExitCode !== 0) throw new RunError(`k6 terminó con código ${k6ExitCode}.`);
+  if (verification?.error) throw new RunError(`No se pudo ejecutar la verificación de consistencia: ${verification.error}`);
+  if (verification?.failed) {
+    const failed = verification.checks.filter((item) => item.result === 'FALLA').map((item) => item.id).join(', ');
+    throw new RunError(`Verificación de consistencia: ${verification.failed} chequeo(s) en FALLA (${failed}); ver el resumen.`);
+  }
   if (cleanupExitCode !== 0) throw new RunError(`cleanup.mjs terminó con código ${cleanupExitCode}; revisa ${path.join(runDir, 'cleanup.log')}.`);
 }
 

@@ -1,0 +1,18 @@
+{
+  "id": "load-04",
+  "objective": "Carga sostenida con la mezcla de LOAD-03, modelo abierto (tasa de llegada fija) que cruza la vida del access token",
+  "status": "por aprobar",
+  "executor": "constant-arrival-rate",
+  "rate": 120,
+  "timeUnit": "1m",
+  "duration": "30m",
+  "preAllocatedVUs": 15,
+  "maxVUs": 25,
+  "creditRatio": 0.08,
+  "creditWarmup": 2,
+  "thinkTimeMs": 1000,
+  "users": 25,
+  "quantity": 1,
+  "stock": { "throughputIterations": 3100, "contentionStock": 10 },
+  "thresholds": {}
+}

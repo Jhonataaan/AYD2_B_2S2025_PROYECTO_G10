@@ -65,6 +65,8 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
     sessionRenewals: count(exported, 'session_renewals'),
     creditIterations: count(exported, 'iterations_credit'),
     traditionalIterations: count(exported, 'iterations_traditional'),
+    // Modelos abiertos: iteraciones que k6 no pudo iniciar por falta de VUs.
+    droppedIterations: count(exported, 'dropped_iterations'),
   };
   return {
     schemaVersion: 1,
@@ -86,6 +88,7 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
       targetEnv: meta.targetEnv ?? null,
       commit: meta.commit ?? null,
       k6Image: meta.k6Image ?? null,
+      command: meta.command ?? null,
       startedAt: meta.startedAt ?? null,
       finishedAt: meta.finishedAt ?? null,
     },
@@ -93,6 +96,7 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
     fixtures: meta.fixtures ?? { mode: 'local' },
     runtimeConfig: meta.runtimeConfig ?? null,
     decisions: meta.decisions ?? null,
+    verification: meta.verification ?? null,
     outbox: meta.outbox ?? null,
     iterations: { count: iterations?.count ?? 0, perSecond: round(iterations?.rate) },
     httpRequests: { count: httpReqs?.count ?? 0, perSecond: round(httpReqs?.rate) },
@@ -104,6 +108,27 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
 }
 
 const cell = (value) => (value === null || value === undefined ? '—' : String(value));
+
+function verificationLines(summary) {
+  const verification = summary.verification;
+  if (summary.fixtures?.mode === 'external') {
+    return ['## Verificación de consistencia', '', 'No ejecutada: fixtures externos, sin acceso SQL.', ''];
+  }
+  if (!verification) return [];
+  if (verification.error) return ['## Verificación de consistencia', '', `No se pudo ejecutar: ${verification.error}`, ''];
+  const lines = [
+    `## Verificación de consistencia (C1 a C12): ${verification.failed ? `**${verification.failed} en FALLA**` : 'sin FALLAS'}`,
+    '',
+    '| Chequeo | Resultado | Qué comprueba | Detalle |',
+    '| --- | --- | --- | --- |',
+  ];
+  for (const item of verification.checks) {
+    const result = item.result === 'FALLA' ? '**FALLA**' : item.result;
+    lines.push(`| ${item.id} | ${result} | ${item.title} | ${item.detail.replaceAll('|', '/')} |`);
+  }
+  lines.push('');
+  return lines;
+}
 
 function decisionLines(decisions) {
   if (!decisions) return [];
@@ -152,10 +177,11 @@ export function summaryMarkdown(summary) {
     '',
     `- Executor: ${summary.profile.executor}${summary.profile.k6Executor !== summary.profile.executor ? ` (k6 lo ejecuta como ${summary.profile.k6Executor})` : ''}; VUs máximos: ${cell(summary.profile.maxVus)}; duración planificada: ${cell(summary.profile.plannedSeconds)} s; think time: ${summary.profile.thinkTimeMs} ms; crédito: ${summary.profile.creditRatio}.`,
     `- Overrides: ${Object.keys(summary.profile.overrides).length ? Object.entries(summary.profile.overrides).map(([k, v]) => `${k}=${v}`).join(', ') : 'ninguno'}.`,
+    `- Comando: \`${cell(summary.environment.command)}\``,
     `- Destino: ${cell(summary.environment.targetHost)} (${cell(summary.environment.targetEnv)}); commit ${cell(summary.environment.commit)}; k6 ${cell(summary.environment.k6Image)}.`,
     `- Inicio ${cell(summary.environment.startedAt)}; fin ${cell(summary.environment.finishedAt)}.`,
     `- Códigos de salida: k6 ${cell(summary.exitCodes.k6)}, cleanup ${cell(summary.exitCodes.cleanup)}.`,
-    `- Iteraciones: ${summary.iterations.count} (${cell(summary.iterations.perSecond)}/s; crédito ${summary.totals.creditIterations}, tradicional ${summary.totals.traditionalIterations}); peticiones HTTP: ${summary.httpRequests.count} (${cell(summary.httpRequests.perSecond)}/s).`,
+    `- Iteraciones: ${summary.iterations.count} (${cell(summary.iterations.perSecond)}/s; crédito ${summary.totals.creditIterations}, tradicional ${summary.totals.traditionalIterations}; descartadas por falta de VUs ${summary.totals.droppedIterations}); peticiones HTTP: ${summary.httpRequests.count} (${cell(summary.httpRequests.perSecond)}/s).`,
     '',
     '## Clasificación',
     '',
@@ -170,7 +196,7 @@ export function summaryMarkdown(summary) {
     lines.push('');
   }
   if (summary.fixtures?.mode === 'external') lines.push(`> **${summary.fixtures.note}**`, '');
-  lines.push(...decisionLines(summary.decisions), ...configLines(summary.runtimeConfig), ...outboxLines(summary.outbox));
+  lines.push(...verificationLines(summary), ...decisionLines(summary.decisions), ...configLines(summary.runtimeConfig), ...outboxLines(summary.outbox));
   lines.push(
     '## Latencia por paso (ms)',
     '',
