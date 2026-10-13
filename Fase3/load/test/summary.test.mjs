@@ -77,3 +77,15 @@ test('el resumen incluye decisiones (marcando truncado), configuración efectiva
   assert.match(markdown, /sin orders\.order-placed\.v1/);
   assert.match(markdown, /Backlog global \(estado distinto de SUCCESS\): vacío/);
 });
+
+test('en modo de fixtures externos el resumen avisa que no hay verificación por SQL', () => {
+  const summary = buildSummary({
+    profile, runId: 'abc123', exported, k6ExitCode: 0, cleanupExitCode: null,
+    meta: { fixtures: { mode: 'external', note: 'Fixtures externos (Cloud Run Job): NO son verificables en este modo' } },
+  });
+  assert.equal(summary.fixtures.mode, 'external');
+  const markdown = summaryMarkdown(summary);
+  assert.match(markdown, /Fixtures externos \(Cloud Run Job\): NO son verificables/);
+  assert.match(markdown, /cleanup —/);
+  assert.equal(buildSummary({ profile, runId: 'abc123', exported, k6ExitCode: 0, cleanupExitCode: 0 }).fixtures.mode, 'local');
+});

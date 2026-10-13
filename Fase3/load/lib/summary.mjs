@@ -90,6 +90,7 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
       finishedAt: meta.finishedAt ?? null,
     },
     exitCodes: { k6: k6ExitCode, cleanup: cleanupExitCode },
+    fixtures: meta.fixtures ?? { mode: 'local' },
     runtimeConfig: meta.runtimeConfig ?? null,
     decisions: meta.decisions ?? null,
     outbox: meta.outbox ?? null,
@@ -168,6 +169,7 @@ export function summaryMarkdown(summary) {
     for (const row of summary.reasons) lines.push(`| ${row.category} | ${row.reason} | ${row.count} |`);
     lines.push('');
   }
+  if (summary.fixtures?.mode === 'external') lines.push(`> **${summary.fixtures.note}**`, '');
   lines.push(...decisionLines(summary.decisions), ...configLines(summary.runtimeConfig), ...outboxLines(summary.outbox));
   lines.push(
     '## Latencia por paso (ms)',

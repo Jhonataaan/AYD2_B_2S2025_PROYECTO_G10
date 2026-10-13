@@ -113,6 +113,7 @@ node Fase3/load/fixtures/prepare.mjs --users <n> --throughput-iterations <n> [op
 | `--category` | `tecnologia` | Slug de la categoría existente donde se crean los productos. |
 | `--run-id` | generado | 6 a 24 caracteres `[a-z0-9]`, sin guiones. |
 | `--credit-users` | `0` | Clientes de crédito a calentar: los primeros N (0 a `--users`). Con N > 0 se crea el SKU de calentamiento. |
+| `--print-manifest` | — | Al terminar (también si falla) imprime el manifest en una línea JSON entre `=====LOAD-MANIFEST-BEGIN=====` y `=====LOAD-MANIFEST-END=====`, sin secretos (`assertNoSecrets`). En el Job de staging el manifest local se pierde con el contenedor; así se recupera de los logs. |
 | `--credit-warmup` | `2` | Checkouts sin pagar por cliente de crédito (1 a 10). La política exige 2 compras (`CREDIT_MIN_ORDER_COUNT`). |
 
 Qué crea, todo derivado del run-id:
@@ -228,6 +229,45 @@ Prueba reducida (5 VUs, 60 s):
 LOAD_VUS=5 LOAD_DURATION=60s LOAD_RAMP_UP=10s LOAD_THROUGHPUT_ITERATIONS=200 \
   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json
 ```
+
+## Staging con el Job de fixtures (`--external-fixtures`)
+
+En staging la base no es accesible desde fuera de la VPC: los fixtures los prepara y limpia el Cloud Run Job de fixtures (`fixtures/Dockerfile`, `fixtures/run-cloud.sh`, `fixtures/README-cloud.md`). `run-profile` solo ejecuta k6 y el resumen, **sin SQL**:
+
+1. **Job prepare**, con `--print-manifest`:
+
+   ```bash
+   gcloud run jobs execute <job-de-fixtures> --region=<region> --wait \
+     --args='prepare,--run-id=<id>,--users=<n>,--throughput-iterations=<n>,--print-manifest'
+   ```
+
+2. **Recuperar el manifest** del log de esa ejecución (texto plano; `--manifest` encuentra el bloque aunque las líneas tengan prefijos de tiempo o vengan en orden inverso):
+
+   ```bash
+   gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="<job-de-fixtures>"' \
+     --freshness=1h --format='value(textPayload)' > manifest-<id>.log
+   ```
+
+3. **k6** con la salvaguarda (`TARGET_URL` de staging, `LOAD_ALLOWED_HOSTS`, `LOAD_TEST_CONFIRM`, `LOAD_TARGET_ENV=staging`) y `LOAD_CLIENT_PASSWORD` por entorno:
+
+   ```bash
+   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json \
+     --external-fixtures --manifest manifest-<id>.log
+   ```
+
+   No hay prepare, cleanup, espera de decisiones, configuración efectiva ni backlog del outbox: el resumen lo marca como **no verificable por SQL**.
+
+4. **Job cleanup**, siempre, también si k6 falla (run-profile lo recuerda al terminar):
+
+   ```bash
+   gcloud run jobs execute <job-de-fixtures> --region=<region> --wait --args='cleanup,--run-id=<id>'
+   ```
+
+**Límites actuales del Job** (según `fixtures/Dockerfile`, `run-cloud.sh` y `setup-db.sql` de develop):
+
+- La imagen copia `Fase3/load/fixtures` del commit con que se construyó. **Para usar `--print-manifest` y el calentamiento de crédito hay que reconstruir y redesplegar el Job** con esta versión; la del commit que lo introdujo no tiene `--credit-users`, `--credit-warmup` ni `--print-manifest`.
+- **Perfiles con crédito en staging no son posibles todavía:** el calentamiento necesita `LOAD_CLIENT_PASSWORD` (el Job no la recibe) y leer `integration.outbox_jobs`, y `setup-db.sql` no concede `USAGE` sobre el esquema `integration` ni `SELECT` sobre esa tabla. Hacen falta las dos cosas en el Job (SGO3-18).
+- El manifest se escribe en `/app/runs` dentro del contenedor y se pierde al terminar: sin `--print-manifest` solo queda `cleanup --run-id`, que no lo necesita.
 
 ## Ejemplo de ejecución local
 
