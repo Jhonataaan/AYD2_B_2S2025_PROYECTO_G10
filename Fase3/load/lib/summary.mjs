@@ -63,6 +63,8 @@ export function buildSummary({ profile, runId, exported, k6ExitCode, cleanupExit
     dependencyUnavailable: count(exported, 'dependency_unavailable'),
     purchaseStepsOk: count(exported, 'purchase_steps_ok'),
     sessionRenewals: count(exported, 'session_renewals'),
+    creditIterations: count(exported, 'iterations_credit'),
+    traditionalIterations: count(exported, 'iterations_traditional'),
   };
   return {
     schemaVersion: 1,
@@ -110,7 +112,7 @@ export function summaryMarkdown(summary) {
     `- Destino: ${cell(summary.environment.targetHost)} (${cell(summary.environment.targetEnv)}); commit ${cell(summary.environment.commit)}; k6 ${cell(summary.environment.k6Image)}.`,
     `- Inicio ${cell(summary.environment.startedAt)}; fin ${cell(summary.environment.finishedAt)}.`,
     `- Códigos de salida: k6 ${cell(summary.exitCodes.k6)}, cleanup ${cell(summary.exitCodes.cleanup)}.`,
-    `- Iteraciones: ${summary.iterations.count} (${cell(summary.iterations.perSecond)}/s); peticiones HTTP: ${summary.httpRequests.count} (${cell(summary.httpRequests.perSecond)}/s).`,
+    `- Iteraciones: ${summary.iterations.count} (${cell(summary.iterations.perSecond)}/s; crédito ${summary.totals.creditIterations}, tradicional ${summary.totals.traditionalIterations}); peticiones HTTP: ${summary.httpRequests.count} (${cell(summary.httpRequests.perSecond)}/s).`,
     '',
     '## Clasificación',
     '',

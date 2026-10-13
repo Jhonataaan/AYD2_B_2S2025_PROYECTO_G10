@@ -2,7 +2,7 @@
 
 Harness común para las pruebas de carga (SGO3-13, LOAD-01..05) y de estrés (SGO3-16). El contrato de perfiles, métricas y SLO está en [`Fase3/docs/carga-contrato-y-perfiles.md`](../docs/carga-contrato-y-perfiles.md).
 
-Estado actual: fixtures (con calentamiento de clientes de crédito), núcleo k6 con la ruta tradicional (PayKlik), `run-profile.mjs` (con `--dry-run`) y el perfil LOAD-01. La ruta de crédito en k6 y LOAD-02..05 se agregan después.
+Estado actual: fixtures (con calentamiento de clientes de crédito), núcleo k6 con las rutas tradicional (PayKlik) y de crédito a 30 días, `run-profile.mjs` (con `--dry-run`) y los perfiles LOAD-01 y LOAD-02. La espera de las decisiones de crédito, `verify.mjs` y LOAD-03..05 se agregan después.
 
 **Pendiente (SGO3-16):** el campo `payklik` del perfil (escenario y latencia del simulador por perfil, contrato §5.2) no está implementado; los perfiles usan el simulador tal como esté configurado. Queda para los perfiles de estrés.
 
@@ -30,6 +30,8 @@ Fase3/load/
     lib/config.js            # perfil JSON y overrides LOAD_*
     lib/run-data.js          # datos del manifest y cuerpos de las peticiones
     lib/flows/traditional.js # ruta PayKlik
+    lib/flows/credit.js      # ruta de crédito a 30 días (termina en el 202)
+    lib/mix.js               # elección determinista de la ruta por iteración
     lib/http.js              # peticiones, llaves de idempotencia y métricas
     lib/classify.js          # error técnico vs. rechazo válido vs. dependencia
     lib/session.js, jwt.js   # sesiones y renovación del token
@@ -186,6 +188,7 @@ node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [-
 | `LOAD_K6_TARGET_URL` | `TARGET_URL` con `localhost`/`127.0.0.1` → `host.docker.internal` | URL de la API vista desde el contenedor de k6. |
 | `LOAD_K6_IMAGE` | `grafana/k6:0.54.0` | Imagen de k6. |
 | `LOAD_HTTP_TIMEOUT` | `30s` | Timeout por petición. |
+| `LOAD_MIX_SEED` | run-id | Semilla de la mezcla crédito/tradicional. Con la misma semilla, dos corridas del mismo perfil siguen la misma secuencia de rutas por VU e iteración. |
 | `LOAD_VUS`, `LOAD_DURATION`, `LOAD_RAMP_UP`, `LOAD_THINK_TIME_MS`, `LOAD_USERS`, `LOAD_THROUGHPUT_ITERATIONS`, … | — | Overrides para pruebas reducidas (`k6/lib/config.js`). Quedan registrados en el resumen. |
 
 El código de salida es 0 solo si k6 y `cleanup` terminan en 0. Los perfiles no tienen thresholds mientras no haya SLO aprobados: el resumen presenta cifras y no declara éxito. Las submétricas por motivo (`valid_rejections{reason:...}`) son de observación (`count>=0`) y nunca fallan.
@@ -195,6 +198,13 @@ El código de salida es 0 solo si k6 y `cleanup` terminan en 0. Los perfiles no 
 | Perfil | Ruta | Forma de carga | Comando |
 | --- | --- | --- | --- |
 | LOAD-01 | Tradicional (PayKlik) | 25 VUs, rampa 1 min + 10 min (`constant-vus` con rampa; k6 lo ejecuta como `ramping-vus`) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json` |
+| LOAD-02 | Crédito a 30 días (clientes elegibles) | Igual que LOAD-01; stock para 4400 iteraciones (la ruta tiene 3 pausas y hace más iteraciones) | `node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-02.json` |
+
+### Ruta de crédito y mezcla
+
+- **Ruta de crédito** (`k6/lib/flows/credit.js`): limpiar carrito → producto → agregar → `POST /checkouts` con `CREDIT_30_DAYS`. Es correcta solo con **202 y la orden en `CREDIT_PENDING`**; un 400 de no elegible es rechazo válido (`credit_ineligible`); un 400 de evaluación no disponible es dependencia (`credit_indeterminate`); cualquier otra respuesta es error técnico. La iteración termina en el 202: la decisión **no** se consulta por la API (`GET .../credit-application` devuelve `null` por el defecto del id del checkout) y se mide por SQL.
+- **Elegibilidad antes de medir:** con `creditRatio > 0`, `setup()` verifica con `GET /checkouts/credit-eligibility` que todos los clientes sigan siendo `ELIGIBLE` (agrega una unidad al carrito y lo vacía). Si alguno no lo es, k6 termina sin medir: el historial del simulador ERP vive en memoria y, si se reinició, hay que repetir `prepare`. También falla si la corrida no calentó a todos los clientes.
+- **Mezcla determinista** (`k6/lib/mix.js`): la ruta de cada iteración es `FNV-1a + fmix32` de (semilla, VU, iteración), sin `Math.random`. `creditRatio` 0 y 1 son exactos; en valores intermedios la proporción converge. El resumen reporta `iterations_credit` e `iterations_traditional`.
 
 Plan sin crear nada (usuarios, stock de cada SKU, duración aproximada y avisos):
 

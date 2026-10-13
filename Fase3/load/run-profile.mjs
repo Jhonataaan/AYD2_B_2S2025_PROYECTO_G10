@@ -45,7 +45,7 @@ const REPO_DIR = path.resolve(LOAD_DIR, '..', '..');
 const DEFAULT_K6_IMAGE = 'grafana/k6:0.54.0';
 const OVERRIDE_VARS = [
   'LOAD_VUS', 'LOAD_DURATION', 'LOAD_RAMP_UP', 'LOAD_THINK_TIME_MS', 'LOAD_RATE', 'LOAD_MAX_VUS',
-  'LOAD_PRE_ALLOCATED_VUS', 'LOAD_USERS', 'LOAD_CREDIT_RATIO', 'LOAD_THROUGHPUT_ITERATIONS',
+  'LOAD_PRE_ALLOCATED_VUS', 'LOAD_USERS', 'LOAD_CREDIT_RATIO', 'LOAD_THROUGHPUT_ITERATIONS', 'LOAD_MIX_SEED',
 ];
 const env = process.env;
 
@@ -200,6 +200,7 @@ async function main() {
       '-e', 'LOAD_CLIENT_PASSWORD',
       ...(env.LOAD_HTTP_TIMEOUT ? ['-e', 'LOAD_HTTP_TIMEOUT'] : []),
       ...(env.LOAD_TOKEN_RENEW_MARGIN_S ? ['-e', 'LOAD_TOKEN_RENEW_MARGIN_S'] : []),
+      ...(env.LOAD_MIX_SEED ? ['-e', 'LOAD_MIX_SEED'] : []),
       k6Image, 'run', '--quiet', '/k6/main.js',
     ];
     k6ExitCode = await run('docker', k6Args, { logFile: path.join(runDir, 'k6.log') });

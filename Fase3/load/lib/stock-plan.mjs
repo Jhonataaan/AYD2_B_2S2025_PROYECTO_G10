@@ -105,7 +105,7 @@ export function planRun(profile) {
   if (creditUsers > 0) {
     notes.push(`Crédito: los rechazos retienen su reserva ACTIVE hasta el TTL (${RESERVATION_TTL_SECONDS} s); los aprobados y pendientes la dejan CONSUMED. Ya cuentan en la cota.`);
     notes.push(`Calentamiento: ${creditUsers} × ${checkouts} órdenes sin pagar retienen ${creditUsers * checkouts * quantity} de sus ${stock.warmup} unidades del SKU warmup (CONSUMED, sin barrido). Depende del historial auto-fabricable del ERP.`);
-    notes.push(`Las decisiones de crédito llegan ~${CREDIT_DECISION_WAIT_SECONDS} s después de cada orden (barrido de recuperación): run-profile las espera antes de verificar.`);
+    notes.push(`Las decisiones de crédito llegan ~${CREDIT_DECISION_WAIT_SECONDS} s después de cada orden (barrido de recuperación): hay que esperarlas antes de verificar y de limpiar.`);
   }
   if (plannedSeconds > JWT_ACCESS_TTL_SECONDS) {
     notes.push(`La corrida supera la vida del access token (${JWT_ACCESS_TTL_SECONDS} s): habrá renovaciones de sesión (no cuentan en la compra).`);
