@@ -6,6 +6,12 @@
  *
  * Uso:
  *   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json [--run-id <id>]
+ *   node Fase3/load/run-profile.mjs --profile <perfil.json> --dry-run
+ *
+ * --dry-run imprime el plan (usuarios, stock de cada SKU, duración aproximada y
+ * avisos; lib/stock-plan.mjs) sin crear nada y sin necesitar la salvaguarda.
+ * Con creditRatio > 0, prepare calienta a todos los clientes (--credit-users)
+ * con creditWarmup checkouts sin pagar (2 por defecto).
  *
  * Variables:
  *   - Salvaguarda (antes de crear nada): TARGET_URL, LOAD_ALLOWED_HOSTS,
@@ -32,6 +38,7 @@ import { createDb, DbError } from './fixtures/lib/db.mjs';
 import { makeRunId, assertRunId, PlanError } from './fixtures/lib/plan.mjs';
 import { redact, runsDir } from './fixtures/lib/manifest.mjs';
 import { buildSummary, summaryMarkdown } from './lib/summary.mjs';
+import { planRun, planText, warmupCheckouts } from './lib/stock-plan.mjs';
 
 const LOAD_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(LOAD_DIR, '..', '..');
@@ -119,10 +126,10 @@ function gitCommit() {
 async function main() {
   const { values } = parseArgs({
     args: process.argv.slice(2),
-    options: { profile: { type: 'string' }, 'run-id': { type: 'string' } },
+    options: { profile: { type: 'string' }, 'run-id': { type: 'string' }, 'dry-run': { type: 'boolean' } },
     strict: true,
   });
-  if (!values.profile) throw new RunError('Uso: node Fase3/load/run-profile.mjs --profile <perfil.json> [--run-id <id>]');
+  if (!values.profile) throw new RunError('Uso: node Fase3/load/run-profile.mjs --profile <perfil.json> [--run-id <id>] [--dry-run]');
 
   // 1. Perfil y salvaguarda: si algo falla aquí no se crea ningún dato.
   const profile = applyOverrides(parseProfile(readFileSync(path.resolve(values.profile), 'utf8')), env);
@@ -130,6 +137,12 @@ async function main() {
   if (!Number.isInteger(iterations) || iterations < 1) {
     throw new RunError(`El perfil ${profile.id} necesita stock.throughputIterations (entero positivo) para dimensionar el stock.`);
   }
+  const plan = planRun(profile);
+  if (values['dry-run']) {
+    console.log(planText(plan));
+    return;
+  }
+  for (const warning of plan.warnings) console.warn(`AVISO: ${warning}`);
   const db = createDb(env);
   const target = assertSafeTarget(env, { extraHosts: db.dbHost ? [db.dbHost] : [] });
   for (const name of ['LOAD_STOCK_PASSWORD', 'LOAD_CLIENT_PASSWORD']) {
@@ -164,6 +177,9 @@ async function main() {
       '--quantity', String(profile.quantity),
     ];
     if (profile.stock?.contentionStock) prepareArgs.push('--contention-stock', String(profile.stock.contentionStock));
+    if (plan.creditUsers > 0) {
+      prepareArgs.push('--credit-users', String(plan.creditUsers), '--credit-warmup', String(warmupCheckouts(profile)));
+    }
     const prepareCode = await run(process.execPath, prepareArgs);
     if (prepareCode !== 0) throw new RunError(`prepare.mjs terminó con código ${prepareCode}; no se ejecuta k6.`);
     if (interrupted) throw new RunError('Interrumpido antes de k6.');
@@ -200,8 +216,7 @@ async function main() {
     if (exported) {
       // Segunda barrera: el export nunca debe conservar setup_data ni tokens.
       delete exported.setup_data;
-      writeFileSync(exportFile, redact(`${JSON.stringify(exported, null, 2)}
-`, secrets()));
+      writeFileSync(exportFile, redact(`${JSON.stringify(exported, null, 2)}\n`, secrets()));
     }
     const summary = buildSummary({
       profile,
