@@ -49,8 +49,8 @@ directo ni la contraseña de la base.
   en sus commits. Tiene `run.invoker` únicamente sobre el Job de fixtures,
   además de lectura de Cloud Run y Logging para comprobar ejecuciones. No tiene
   acceso a secretos ni acceso SQL directo.
-- Ventana autorizada para las corridas de Fase 3: **13 de octubre de 2026,
-  08:00–22:00, hora de Guatemala**, siempre que no haya un despliegue en curso.
+- Las corridas pueden ejecutarse cuando el equipo lo necesite, siempre que no
+  haya un despliegue en curso. El permiso IAM no tiene restricción horaria.
 - Solo una corrida de carga a la vez. `prepare` y `cleanup` tienen un timeout
   máximo de 10 minutos, una tarea, 1 CPU, 512 MiB y cero reintentos automáticos.
 - Se creó el presupuesto mensual `SGO Fase3 staging USD 10`, filtrado al
