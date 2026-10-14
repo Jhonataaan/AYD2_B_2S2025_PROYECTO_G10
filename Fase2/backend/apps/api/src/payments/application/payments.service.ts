@@ -108,7 +108,14 @@ export class PaymentsService implements PaymentUseCases {
       );
     }
     const active = await this.repository.findActiveByOrderId(order.id);
-    if (active) throw this.activePaymentConflict(active.status);
+    if (active) {
+      // Doble envío simultáneo: la búsqueda por llave pudo leer antes de que el
+      // primero confirmara. Si el pago activo es de esta llave, es su replay.
+      if (active.idempotencyKey === idempotencyKey) {
+        return this.replay(active, order, fingerprint, user, context);
+      }
+      throw this.activePaymentConflict(active.status);
+    }
 
     const paymentId = randomUUID();
     let created: Awaited<
@@ -140,6 +147,11 @@ export class PaymentsService implements PaymentUseCases {
           return this.replay(winner, order, fingerprint, user, context);
       }
       if (error instanceof ActivePaymentExistsError) {
+        // El ganador pudo confirmar entre la búsqueda y la inserción.
+        const winner =
+          await this.repository.findByIdempotencyKey(idempotencyKey);
+        if (winner)
+          return this.replay(winner, order, fingerprint, user, context);
         throw new ConflictException(ACTIVE_PAYMENT_MESSAGES.PENDING);
       }
       throw error;

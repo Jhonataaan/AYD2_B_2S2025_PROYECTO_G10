@@ -31,6 +31,11 @@ export interface CreditApplicationRecord {
   createdAt: Date;
   decidedAt: Date | null;
   dueAt: Date | null;
+  /**
+   * Clave del cliente en el ERP: identity.customers.id si tiene perfil, si no
+   * users.id (como en las ventas y pagos al ERP). Solo la carga findById.
+   */
+  erpCustomerId?: string;
 }
 
 export interface NewCreditApplicationInput {
@@ -78,6 +83,7 @@ interface ApplicationRow {
   created_at: Date;
   decided_at: Date | null;
   due_at: Date | null;
+  erp_customer_id?: string;
 }
 
 /**
@@ -94,7 +100,10 @@ export class CreditStore {
 
   async findById(applicationId: string): Promise<CreditApplicationRecord | null> {
     const rows: ApplicationRow[] = await this.dataSource.query(
-      `SELECT * FROM "credit"."credit_applications" WHERE "id" = $1`,
+      `SELECT a.*, coalesce(c."id", a."customer_id")::text AS "erp_customer_id"
+         FROM "credit"."credit_applications" a
+         LEFT JOIN "identity"."customers" c ON c."user_id" = a."customer_id"
+        WHERE a."id" = $1`,
       [applicationId],
     );
     return rows[0] ? mapApplication(rows[0]) : null;
@@ -439,5 +448,6 @@ function mapApplication(row: ApplicationRow): CreditApplicationRecord {
     createdAt: row.created_at,
     decidedAt: row.decided_at,
     dueAt: row.due_at,
+    ...(row.erp_customer_id ? { erpCustomerId: row.erp_customer_id } : {}),
   };
 }

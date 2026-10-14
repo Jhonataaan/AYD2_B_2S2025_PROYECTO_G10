@@ -1,6 +1,5 @@
 # Reporte de Pruebas de Estrés, Límites y Recuperación — SGO3-16 (QA5)
 
-* **Ticket / Orden**: SGO3-16 / Orden 14/15
 * **Trazabilidad**: QA5, RF1, RF2, RF3, AR1
 * **Fecha de Ejecución**: 2026-10-11
 * **Entorno de Prueba**: Docker Compose real (`Nginx :8080`, 2 réplicas API NestJS, PostgreSQL 16, Worker y simuladores en host aislado).

@@ -23,26 +23,26 @@ module.exports = {
     name: 'Agente Atención',
     role: 'CALL_CENTER',
   },
-  // Cliente elegible para Crédito Propio (4 compras pagadas)
+  // Cliente elegible para Crédito Propio (4 compras pagadas en ERP)
   CUSTOMER_ELIGIBLE: {
-    email: 'cliente@megastore.com',
+    email: 'qa-elegible@megastore.com',
     password: '123456',
-    name: 'Cliente Semilla',
-    id: '5d125bae-612f-443e-9f05-0552823f5904',
+    name: 'Cliente QA Elegible',
+    id: '11111111-1111-4111-8111-111111111111',
   },
-  // Cliente no elegible por historial insuficiente (0 compras previas)
+  // Cliente no elegible por historial insuficiente (0 compras previas en ERP)
   CUSTOMER_NO_HISTORY: {
-    email: 'j@prueba.com',
+    email: 'qa-sin-historial@megastore.com',
     password: '123456',
-    name: 'Juan Sin Historial',
-    id: '5ddade16-0905-4124-951b-9b1baf69053c',
+    name: 'Cliente QA Sin Historial',
+    id: '22222222-2222-4222-8222-222222222222',
   },
   // Cliente rechazado por mora/deuda activa (POLICY_CRITERIA_NOT_MET)
   CUSTOMER_RISKY: {
-    email: 'moroso@megastore.com',
+    email: 'qa-moroso@megastore.com',
     password: '123456',
-    name: 'Cliente Moroso',
-    id: '25d08bcb-f133-47b4-a110-140bcf808426',
+    name: 'Cliente QA Moroso',
+    id: '33333333-3333-4333-8333-333333333333',
   },
   // Administrador para manipulación de escenarios en simuladores
   ADMIN: {

@@ -22,6 +22,8 @@ export interface ErpHistorySnapshot {
   totalAmountMinor: number;
   currency: string;
   paidCount: number;
+  /** Ventas sin pago cuya fecha de vencimiento (venta + plazo) ya pasó. */
+  overdueUnpaidCount: number;
   periodFrom: string;
   periodTo: string;
 }
@@ -102,22 +104,26 @@ export class ErpHistoryStore implements OnModuleDestroy {
     throw new ErpSaleNotFoundError('La venta de la orden aún no está registrada');
   }
 
-  async getHistory(customerId: string): Promise<ErpHistorySnapshot | null> {
+  async getHistory(customerId: string, creditTermDays: number): Promise<ErpHistorySnapshot | null> {
     const result = await this.pool.query<{
       order_count: string; total_amount_minor: string; currency: string; currencies: string;
-      paid_count: string; period_from: Date; period_to: Date;
+      paid_count: string; overdue_unpaid_count: string; period_from: Date; period_to: Date;
     }>(
       `SELECT COUNT(*)::text AS order_count,
               SUM(s.amount_minor)::text AS total_amount_minor,
               MIN(s.currency) AS currency,
               COUNT(DISTINCT s.currency)::text AS currencies,
               COUNT(p.order_id)::text AS paid_count,
+              COUNT(*) FILTER (
+                WHERE p.order_id IS NULL
+                  AND s.occurred_at + make_interval(days => $2::int) < now()
+              )::text AS overdue_unpaid_count,
               MIN(s.occurred_at) AS period_from,
               MAX(GREATEST(s.occurred_at, COALESCE(p.paid_at, s.occurred_at))) AS period_to
        FROM erp_simulator.customer_sales s
        LEFT JOIN erp_simulator.customer_payments p ON p.order_id = s.order_id
        WHERE s.customer_id = $1`,
-      [customerId],
+      [customerId, creditTermDays],
     );
     const row = result.rows[0];
     if (!row || row.order_count === '0') return null;
@@ -127,6 +133,7 @@ export class ErpHistoryStore implements OnModuleDestroy {
     return {
       orderCount: Number(row.order_count), totalAmountMinor,
       currency: row.currency, paidCount: Number(row.paid_count),
+      overdueUnpaidCount: Number(row.overdue_unpaid_count),
       periodFrom: row.period_from.toISOString(), periodTo: row.period_to.toISOString(),
     };
   }

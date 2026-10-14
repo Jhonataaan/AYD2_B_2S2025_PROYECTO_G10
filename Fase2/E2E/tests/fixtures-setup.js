@@ -77,123 +77,117 @@ async function resetErp() {
 
 /**
  * Sincroniza y asegura el estado de la base de datos para todas las pruebas E2E.
- * Mantiene a cliente@megastore.com con 4 compras pagadas y 0 deudas impagas,
- * y a moroso@megastore.com con 4 compras y 1 deuda impaga.
+ * Asegura usuarios dedicados con perfiles en identity.users e identity.customers:
+ * - qa-elegible@megastore.com: 4 compras pagadas en ERP simulator.
+ * - qa-sin-historial@megastore.com: 0 compras en ERP simulator.
+ * - qa-moroso@megastore.com: 4 compras, 3 pagadas, 1 impaga en ERP simulator.
+ * Y asegura stock disponible en inventario para que las pruebas no fallen por stock agotado.
  */
 function ensureFixturesState() {
   const sql = `
-    -- 1. Asegurar usuarios requeridos para los escenarios E2E si no existen en la BD local
+    -- 1. Asegurar usuarios dedicados e independientes para pruebas E2E de Crédito
     DO $$
     DECLARE
-      v_hash TEXT;
-      v_user_id UUID;
+      v_hash TEXT := '$argon2id$v=19$m=19456,p=1,t=2$gfeyJtrGKzwPjq12bC2cJg$X1NoJD7woKat2FfWj/xFRKSZ1NYVJ1m/BQFm/htj72g';
     BEGIN
-      SELECT password_hash INTO v_hash FROM identity.users WHERE email = 'cliente@megastore.com' LIMIT 1;
-      IF v_hash IS NULL THEN
-        v_hash := '$argon2id$v=19$m=19456,p=1,t=2$gfeyJtrGKzwPjq12bC2cJg$X1NoJD7woKat2FfWj/xFRKSZ1NYVJ1m/BQFm/htj72g';
-      END IF;
+      -- Si existían usuarios antiguos con estos correos pero diferente ID, renombrar para evitar colisión de unique constraint
+      UPDATE identity.users 
+      SET email = concat('old_', floor(random()*100000)::text, '_', email),
+          identifier = concat('old_', floor(random()*100000)::text, '_', identifier)
+      WHERE email IN ('qa-elegible@megastore.com', 'qa-sin-historial@megastore.com', 'qa-moroso@megastore.com')
+        AND id NOT IN ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333');
 
-      -- Usuario sin historial de compras previo (E2E-02)
-      IF NOT EXISTS (SELECT 1 FROM identity.users WHERE email = 'j@prueba.com') THEN
-        INSERT INTO identity.users (email, identifier, password_hash, full_name, channel)
-        VALUES ('j@prueba.com', '202010991', v_hash, 'Juan Sin Historial', 'WEB')
-        RETURNING id INTO v_user_id;
+      -- Insertar o actualizar los 3 usuarios E2E con IDs fijos deterministas
+      INSERT INTO identity.users (id, email, identifier, password_hash, full_name, channel)
+      VALUES
+        ('11111111-1111-4111-8111-111111111111', 'qa-elegible@megastore.com', 'qa-elegible-01', v_hash, 'Cliente QA Elegible', 'WEB'),
+        ('22222222-2222-4222-8222-222222222222', 'qa-sin-historial@megastore.com', 'qa-sin-hist-01', v_hash, 'Cliente QA Sin Historial', 'WEB'),
+        ('33333333-3333-4333-8333-333333333333', 'qa-moroso@megastore.com', 'qa-moroso-01', v_hash, 'Cliente QA Moroso', 'WEB')
+      ON CONFLICT (id) DO UPDATE SET
+        email = EXCLUDED.email,
+        identifier = EXCLUDED.identifier,
+        password_hash = EXCLUDED.password_hash,
+        full_name = EXCLUDED.full_name;
 
-        INSERT INTO identity.user_roles (user_id, role_id) VALUES (v_user_id, 'CLIENT') ON CONFLICT DO NOTHING;
-        INSERT INTO identity.customers (user_id, nit, cui, phone, address)
-        VALUES (v_user_id, 'CF', '2987654320991', '+502 4444-5566', 'Ciudad de Guatemala')
-        ON CONFLICT DO NOTHING;
-      END IF;
+      -- Asignar rol CLIENT
+      INSERT INTO identity.user_roles (user_id, role_id)
+      VALUES
+        ('11111111-1111-4111-8111-111111111111', 'CLIENT'),
+        ('22222222-2222-4222-8222-222222222222', 'CLIENT'),
+        ('33333333-3333-4333-8333-333333333333', 'CLIENT')
+      ON CONFLICT DO NOTHING;
 
-      -- Usuario con historial moroso / impago (E2E-03)
-      IF NOT EXISTS (SELECT 1 FROM identity.users WHERE email = 'moroso@megastore.com') THEN
-        INSERT INTO identity.users (email, identifier, password_hash, full_name, channel)
-        VALUES ('moroso@megastore.com', '202010992', v_hash, 'Cliente Moroso', 'WEB')
-        RETURNING id INTO v_user_id;
+      -- Eliminar perfiles de clientes previos si existían con otro ID para estos usuarios
+      DELETE FROM identity.customers WHERE user_id IN (
+        '11111111-1111-4111-8111-111111111111',
+        '22222222-2222-4222-8222-222222222222',
+        '33333333-3333-4333-8333-333333333333'
+      );
 
-        INSERT INTO identity.user_roles (user_id, role_id) VALUES (v_user_id, 'CLIENT') ON CONFLICT DO NOTHING;
-        INSERT INTO identity.customers (user_id, nit, cui, phone, address)
-        VALUES (v_user_id, 'CF', '2987654320992', '+502 3333-2211', 'Ciudad de Guatemala')
-        ON CONFLICT DO NOTHING;
-      END IF;
+      -- Recrear perfiles de cliente en identity.customers
+      INSERT INTO identity.customers (id, user_id, nit, cui, phone, address)
+      VALUES
+        ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111', 'CF', '1111222230101', '+502 5555-1234', 'Avenida Las Américas 12-34 Zona 14'),
+        ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222', 'CF', '2222333340101', '+502 4444-5566', 'Calzada Roosevelt 22-00 Zona 11'),
+        ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', '33333333-3333-4333-8333-333333333333', 'CF', '3333444450101', '+502 3333-2211', '7ma Avenida 10-20 Zona 9');
     END $$;
 
     -- 2. Limpiar carritos previos
     DELETE FROM cart.cart_items;
     DELETE FROM cart.carts;
 
-    -- 3. Limpiar ventas y pagos previos (pagos primero para respetar foreign key fk_erp_simulator_payment_sale)
+    -- 3. Limpiar ventas y pagos previos del simulador ERP (pagos primero por FK)
     DELETE FROM erp_simulator.customer_payments;
     DELETE FROM erp_simulator.customer_sales;
 
-    -- 4. Asegurar 4 compras pagadas a tiempo para cliente@megastore.com (resolviendo dinámicamente su UUID real)
+    -- 4. Sembrar compras para el cliente elegible tanto en customerId como en userId: 4 compras pagadas
     INSERT INTO erp_simulator.customer_sales (order_id, customer_id, idempotency_key, amount_minor, currency, occurred_at)
-    SELECT
-      v.order_id,
-      u.id,
-      v.idem_key,
-      100000,
-      'GTQ',
-      v.occurred_at
-    FROM identity.users u
-    CROSS JOIN (
-      VALUES 
-        ('ord-seed-01', 'idem-seed-01', NOW() - INTERVAL '25 days'),
-        ('ord-seed-02', 'idem-seed-02', NOW() - INTERVAL '20 days'),
-        ('ord-seed-03', 'idem-seed-03', NOW() - INTERVAL '15 days'),
-        ('ord-seed-04', 'idem-seed-04', NOW() - INTERVAL '10 days')
-    ) AS v(order_id, idem_key, occurred_at)
-    WHERE u.email = 'cliente@megastore.com';
+    VALUES
+      ('ord-qa-c-01', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'idem-qa-c-01', 100000, 'GTQ', NOW() - INTERVAL '25 days'),
+      ('ord-qa-c-02', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'idem-qa-c-02', 100000, 'GTQ', NOW() - INTERVAL '20 days'),
+      ('ord-qa-c-03', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'idem-qa-c-03', 100000, 'GTQ', NOW() - INTERVAL '15 days'),
+      ('ord-qa-c-04', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'idem-qa-c-04', 100000, 'GTQ', NOW() - INTERVAL '10 days'),
+      ('ord-qa-u-01', '11111111-1111-4111-8111-111111111111', 'idem-qa-u-01', 100000, 'GTQ', NOW() - INTERVAL '25 days'),
+      ('ord-qa-u-02', '11111111-1111-4111-8111-111111111111', 'idem-qa-u-02', 100000, 'GTQ', NOW() - INTERVAL '20 days'),
+      ('ord-qa-u-03', '11111111-1111-4111-8111-111111111111', 'idem-qa-u-03', 100000, 'GTQ', NOW() - INTERVAL '15 days'),
+      ('ord-qa-u-04', '11111111-1111-4111-8111-111111111111', 'idem-qa-u-04', 100000, 'GTQ', NOW() - INTERVAL '10 days');
 
     INSERT INTO erp_simulator.customer_payments (order_id, customer_id, idempotency_key, paid_at)
-    SELECT
-      v.order_id,
-      u.id,
-      v.idem_key,
-      v.paid_at
-    FROM identity.users u
-    CROSS JOIN (
-      VALUES 
-        ('ord-seed-01', 'pay-seed-01', NOW() - INTERVAL '24 days'),
-        ('ord-seed-02', 'pay-seed-02', NOW() - INTERVAL '19 days'),
-        ('ord-seed-03', 'pay-seed-03', NOW() - INTERVAL '14 days'),
-        ('ord-seed-04', 'pay-seed-04', NOW() - INTERVAL '9 days')
-    ) AS v(order_id, idem_key, paid_at)
-    WHERE u.email = 'cliente@megastore.com';
+    VALUES
+      ('ord-qa-c-01', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'pay-qa-c-01', NOW() - INTERVAL '24 days'),
+      ('ord-qa-c-02', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'pay-qa-c-02', NOW() - INTERVAL '19 days'),
+      ('ord-qa-c-03', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'pay-qa-c-03', NOW() - INTERVAL '14 days'),
+      ('ord-qa-c-04', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'pay-qa-c-04', NOW() - INTERVAL '9 days'),
+      ('ord-qa-u-01', '11111111-1111-4111-8111-111111111111', 'pay-qa-u-01', NOW() - INTERVAL '24 days'),
+      ('ord-qa-u-02', '11111111-1111-4111-8111-111111111111', 'pay-qa-u-02', NOW() - INTERVAL '19 days'),
+      ('ord-qa-u-03', '11111111-1111-4111-8111-111111111111', 'pay-qa-u-03', NOW() - INTERVAL '14 days'),
+      ('ord-qa-u-04', '11111111-1111-4111-8111-111111111111', 'pay-qa-u-04', NOW() - INTERVAL '9 days');
 
-    -- 5. Asegurar cliente moroso con 4 compras y 1 impaga (resolviendo dinámicamente su UUID real)
+    -- 5. Sembrar compras para el cliente moroso (ambos IDs): 4 compras, 3 pagadas, 1 impaga
     INSERT INTO erp_simulator.customer_sales (order_id, customer_id, idempotency_key, amount_minor, currency, occurred_at)
-    SELECT
-      v.order_id,
-      u.id,
-      v.idem_key,
-      v.amount,
-      'GTQ',
-      v.occurred_at
-    FROM identity.users u
-    CROSS JOIN (
-      VALUES 
-        ('ord-mor-01', 'idem-mor-01', 50000, NOW() - INTERVAL '10 days'),
-        ('ord-mor-02', 'idem-mor-02', 60000, NOW() - INTERVAL '8 days'),
-        ('ord-mor-03', 'idem-mor-03', 70000, NOW() - INTERVAL '5 days'),
-        ('ord-mor-04', 'idem-mor-04', 80000, NOW() - INTERVAL '2 days')
-    ) AS v(order_id, idem_key, amount, occurred_at)
-    WHERE u.email = 'moroso@megastore.com';
+    VALUES
+      ('ord-qa-mor-c-01', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'idem-qa-mor-c-01', 50000, 'GTQ', NOW() - INTERVAL '10 days'),
+      ('ord-qa-mor-c-02', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'idem-qa-mor-c-02', 60000, 'GTQ', NOW() - INTERVAL '8 days'),
+      ('ord-qa-mor-c-03', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'idem-qa-mor-c-03', 70000, 'GTQ', NOW() - INTERVAL '5 days'),
+      ('ord-qa-mor-c-04', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'idem-qa-mor-c-04', 80000, 'GTQ', NOW() - INTERVAL '2 days'),
+      ('ord-qa-mor-u-01', '33333333-3333-4333-8333-333333333333', 'idem-qa-mor-u-01', 50000, 'GTQ', NOW() - INTERVAL '10 days'),
+      ('ord-qa-mor-u-02', '33333333-3333-4333-8333-333333333333', 'idem-qa-mor-u-02', 60000, 'GTQ', NOW() - INTERVAL '8 days'),
+      ('ord-qa-mor-u-03', '33333333-3333-4333-8333-333333333333', 'idem-qa-mor-u-03', 70000, 'GTQ', NOW() - INTERVAL '5 days'),
+      ('ord-qa-mor-u-04', '33333333-3333-4333-8333-333333333333', 'idem-qa-mor-u-04', 80000, 'GTQ', NOW() - INTERVAL '2 days');
 
     INSERT INTO erp_simulator.customer_payments (order_id, customer_id, idempotency_key, paid_at)
-    SELECT
-      v.order_id,
-      u.id,
-      v.idem_key,
-      v.paid_at
-    FROM identity.users u
-    CROSS JOIN (
-      VALUES 
-        ('ord-mor-01', 'idem-pay-01', NOW() - INTERVAL '9 days'),
-        ('ord-mor-02', 'idem-pay-02', NOW() - INTERVAL '7 days'),
-        ('ord-mor-03', 'idem-pay-03', NOW() - INTERVAL '4 days')
-    ) AS v(order_id, idem_key, paid_at)
-    WHERE u.email = 'moroso@megastore.com';
+    VALUES
+      ('ord-qa-mor-c-01', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'pay-qa-mor-c-01', NOW() - INTERVAL '9 days'),
+      ('ord-qa-mor-c-02', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'pay-qa-mor-c-02', NOW() - INTERVAL '7 days'),
+      ('ord-qa-mor-c-03', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'pay-qa-mor-c-03', NOW() - INTERVAL '4 days'),
+      ('ord-qa-mor-u-01', '33333333-3333-4333-8333-333333333333', 'pay-qa-mor-u-01', NOW() - INTERVAL '9 days'),
+      ('ord-qa-mor-u-02', '33333333-3333-4333-8333-333333333333', 'pay-qa-mor-u-02', NOW() - INTERVAL '7 days'),
+      ('ord-qa-mor-u-03', '33333333-3333-4333-8333-333333333333', 'pay-qa-mor-u-03', NOW() - INTERVAL '4 days');
+
+    -- 6. Asegurar inventario disponible para pruebas (restablecer balances y limpiar reservas previas)
+    DELETE FROM inventory.reservation_items;
+    DELETE FROM inventory.reservations;
+    UPDATE inventory.inventory_balances SET physical = GREATEST(physical, 100), reserved = 0;
   `;
 
   queryDatabase(sql);
