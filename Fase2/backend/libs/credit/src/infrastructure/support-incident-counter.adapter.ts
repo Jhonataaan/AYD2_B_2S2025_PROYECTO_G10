@@ -12,10 +12,16 @@ export class SupportIncidentCounterAdapter implements CreditIncidentCounterPort 
   constructor(private readonly dataSource: DataSource) {}
 
   async countIncidentsSince(customerId: string, since: Date): Promise<number> {
+    // support.incidents guarda users.id; la evaluación puede llegar con la
+    // clave del ERP (customers.id), así que se aceptan ambas.
     const rows: Array<{ total: string }> = await this.dataSource.query(
       `SELECT count(*) AS "total"
-         FROM "support"."incidents"
-        WHERE "customer_id" = $1 AND "created_at" >= $2`,
+         FROM "support"."incidents" i
+        WHERE (i."customer_id"::text = $1
+               OR i."customer_id" IN (
+                 SELECT c."user_id" FROM "identity"."customers" c
+                  WHERE c."id"::text = $1))
+          AND i."created_at" >= $2`,
       [customerId, since],
     );
     return Number(rows[0]?.total ?? 0);

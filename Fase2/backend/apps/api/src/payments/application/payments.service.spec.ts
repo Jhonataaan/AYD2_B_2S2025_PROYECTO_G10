@@ -573,6 +573,79 @@ describe('PaymentsService', () => {
       expect(repository.payments.size).toBe(1);
     });
 
+    describe('carrera: la búsqueda por llave lee antes de que el primero confirme', () => {
+      // El primer envío queda con su pago PENDING mientras PayKlik responde.
+      let release: () => void;
+      let first: Promise<Awaited<ReturnType<PaymentsService['createPayment']>>>;
+
+      beforeEach(async () => {
+        provider.createPayment.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              release = () => resolve(makeProviderPayment());
+            }),
+        );
+        first = service.createPayment(ORDER_ID, card, customer, ctx('key-0001'));
+        await vi.waitFor(() => expect(repository.payments.size).toBe(1));
+        // En PostgreSQL (READ COMMITTED) el segundo puede no ver aún el pago por llave.
+        vi.spyOn(repository, 'findByIdempotencyKey').mockResolvedValueOnce(null);
+      });
+
+      it('el pago activo con la misma llave se devuelve como replay, sin 409', async () => {
+        const second = await service.createPayment(
+          ORDER_ID,
+          card,
+          customer,
+          ctx('key-0001'),
+        );
+        release();
+
+        expect(second.id).toBe((await first).id);
+        expect(provider.createPayment).toHaveBeenCalledTimes(1);
+        expect(repository.payments.size).toBe(1);
+      });
+
+      it('si la inserción choca con el pago activo, busca otra vez por llave y devuelve el del ganador', async () => {
+        vi.spyOn(repository, 'findActiveByOrderId').mockResolvedValueOnce(null);
+        vi.spyOn(repository, 'createPaymentWithAttempt').mockRejectedValueOnce(
+          new ActivePaymentExistsError(),
+        );
+
+        const second = await service.createPayment(
+          ORDER_ID,
+          card,
+          customer,
+          ctx('key-0001'),
+        );
+        release();
+
+        expect(second.id).toBe((await first).id);
+        expect(provider.createPayment).toHaveBeenCalledTimes(1);
+      });
+
+      it('la misma llave con otro payload sigue respondiendo 409', async () => {
+        await expect(
+          service.createPayment(
+            ORDER_ID,
+            { method: 'CARD', paymentToken: 'tok_demo_other' },
+            customer,
+            ctx('key-0001'),
+          ),
+        ).rejects.toBeInstanceOf(ConflictException);
+        release();
+        await first;
+        expect(provider.createPayment).toHaveBeenCalledTimes(1);
+      });
+
+      it('otra llave sobre la orden con un pago activo sigue respondiendo 409', async () => {
+        await expect(
+          service.createPayment(ORDER_ID, card, customer, ctx('key-0002')),
+        ).rejects.toBeInstanceOf(ConflictException);
+        release();
+        await first;
+      });
+    });
+
     it('dos envíos simultáneos con llaves distintas cobran una sola vez', async () => {
       const results = await Promise.allSettled([
         service.createPayment(ORDER_ID, card, customer, ctx('key-0001')),

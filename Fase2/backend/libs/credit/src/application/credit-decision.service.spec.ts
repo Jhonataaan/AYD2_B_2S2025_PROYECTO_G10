@@ -179,4 +179,19 @@ describe('CreditDecisionService', () => {
       options.context,
     );
   });
+
+  it('con perfil de cliente, consulta el historial con la clave del ERP (customers.id), no con users.id', async () => {
+    // La solicitud guarda users.id; las ventas y pagos del ERP usan customers.id.
+    store.findById.mockResolvedValue({
+      ...PENDING,
+      erpCustomerId: 'customer-profile-1',
+    });
+
+    await service.evaluate('app-1', options);
+
+    expect(assess).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: 'customer-profile-1' }),
+      options.context,
+    );
+  });
 });

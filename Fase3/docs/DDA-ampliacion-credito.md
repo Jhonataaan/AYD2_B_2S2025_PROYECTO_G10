@@ -90,6 +90,7 @@ El adaptador consultará on-demand métricas factuales acordadas con ERP (por ej
 Los detalles de política financiera y umbrales se definen con el Product Owner y las pruebas; no reabren las decisiones de arquitectura aceptadas en estos ADR.
 
 ## 9. Relación con despliegue y CI/CD
+![Topología de Despliegue Cloud en GCP](./images_DDA/Despliegue.png)
 
 Este documento define la arquitectura lógica aceptada para que los responsables de implementación y despliegue sepan qué componentes deben convivir; **no es la configuración cloud ni el procedimiento de despliegue**.
 
