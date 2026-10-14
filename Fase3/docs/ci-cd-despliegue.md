@@ -154,3 +154,32 @@ Las invocaciones a simuladores con ingress interno usan IAM/OIDC y deben salir p
 7. **Rollback**: la revisión anterior debe ser compatible con los simuladores que exigen IAM (README de GCP). Tras el primer deploy desde CI, todas las revisiones lo son.
 8. **Intervalo del ERP**: valor de `STAGING_ERP_EXPORT_INTERVAL_MS` (decisión de equipo pendiente, ver `carga-solicitudes-y-dependencias.md`, fila 6).
 9. **Producción y tags**: el WIF actual no autentica tags `v*` ni otras ramas. Un deploy a producción necesita otra identidad, otro proyecto y su propio environment.
+
+## 7. Evidencia
+
+Ejecuciones del workflow `CI` en GitHub Actions. Se citan solo por su número y su id; los datos de cada una se consultan en la propia ejecución.
+
+### 7.1 Pruebas y publicación
+
+| Ejecución | Qué muestra | Resultado |
+| --- | --- | --- |
+| id 37885001854 | Una prueba fallida bloquea la publicación y el despliegue: como `images` y `deploy-staging` dependen de las pruebas (`needs`), con pruebas en rojo `images` queda omitido y no hay deploy | Pruebas fallidas; imágenes omitidas; sin deploy |
+| id 37889624442 | Pipeline completo en verde | 7 checks en verde |
+
+Los resultados de estas dos ejecuciones se registran tal como los reportó el equipo al revisar GitHub Actions; este documento no los volvió a consultar.
+
+**"Deploy omitido" en los `push` a `develop` es lo esperado.** Sin el interruptor `STAGING_DEPLOY_ENABLED`, el job `deploy-staging-omitido` lo explica en el resumen (sección 4). Los despliegues reales se lanzaron **a mano**, con `workflow_dispatch` sobre `develop` y `apply=true`.
+
+### 7.2 Despliegues reales a staging por CI
+
+Los registros de auditoría de Cloud Run atribuyen estas operaciones a la cuenta de despliegue del CI, que actúa por WIF desde GitHub Actions sobre `refs/heads/develop`. **La relación con cada ejecución es por hora, no por lectura directa** de la ejecución. El commit **no está verificado**: las revisiones de Cloud Run no lo registran y no hubo acceso de lectura a Artifact Registry para relacionar el digest con su etiqueta `sha-<commit>`.
+
+| Ejecución | Inicio (hora de Guatemala) | Despliegue registrado | Simuladores | Commit |
+| --- | --- | --- | --- | --- |
+| CI#44 (id 38346850059) | 12/10/2026, 22:31 | Entre las 22:34 y las 22:38: migraciones, worker, API, frontend y traslado de tráfico | No | No verificado; probablemente `bd26841` (**inferido** por la hora: era la punta de `develop` a las 22:04) |
+| CI#54 (id 38447415362) | 13/10/2026, 12:31 | Entre las 12:36 y las 12:45: migraciones, los seis simuladores, worker, API, frontend y traslado de tráfico | Sí | No verificado; probablemente `2351849` (**inferido** por la hora: era la punta de `develop` a las 12:24) |
+
+- **Imágenes:** en los dos despliegues van por `@sha256`, como exige la sección 2.
+- **Antes de las correcciones:** los dos despliegues son anteriores a las correcciones de SGO3-14. **Staging no las tiene hasta el despliegue de `v4`** (`proceso-de-release.md`).
+
+El ensayo manual de reversión de tráfico y la restauración aislada de la base en staging están en [`recuperacion-staging.md`](./recuperacion-staging.md); no son ejecuciones de este workflow.

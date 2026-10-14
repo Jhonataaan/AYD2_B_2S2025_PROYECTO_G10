@@ -18,8 +18,8 @@ Rutas de backend relativas a `Fase2/backend/`. Responsables por módulo: **Danie
 | Severidad | Abiertos | Corregidos |
 | --- | --- | --- |
 | Alta | 1 (H-03) | 3 (H-01, H-02, H-21) |
-| Media | 5 (H-05, H-06, H-08, H-09, H-10) | 1 (H-04) |
-| Baja | 8 (H-13 a H-20) | 5 (C-01, C-02, H-07, H-11, H-12) |
+| Media | 6 (H-05, H-06, H-08, H-09, H-10, H-22) | 1 (H-04) |
+| Baja | 15 (H-13 a H-20, H-23 a H-29) | 5 (C-01, C-02, H-07, H-11, H-12) |
 
 Los hallazgos Altos son de integridad del negocio, no de exposición de datos:
 
@@ -167,3 +167,119 @@ Esta sección no es asesoría legal; para un despliegue real, confirmarla con qu
 - **Dependencias e imágenes:** sin `npm audit` ni escaneo de vulnerabilidades de imágenes en este ticket.
 - **Ataques de temporización** sobre la elegibilidad o el login.
 - **Reserva `EXPIRED`:** el caso `RELEASED` cubre la misma ruta de código, pero la expiración real (900 s) no se esperó.
+
+## 8. Cómo reproducir
+
+**Solo contra una pila local.** Nada de esta sección se ejecuta contra staging, contra sistemas ajenos ni dentro del CI. Las pruebas que hoy pasan ya están en la suite de integración del CI (`credit-security.e2e-spec.ts`). Los scripts de reproducción no forman parte de esa suite y rechazan cualquier destino que no sea `localhost` y el proyecto compose `sgo-diag` (`Fase3/security/repro/lib/repro.mjs`).
+
+1. **Pila local aislada.** Desde `Fase2/`, levantar el compose con un proyecto propio (`docker compose -p sgo-diag …`), aplicar `migrate` y ejecutar `identity-seed`, con secretos aleatorios solo en el entorno de la sesión. Al terminar, desmontarla por completo: `down -v` e imágenes del proyecto.
+2. **Pruebas automatizadas**, como el job de integración del CI:
+   - Unitarias del backend: `docker compose -p sgo-diag --profile tools run --rm --no-deps backend-tests pnpm test`.
+   - E2E del backend contra PostgreSQL y simuladores: levantar `postgres` y aplicar `migrate`, y después `docker compose -p sgo-diag --profile tools run --rm backend-tests`. Incluye `apps/api/test/security/credit-security.e2e-spec.ts`.
+   - Simulador ERP: `pnpm test` en `Fase2/simulators`.
+3. **Reproducciones de hallazgos** (desde la raíz del repositorio, con las variables de [`../security/repro/README.md`](../security/repro/README.md); las contraseñas solo por entorno):
+
+| Script | Hallazgo | Resultado esperado hoy |
+| --- | --- | --- |
+| `t13-reservation-id.mjs`, `t13-released-reservation.mjs` | H-01 | NO REPRODUCIDO: `409` y ninguna orden con una reserva inventada, ajena o `RELEASED` |
+| `t14-idempotency-key.mjs` | H-04 | NO REPRODUCIDO: `409` sin datos de la orden ajena |
+| `t24-invalid-order-id.mjs` | H-11 | NO REPRODUCIDO: `400` con un `orderId` inválido |
+| `h07-payment-race.mjs --pairs 200` | H-07 | NO REPRODUCIDO: ningún par con `409` y sin doble cobro |
+| `h02-credit-decision.mjs` | H-02 y H-21 | El cliente que cumple, `APPROVED`; el de 3 incidencias, `REJECTED`; `GET` de la solicitud, `200` a su dueño y `403` a otro |
+| `h21-moroso-fixture.mjs` | H-21 | El moroso, `INELIGIBLE / POLICY_CRITERIA_NOT_MET`; el elegible, `ELIGIBLE` |
+| `h20-payload-too-large.mjs` | H-20 | **REPRODUCIDO** (abierto): un cuerpo de 200 KB responde `500` |
+
+Cada script crea sus datos con el harness de carga, bajo un run-id propio, los limpia al terminar e imprime los datos personales enmascarados.
+
+**Manual técnico:** [Manual técnico de Fase 3 — sección de seguridad](./manual-tecnico.md#seguridad). *Marcador pendiente: el manual técnico de Fase 3 aún no existe; este enlace debe apuntar a su sección de seguridad cuando se publique.*
+
+## 9. Revisión de la interfaz y del panel
+
+Criterio del ticket: "sin exposición sensible en UI y panel de administración más allá de los permisos acordados". Revisión del 14/10/2026, sobre `develop` en `c143c95`:
+
+- **(L) Lectura estática** de `Fase2/frontend/app`: pantallas, guards de ruta, menú por rol, almacenamiento de la sesión y render.
+- **(E) Matriz por rol** contra la API de una pila local aislada (`sgo-diag`), con las cuentas de la semilla y dos clientes de prueba. A es dueño de una orden PayKlik pagada y de una orden a crédito aprobada; B no es dueño. Se registraron el estado HTTP y los **nombres** de los campos devueltos, nunca sus valores. La pila se desmontó al terminar.
+
+### 9.1 Cómo controla los roles la interfaz (L)
+
+- **Un solo guard, en el cliente:** `RoleGuard` (`Fase2/frontend/app/features/auth/authorization/role-guard.tsx:52-83`) redirige a `/login` o `/forbidden`. No hay middleware de autenticación: `proxy.ts` solo reescribe `/api/*`. El menú por rol está en `app/ui/app-shell.tsx:22-140`. **La protección real está en el backend**, y la matriz lo confirma.
+- **Sesión:** el access token y el usuario viven **en memoria** (zustand, `features/auth/session/model/session.store.ts:8,18-20`) y viajan como `Authorization: Bearer`. El refresh token no lo maneja el JavaScript: se renueva con `withCredentials`. Las notificaciones en tiempo real (SSE) envían el token en el encabezado, no en la URL (`notification-stream.client.ts:40-51`).
+- **Render:** no hay `dangerouslySetInnerHTML`, `innerHTML`, `eval` ni `new Function`. El XML y los archivos crudos de los paneles de simuladores se muestran como texto dentro de `<pre>`, que React escapa.
+
+### 9.2 Matriz por rol (E)
+
+Estado HTTP por endpoint y rol. "A" es el dueño de las órdenes y "B" otro cliente.
+
+| Endpoint | Sin sesión | Cliente A | Cliente B | CALL_CENTER | LOGISTICS | INVENTORY | FINANCE | ADMIN |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `GET /checkouts/orders/:id/credit-application` | 401 | 200 | 403 | 200 | 403 | 403 | 403 | 200 |
+| `GET /checkouts/credit-eligibility` (carrito vacío) | 401 | 400 | 400 | **500** | 403 | 403 | 403 | **500** |
+| `GET /orders/:id` y `/orders/:id/status` | 401 | 200 | 403 | 200 | 403 | 403 | 403 | 200 |
+| `GET /customers/me/orders` | 401 | 200 (sus órdenes) | 200 (vacío) | 200 (vacío) | 200 (vacío) | 200 (vacío) | 200 (vacío) | 200 (vacío) |
+| `GET /support/orders` | 401 | 403 | 403 | 200 | 403 | 403 | 403 | 200 |
+| `GET /orders/:id/invoice` y `/invoice/xml` | 401 | 200 | 403 | 403 | 403 | 403 | 200 | 200 |
+| `GET /shipments/order/:id` | 401 | 200 | 403 | 200 | 200 | 403 | 403 | 200 |
+| `GET /orders/:id/payments` | 401 | 200 | 403 | 200 | 403 | 403 | 200 | 200 |
+| `GET /finance/audit/payments`, `/finance/payment-reconciliation` | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 |
+| `GET /incidents` | 401 | 200 (solo las propias) | 200 (solo las propias) | 200 | 200 | 200 (solo las propias) | 200 | 200 |
+| `GET /orders/:id/incidents` | 401 | 200 | 200 (`[]`, sin datos ajenos) | 200 | 200 | 200 (`[]`) | 200 | 200 |
+| `GET /support/customers`, `/support/customers/:id`, `/:id/audit` | 401 | 403 | 403 | 200 | 403 | 403 | 403 | 200 |
+| `GET /operations/invoices`, `/operations/invoices/:id` | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 |
+| `GET /operations/erp/batches`, `/schedule` | 401 | 403 | 403 | 403 | 403 | 403 | 200 | 200 |
+| `GET /operations/erp/batches/:id` y `/download` (id no válido) | 401 | 403 | 403 | 403 | 403 | 403 | **500** | **500** |
+| `GET /shipments`, `/shipments/:id` | 401 | 403 | 403 | 403 | 200 | 403 | 403 | 200 |
+| `GET /reservations` | 401 | 403 | 403 | 403 | 200 | 200 | 403 | 200 |
+| `GET /admin/outbox/jobs`, `/jobs/:id`, `/admin/erp-simulator/*` | 401 | 403 | 403 | 403 | 403 | 403 | 403 | 200 |
+| `GET /account/notifications` | 401 | 200 | 200 (vacío) | 403 | 403 | 403 | 403 | 403 |
+
+**Campos devueltos (E), solo nombres:**
+
+- **Solicitud de crédito:** `applicationId`, `orderId`, `status`, `requestedAmount`, `repaymentPeriodDays`, `policyVersion`, `publicReasonCodes`, `createdAt`, `decidedAt`, `dueAt`. **Sin** `decision_checks`, puntaje ni historial del ERP.
+- **Detalle del outbox (ADMIN):** proyección con `orderId`, `orderNumber`, `occurredAt` y `total`, más `lastErrorSanitized`.
+- **Pedido (dueño y soporte):** incluye `history[].actorId`, `actorRole`, `reason` y `correlationId`.
+- **Factura (dueño, FINANCE y ADMIN):** incluye `xml`, `hash` y **`rawResponse`** (`certifiedXml`, `authorizationCode`, …).
+- **Envío (dueño, soporte y logística):** `recipientName`, `phone` y `shippingAddress` del propio pedido.
+- **Clientes (soporte):** `email`, `nit`, `phone` y `address`, dentro del rol de soporte.
+
+En ningún endpoint ni rol apareció `decision_checks`, un puntaje de crédito, el historial crudo del ERP, tokens de pago ni mensajes de la base de datos.
+
+### 9.3 Hallazgos
+
+| Id | Hallazgo | Fuente | Impacto | Probabilidad | Severidad | Archivo | Responsable | Estado | Corrección propuesta (sin aplicar) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **H-22** | La tarjeta de factura guarda el access token en `localStorage` tras renovarlo y lo lee de ahí; el panel del simulador ERP también lo lee como respaldo. Un XSS podría robarlo, y queda guardado después de cerrar sesión, porque el cierre solo limpia el estado en memoria | L | Medio | Baja (no se encontró ningún vector de XSS) | **Media** | `Fase2/frontend/app/orders/[orderId]/invoice-card.tsx:69,93`; `app/admin/simulators/erp/page.tsx:83` | Por asignar (frontend de facturación y panel ERP) | Abierto. Leído (L), pendiente de observar (sección 9.4) | Usar el cliente HTTP con la sesión en memoria (`session.interceptor.ts`), quitar `localStorage` y borrar el código muerto que también lo usa (`app/lib/auth-context.tsx`, `app/lib/api-client.ts`) |
+| **H-23** | Las pantallas de facturas y de lotes ERP no tienen `RoleGuard`: cualquier usuario autenticado que escriba la ruta ve la pantalla. El backend sí responde `403` a los roles no autorizados (E), así que no se filtran datos | L y E | Bajo | Media | **Baja** (defensa en profundidad) | `app/operations/invoices/page.tsx`; `app/operations/erp/batches/page.tsx` | Jhonatan (ERP y facturación) | Abierto | Envolver ambas pantallas en `RoleGuard` con `FINANCE` y `ADMIN`, como `finance/audit` |
+| **H-24** | Muchas pantallas muestran tal cual el `detail` o el `message` del servidor, y la de incidencias muestra `JSON.stringify(errors)`. Hoy el filtro global devuelve un texto genérico para los `500` (`libs/platform/src/errors/problem-details.filter.ts`), así que no se observaron mensajes de la base de datos | L | Bajo | Baja | **Baja** | `shared/http/api-error.ts:14-17`; `orders/[orderId]/incidents/new/page.tsx:175`, entre otros | Javier (control transversal) | Abierto | Mostrar mensajes de una lista de códigos conocidos y, para el resto, un texto genérico con el `correlationId` |
+| **H-25** | El cliente ve datos técnicos internos: `correlationId` y `actorRole` en la línea de tiempo del pedido, y `refundPaymentId` e `inventoryMovementId` en su incidencia | L y E (los campos llegan en `GET /orders/:id`) | Bajo | Alta | **Baja** | `app/orders/order-timeline.tsx:64-67`; `app/orders/[orderId]/incidents/[incidentId]/page.tsx:377,386` | Daniel Estuardo (pedidos) | Abierto | No mostrarlos en las vistas del cliente; dejarlos en las de soporte |
+| **H-26** | `GET /checkouts/credit-eligibility` responde `500` a `CALL_CENTER` y `ADMIN` | E | Bajo | Media | **Baja** | `apps/api/src/checkout/application/checkout.service.ts` (`checkCreditEligibility`) | Daniel Estuardo (checkout) | Abierto (causa no confirmada; probablemente el carrito se busca con un id de usuario sin perfil de cliente) | Responder `400` o `403` controlado a quien no tiene perfil de cliente |
+| **H-27** | `GET /operations/erp/batches/:id` y `/download` responden `500` con un id que no es UUID; es la misma clase que H-11 | E | Bajo | Alta | **Baja** | `apps/api/src/erp-export/operations-erp.controller.ts` | Jhonatan (ERP) | Abierto | `ParseUUIDPipe` en `:batchId`, como en las rutas de crédito |
+| **H-28** | La factura que recibe el cliente dueño incluye `rawResponse`, la respuesta cruda del certificador (`certifiedXml`, `authorizationCode`, `hash`). El XML es legítimo para su dueño; la respuesta cruda del proveedor no hace falta | E | Bajo | Alta | **Baja** | `apps/api/src/billing/order-invoice.controller.ts` | Por asignar (facturación) | Abierto | Proyectar la factura sin `rawResponse` en la vista del cliente |
+| **H-29** | Alcance de las incidencias: el servicio trata a `LOGISTICS` y `FINANCE` como personal, así que pueden listar las incidencias de todos los clientes. La matriz no lo pudo comprobar con datos, porque no había incidencias | L | Medio | Baja | **Baja** (por confirmar) | `apps/api/src/incidents/application/incidents.service.ts:655-667` | Equipo (permisos acordados) | Por confirmar | Confirmar si ese alcance es parte de los permisos acordados; si no, limitarlo a `CALL_CENTER` y `ADMIN` |
+
+**Lo que se confirmó que está bien:**
+
+- **(E)** No hay acceso cruzado entre clientes: B recibe `403` o una lista vacía en todos los endpoints de A.
+- **(E)** Los roles operativos solo ven sus áreas.
+- **(E)** El panel `/admin/*` es solo para `ADMIN`.
+- **(E)** La solicitud de crédito no expone reglas, puntaje ni historial.
+- **(L)** La sesión vive en memoria y no hay HTML inyectado.
+
+### 9.4 Comprobación manual (E)
+
+La hizo Javier (202307775) con una cuenta de prueba en el frontend desplegado en staging, por HTTPS y solo con lecturas. Staging corre una versión anterior a las correcciones de SGO3-14 (ver `ci-cd-despliegue.md`, sección 7).
+
+| Comprobación | Resultado | Fuente |
+| --- | --- | --- |
+| Atributos de la cookie del refresh token | `HttpOnly`: sí; `Secure`: sí; `SameSite=Strict`. OK | E |
+| Un cliente que abre `/operations/...` o `/admin/...` | Redirige a `/forbidden` sin mostrar datos. La protección real de los datos es la del backend (`403`, confirmado en la matriz por rol, sección 9.2) | E |
+| Respuestas de red de la pantalla del crédito | No traen campos internos (`decision_checks`, puntaje ni historial). OK | E |
+| H-22, token en `localStorage` | **No comprobado manualmente.** Sigue como leído (L), pendiente de observar; su severidad no cambia | L |
+
+Para observar H-22: en el detalle de un pedido con factura `CERTIFIED` (`/orders/[orderId]`), el botón "Descargar XML DTE" escribe la clave `sgo_access_token` en `localStorage`. Solo lo hace cuando la primera descarga responde `401` y la renovación de la sesión tiene éxito (`invoice-card.tsx:80-94`); por ejemplo, después de dejar la pantalla abierta más de lo que dura el access token (900 s).
+
+### 9.5 Qué no se revisó
+
+- **Render visual:** fuera de las comprobaciones del apartado 9.4, no se revisó el render de las pantallas ni su comportamiento en distintos navegadores (mensajes en pantalla, caché del navegador).
+- **XSS dinámico y CSP:** no se probaron cargas maliciosas en campos libres (por ejemplo, `evidenceUrl` de una incidencia, que se usa como `href`), ni las cabeceras de seguridad de Nginx.
+- **Incidencias con datos:** H-29 sigue por confirmar.
+- **Staging:** la matriz por rol se hizo solo contra la pila local; en staging solo se hicieron las comprobaciones manuales del apartado 9.4.

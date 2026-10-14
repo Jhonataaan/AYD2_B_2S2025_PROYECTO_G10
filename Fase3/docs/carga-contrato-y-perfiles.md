@@ -1,11 +1,11 @@
 # Contrato de carga y perfiles LOAD-01..05 — SGO3-13
 
-> **Estado:** contrato inicial **por aprobar**. Ningún valor de este documento es un SLO aprobado. Los umbrales con fuente se marcan "propuesto, por aprobar"; los que no tienen fuente, "a definir por el equipo". No se declara éxito de ningún perfil hasta que el equipo apruebe estos valores (puerta de cierre del ticket).
+> **Estado:** contrato **aprobado en parte** el 13/10/2026: solo los tres umbrales de la sección 2 que tenían valor (consulta de estado, operaciones de usuario y consulta de pagos); el resto sigue sin valor definido. Los umbrales con fuente se marcan "propuesto, por aprobar"; los que no tienen fuente, "a definir por el equipo". Sobre los tres umbrales aprobados se puede afirmar si cada perfil reducido **cumple en su muestra local** ([`carga-resultados.md`](./carga-resultados.md), sección 2.3); los SLO sin valor definido no se evalúan.
 
 > **Actualización 14/10/2026 (tras las correcciones de SGO3-14).** El defecto del id del crédito (H-02, [ADR-028](./adrs/ADR-028-id-canonico-cliente-credito.md)) y el cálculo de impagas del ERP (H-21) están corregidos. Ahora la solicitud de crédito nace en el checkout y el worker la decide en segundos. `GET .../credit-application` devuelve la solicitud a su dueño. El historial del simulador ERP vive en PostgreSQL. C11a se ejercita y C12b se redefinió (sección 3). Los resultados están en [`carga-resultados.md`](./carga-resultados.md). Las menciones al defecto que siguen en este documento se conservan como contexto de las corridas del 13/10 y quedan marcadas como corregidas.
 
 - **Ticket:** SGO3-13 — Medir cinco perfiles de carga de crédito y pago tradicional (Release 4, QA4).
-- **Relacionados:** SGO3-16 (estrés, Daniel Chinchilla reutiliza este harness), SGO3-18 (entorno cloud), SGO2-30 (carga de Fase 2), SGO3-9/SGO3-15 (crédito).
+- **Relacionados:** SGO3-16 (estrés, Daniel Chinchilla reutiliza este harness), SGO3-18 (entorno cloud; no medido: el entorno representativo aceptado es el stack local, sección 1.5), SGO2-30 (carga de Fase 2), SGO3-9/SGO3-15 (crédito).
 - **Revisión base inspeccionada:** `fa57a32` (11 de octubre de 2026) para la versión inicial; actualizado el 12 de octubre de 2026 con develop integrado (`736a670`: crédito real, historial ERP y `record-sale`). Inspección del código más una sonda en un proyecto compose aislado; no es una medición de rendimiento.
 - **Herramienta aprobada:** k6 ejecutado con la imagen Docker `grafana/k6` para la carga; Node (`.mjs`) para fixtures, verificación y limpieza. Estructura en `Fase3/load/`.
 
@@ -99,22 +99,53 @@ Todos los perfiles reportan las mismas métricas para que sean comparables:
 | **Rechazo válido** | `409 INSUFFICIENT_STOCK`; `400` por cliente no elegible (`INELIGIBLE`); pago `REJECTED` cuando el escenario de PayKlik lo provoca; repetición idempotente que devuelve el resultado original | No es error técnico, pero se reporta. En LOAD-01..05 el stock se dimensiona para que no haya `409` de stock: si aparece, se marca como hallazgo. Un `400 INDETERMINATE / HISTORY_UNAVAILABLE` (ERP no disponible) se cuenta aparte, como indisponibilidad de dependencia |
 | **Error técnico** | 5xx; error de red; timeout del cliente k6; `401` con token vigente; `400` de validación inesperado; `409 CART_VERSION_CONFLICT` (indica carrito compartido, es decir, un defecto del harness) | Cuenta para la tasa de errores técnicos |
 
+### 1.5 Entorno representativo
+
+**Aceptación:** el 14/10/2026 el equipo aceptó que el entorno representativo de SGO3-13 sea el **stack local de Docker Compose** (la topología on-premises de la Fase 1). Aceptó: todo el equipo. Fuente: comunicado por Javier, sin acta.
+
+**Límites aceptados:**
+
+1. **Corridas reducidas:** 2 a 3 minutos de carga por perfil.
+2. **Hardware de un portátil:** k6 corre en la misma máquina que el sistema y compiten por CPU.
+3. **Staging (Cloud Run) no medido:** no se ejecutó ninguna corrida de carga contra staging.
+4. **Resultados no comparables con staging:** las cifras valen para este stack y este hardware, no para Cloud Run.
+
+**El stack, según `Fase2/compose.yaml`** (límites por defecto; las corridas los usaron sin cambios):
+
+| Servicio | Función | Instancias | CPU | Memoria | Red |
+| --- | --- | --- | --- | --- | --- |
+| `nginx` (`nginx:1.27-alpine`) | Entrada única; publica el puerto 8080 (`HTTP_PORT`) y reparte `/api` entre `api` y `api-2` (`Fase2/infrastructure/nginx/nginx.conf:13-16`) | 1 | 0,25 | 128 MB | `edge` e `internal` |
+| `api` y `api-2` | API del backend | 2 réplicas | 1 cada una | 768 MB cada una | `internal` |
+| `worker` | Worker del outbox y barridos | 1 | 1 | 768 MB | `internal` |
+| `web` | Frontend | 1 | 1 | 512 MB | `edge` e `internal` |
+| `postgres` (`postgres:17-alpine`) | Base de datos, con volumen `postgres_data`; puerto publicado solo en `127.0.0.1` | 1 | 1 | 1 GB | `internal` |
+| `payklik`, `logiexpress`, `sat`, `erp`, `pos`, `messaging` | Simuladores externos | 1 cada uno | 0,5 cada uno | 256 MB cada uno | `internal` |
+| `migrate` | Migraciones; termina al aplicarlas (`restart: no`) | — | 1 | 768 MB | `internal` |
+
+- **Red `internal`:** está declarada `internal: true`. Desde fuera del stack solo se llega por `nginx` (y a `postgres` desde `127.0.0.1`).
+- **Límites configurables:** `BACKEND_CPU_LIMIT`, `BACKEND_MEMORY_LIMIT`, `SIMULATOR_*`, `POSTGRES_*`, `WEB_*` y `NGINX_*`.
+- **Servicios del perfil `tools`:** `identity-seed` (cuentas semilla), `backend-tests` y `postgres-outbox-test` no forman parte del stack medido.
+
+Hardware, versiones de herramientas y configuración efectiva de cada corrida: [`carga-resultados.md`](./carga-resultados.md), sección 1.
+
 ## 2. SLO propuestos
 
-| Métrica | Valor propuesto | Fuente | Estado |
-| --- | --- | --- | --- |
-| p95 de consulta de estado (`GET /orders/:id/status`) | < 5 s | Enunciado de Fase 2: consulta de estado de la orden "en menos de 5 segundos" | **Propuesto, por aprobar** |
-| p95 de operaciones de usuario (carrito, elegibilidad, checkout) | < 3 s | Enunciado de Fase 2, DoD arquitectural: "tiempo de respuesta < 3s" (lo da como **ejemplo**) | **Propuesto, por aprobar**; al ser un ejemplo, el equipo debe confirmarlo |
-| p95 de consulta de pagos (`GET /orders/:id/payments`) | < 1 s | Enunciado de Fase 2: consultas de intentos de cobro "en < 1 segundo" para Finanzas | **Propuesto, por aprobar** |
-| Pago con PayKlik (`POST /orders/:id/payments`) | Sin umbral propio. Condición de prueba: latencia simulada de 800 ms (`PAYKLIK_BASE_LATENCY_MS=800`) y timeout del adaptador de 5 s (`PAYKLIK_REQUEST_TIMEOUT_MS`, valor por defecto 5000) | Enunciado general: PayKlik con "latencia cercana a 800 milisegundos", hasta 5 s en alta demanda; Fase 1, RES-04 | Condición del entorno **por aprobar**; umbral de p95 **a definir por el equipo** |
-| p99 de cualquier endpoint | — | Sin fuente | **A definir por el equipo** |
-| Tasa máxima de errores técnicos | — | Sin fuente | **A definir por el equipo** |
-| Throughput objetivo (LOAD-04) y pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** |
-| Proporción crédito / tradicional (LOAD-03..05) | — | Sin fuente | **A definir por el equipo** |
-| Recuperación tras el pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** |
-| Tiempo hasta la decisión de crédito | — | Medido el 14/10 en las corridas reducidas: orden → decisión, menos de 1,1 s (sección 1.3; [`carga-resultados.md`](./carga-resultados.md)) | **A definir por el equipo** |
-| CPU, memoria, conexiones de BD, backlog del outbox | — | Sin fuente; SGO2-30 los registró como observación | **A definir por el equipo** |
-| Duplicados (órdenes, cobros, solicitudes) | 0 | Ticket SGO3-13: "cero duplicados" | Criterio de corrección, no SLO de rendimiento |
+| Métrica | Valor propuesto | Fuente | Estado | Estado de aprobación | Fecha | Aprobó |
+| --- | --- | --- | --- | --- | --- | --- |
+| p95 de consulta de estado (`GET /orders/:id/status`) | < 5 s | Enunciado de Fase 2: consulta de estado de la orden "en menos de 5 segundos" | Propuesto y **aprobado** | Aprobado | 13/10/2026, 20:00 (hora de Guatemala) | Todo el equipo (comunicado por Javier, sin acta) |
+| p95 de operaciones de usuario (carrito, elegibilidad, checkout) | < 3 s | Enunciado de Fase 2, DoD arquitectural: "tiempo de respuesta < 3s" (lo da como **ejemplo**) | Propuesto y **aprobado**; al ser un ejemplo, el equipo debe confirmarlo | Aprobado | 13/10/2026, 20:00 (hora de Guatemala) | Todo el equipo (comunicado por Javier, sin acta) |
+| p95 de consulta de pagos (`GET /orders/:id/payments`) | < 1 s | Enunciado de Fase 2: consultas de intentos de cobro "en < 1 segundo" para Finanzas | Propuesto y **aprobado** | Aprobado | 13/10/2026, 20:00 (hora de Guatemala) | Todo el equipo (comunicado por Javier, sin acta) |
+| Pago con PayKlik (`POST /orders/:id/payments`) | Sin umbral propio. Condición de prueba: latencia simulada de 800 ms (`PAYKLIK_BASE_LATENCY_MS=800`) y timeout del adaptador de 5 s (`PAYKLIK_REQUEST_TIMEOUT_MS`, valor por defecto 5000) | Enunciado general: PayKlik con "latencia cercana a 800 milisegundos", hasta 5 s en alta demanda; Fase 1, RES-04 | Condición del entorno **por aprobar**; umbral de p95 **a definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| p99 de cualquier endpoint | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Tasa máxima de errores técnicos | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Throughput objetivo (LOAD-04) y pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Proporción crédito / tradicional (LOAD-03..05) | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Recuperación tras el pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Tiempo hasta la decisión de crédito | — | Medido el 14/10 en las corridas reducidas: orden → decisión, menos de 1,1 s (sección 1.3; [`carga-resultados.md`](./carga-resultados.md)) | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| CPU, memoria, conexiones de BD, backlog del outbox | — | Sin fuente; SGO2-30 los registró como observación | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Duplicados (órdenes, cobros, solicitudes) | 0 | Ticket SGO3-13: "cero duplicados" | Criterio de corrección, no SLO de rendimiento | No aplica: criterio de corrección, no SLO. Lo comprueban C2 y C5 de `verify` (y C10 para las solicitudes de crédito) |  |  |
+
+**Aprobación del 13/10/2026, 20:00 (hora de Guatemala):** aprobó todo el equipo. Fuente: comunicado por Javier, **sin acta**. Se aprobaron solo los tres umbrales que ya tenían valor (consulta de estado < 5 s, operaciones de usuario < 3 s y consulta de pagos < 1 s), cada uno con su fuente. Las filas "a definir por el equipo" no tienen valor y siguen **Pendiente (sin valor definido)**: no se evalúan. La comparación de las corridas con los tres umbrales aprobados está en [`carga-resultados.md`](./carga-resultados.md). Los perfiles siguen sin thresholds en k6.
 
 Referencia, no umbral: en SGO2-30 (local, 23/09/2026) el p95 de checkout fue 1,290.7 ms con 25 clientes y 4,755.1 ms con 200. El simulador de PayKlik corría con latencia base de 0 ms, por lo que esa corrida no representa la latencia contractual.
 
@@ -154,7 +185,7 @@ Referencia, no umbral: en SGO2-30 (local, 23/09/2026) el p95 de checkout fue 1,2
 - **Login costoso y sin rate limiting:** argon2id (19 MiB, timeCost 2) en contenedores de 768 MB; el login se hace en la preparación, no dentro de la medición.
 - **Simulador de PayKlik:** limitado a 0.5 CPU; puede ser el cuello de botella antes que la API. Se reportará su CPU por separado.
 - **Productos de carga visibles durante la corrida:** el carrito exige `active=true` en el SKU, así que el producto de carga aparece en el catálogo mientras dura el perfil. Decisión aprobada: se desactiva al terminar con una limpieza idempotente por `run-id` ejecutada en `try/finally`, que también puede relanzarse a mano si el proceso se interrumpe.
-- **Local vs. entorno representativo:** una corrida local comparte CPU entre generador y sistema, y no se compara con una corrida cloud. Los resultados se reportan con el hardware/entorno, el commit y la configuración de límites de cada corrida.
+- **Entorno representativo = stack local (aceptado el 14/10/2026, sección 1.5):** una corrida local comparte CPU entre generador y sistema, y no se compara con staging, que no se midió. Los resultados se reportan con el hardware/entorno, el commit y la configuración de límites de cada corrida.
 
 ## 5. Diseño del harness compartido (SGO3-13 y SGO3-16)
 
@@ -220,9 +251,9 @@ La URL destino **no** va en el perfil: se pasa por variable de entorno (`TARGET_
 
 | Necesidad | De quién | Bloquea |
 | --- | --- | --- |
-| Entorno cloud representativo: URL destino, tamaño de recursos y forma de medir CPU/memoria sin `docker stats` (por ejemplo, la monitorización del proveedor) | Jhonatan (SGO3-18) | Medición final en entorno representativo |
-| Acceso a la BD del entorno (URL con usuario de permisos mínimos o túnel) **o** una forma acordada de crear fixtures en cloud (usuarios y SKU; hoy los SKU solo se crean por SQL) | Jhonatan (SGO3-18) | Preparación y limpieza en cloud |
-| Aprobación de SLO, proporción crédito/tradicional, concurrencia/tasa de LOAD-04 y pico de LOAD-05 | Equipo / PO (D3) | Declarar éxito de cualquier perfil |
+| Entorno cloud representativo: URL destino, tamaño de recursos y forma de medir CPU/memoria sin `docker stats` (por ejemplo, la monitorización del proveedor) | Jhonatan (SGO3-18) | **Ya no bloquea:** el 14/10/2026 el equipo aceptó el stack local como entorno representativo (sección 1.5); staging no se midió |
+| Acceso a la BD del entorno (URL con usuario de permisos mínimos o túnel) **o** una forma acordada de crear fixtures en cloud (usuarios y SKU; hoy los SKU solo se crean por SQL) | Jhonatan (SGO3-18) | Solo para medir en staging; no requerido por la decisión del 14/10/2026 |
+| Aprobación de SLO (hecha en parte el 13/10/2026: los tres umbrales con valor), proporción crédito/tradicional, concurrencia/tasa de LOAD-04 y pico de LOAD-05 | Equipo / PO (D3) | Evaluar los SLO que siguen sin valor definido |
 | Corrección del defecto del id en el checkout de crédito (**hecha el 14/10**, ADR-028) y de la reserva retenida en créditos rechazados (pendiente) | Daniel Estuardo Salvatierra (SGO3-9) y Edison Garcia (SGO3-3) | Que el "tiempo hasta la decisión" mida la evaluación y no el barrido; C10 en el checkout; consulta de la decisión por la API |
 | Decisión sobre `ERP_EXPORT_INTERVAL_MS` (3 o 30 min), registrada en un ADR | Equipo | Comparabilidad entre corridas |
 | Acuerdo sobre la interfaz de perfil y el formato del reporte | Daniel Chinchilla (SGO3-16) | Reutilización del harness en estrés |
