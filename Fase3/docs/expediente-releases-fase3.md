@@ -7,35 +7,54 @@
 * **Proyecto:** Sistema de Gestión de Órdenes Omnicanal (SGO-Logic) — Fase 3
 * **Institución:** Universidad de San Carlos de Guatemala (USAC) — Facultad de Ingeniería
 * **Curso:** Análisis y Diseño de Sistemas 2 (AyD2) — 2S 2026 — Grupo 10
-* **Objetivo:** Registro formal de los cuatro releases del proyecto, verificación de accesos, gobernanza de Git y contribuciones del equipo.
+* **Objetivo:** Registro formal de los cuatro releases de la Fase 3, verificación de accesos, gobernanza de Git y contribuciones del equipo.
 
 ---
 
-## 1. Expediente de los Cuatro Releases del Proyecto
+## 1. Expediente de los Cuatro Releases de Fase 3
 
-El desarrollo incremental del proyecto se organizó en cuatro entregas formales (**Releases**), garantizando trazabilidad desde el diseño hasta el despliegue en la nube:
+El ciclo de entrega de la **Fase 3** se organizó de manera incremental en cuatro releases formales, respaldadas por etiquetas anotadas de Git (`git tag`), ramas de integración y despliegues en Google Cloud Platform (GCP Staging):
 
+![Diagrama C4 Nivel 2: Contenedores](./images_DDA/Expediente.png) 
 
+### 1.1 Release 1 (Tag `v1` — Commit `cf55ff3`)
+* **Fecha:** 12/10/2026
+* **Autor del Tag:** Jhonatan Guoz (202300503)
+* **Mensaje:** `Release 1 - Fase 3`
+* **Alcance Técnico Entregado:**
+  * Workflow de CI base con validación de linter y pruebas automatizadas.
+  * Publicación de imágenes en GitHub Container Registry (GHCR).
+  * Dominio y contratos compartidos de crédito propio (`libs/contracts/src/credit/`).
+  * Endpoint de consulta de hechos en simulador ERP y adaptador HTTP.
+  * Orquestación de la bifurcación de crédito en el checkout.
+  * Configuración inicial de infraestructura en Google Cloud (red privada VPC, Cloud SQL y simuladores autenticados).
 
-### 1.1 Release 1: Arquitectura y Especificación de Dominio (Fase 1)
-* **Alcance:** Definición del Documento de Definición de Arquitectura (DDA), Casos de Uso de Negocio (CUN), modelos C4, vistas arquitectónicas y prototipo de interfaz.
-* **Artefactos Entregados:** `Fase1/docs/informe.md`, diagramas en PlantUML y Figma mockup.
-* **Fecha de Corte:** Agosto 2026.
+### 1.2 Release 2 (Tag `v2` — Commit `bd26841`)
+* **Fecha:** 12/10/2026
+* **Autor del Tag:** Jhonatan Guoz (202300503)
+* **Mensaje:** `Release 2 - Fase 3`
+* **Alcance Técnico Entregado:**
+  * Configuración de Workload Identity Federation (WIF) para despliegue sin secretos estáticos en GCP.
+  * Publicación de imágenes en Artifact Registry por `@sha256` inmutable.
+  * Etapa de despliegue a staging con verificación automática de smoke y rollback.
+  * Streaming reactivo de notificaciones mediante Server-Sent Events (SSE) y PostgreSQL `LISTEN/NOTIFY`.
+  * Harness de carga modular k6 con perfil inicial LOAD-01.
 
-### 1.2 Release 2: Núcleo Operativo Omnicanal en Contenedores (Fase 2 — `Release/v1.0.0`)
-* **Alcance:** Construcción completa del backend en NestJS, base de datos PostgreSQL 16 multi-esquema, frontend React Vite, y suite de simuladores (ERP, PayKlik, SAT, POS, LogiExpress) orquestados mediante Docker Compose.
-* **Hito Clave:** Implementación del patrón Transactional Outbox y pruebas de carga nominal (SGO2-30).
-* **Rama / Tag:** `Release/v1.0.0` / Tag `v1.0.0`.
+### 1.3 Release 3 (Tag `v3` — Commit `5b4076a`)
+* **Fecha:** 13/10/2026
+* **Autor del Tag:** Jhonatan Guoz (202300503)
+* **Mensaje:** `Release 3 - Fase 3: checkout y notificaciones`
+* **Alcance Técnico Entregado:**
+  * Actualización de la política crediticia a la versión v1.1 (incorporando verificación de compras pagadas en ERP).
+  * Persistencia de pagos en simulador ERP.
+  * Perfiles de carga k6 ejecutables LOAD-02 a LOAD-05 con verificación SQL post-carga.
+  * Ensayo y documentación del plan de contingencia y rollback en staging.
 
-### 1.3 Release 3: Ampliación Arquitectónica de Crédito y Notificaciones (Fase 3A)
-* **Alcance:** Incorporación del crédito propio a 30 días, evaluación de elegibilidad factual con el ERP, doble ruta de checkout con aislamiento de PayKlik, y streaming de notificaciones reactivas mediante SSE y PostgreSQL `LISTEN/NOTIFY`.
-* **Hito Clave:** Aprobación de ADR-025, ADR-026 y ADR-027; contratos compartidos en `libs/contracts/src/credit`.
-* **Rama:** `develop` (PRs #30, #31, #32, #33, #34, #35, #36 integrados).
-
-### 1.4 Release 4: Despliegue en la Nube, Resiliencia y Cierre (Fase 3B — Final)
-* **Alcance:** Automatización de CI/CD en GitHub Actions con autenticación Workload Identity Federation (WIF) contra Google Cloud Platform (GCP Staging), suite completa de 5 escenarios de estrés extremo y recuperación post-sobrecarga, y consolidación de manuales técnicos y de usuario.
-* **Hito Clave:** 100% de consistencia de datos auditada tras 4,960 peticiones de estrés y recuperación a baseline nominal en 1 segundo.
-* **Artefactos Entregados:** `Fase3/docs/manual-tecnico.md`, `manual-usuario.md`, `matriz-trazabilidad-fase3.md` y suite de estrés en `Fase2/scripts/stress/`.
+### 1.4 Release 4 (Tag `v4` — Cierre Final de Fase 3)
+* **Alcance Técnico Entregado:**
+  * Correcciones de seguridad y amenazas de crédito (SGO3-14): H-02 (ADR-028, identificador canónico `users.id` vs `customers.id`) y H-21 (ERP considera impagas únicamente ventas vencidas).
+  * Ejecución y evidencia de la suite completa de estrés, límites y recuperación (SGO3-16), demostrando 100% de consistencia de datos y recuperación en 1 segundo.
+  * Consolidación final de manuales técnicos, manuales de usuario y matriz de trazabilidad (SGO3-17).
 
 ---
 
@@ -49,6 +68,7 @@ $$\text{Formato Requerido:} \quad \texttt{<carnet>: <tipo>: <mensaje>}$$
 A continuación se muestran ejemplos reales extraídos directamente del registro de Git del repositorio que evidencian el apego al estándar:
 
 ```text
+202300641: docs: consolidar manuales, evidencia de pruebas y trazabilidad final de Fase 3 (SGO3-17)
 202300641: docs: diseñar y documentar la ampliacion arquitectonica para credito propio y nuevo estilo event-driven
 202300641: docs: correciones en DAA Y ADR
 202300503 docs: registra smoke WIF exitoso en staging
@@ -79,18 +99,18 @@ En apego a la norma ética del curso, se registra exclusivamente el **trabajo t�
 
 | Integrante | Carnet | Rol Principal | Aportes Técnicos Específicos Integrados |
 | :--- | :--- | :--- | :--- |
-| **Daniel Abraham Ortiz Chinchilla** | 202300641 | Product Owner / Documentación | Redacción de ADR-025, 026, 027; diseño DDA de crédito; arnés de estrés [sgo3-16-stress.mjs] reporte de límites y resiliencia; consolidación de manuales técnicos, usuario y matriz de trazabilidad (SGO3-8, 14, 16, 17). |
+| **Daniel Abraham Ortiz Chinchilla** | 202300641 | Product Owner / Documentación | Redacción de ADR-025, 026, 027; diseño DDA de crédito; arnés de estrés; reporte de límites y resiliencia; consolidación de manuales técnicos, usuario y matriz de trazabilidad (SGO3-8, 14, 16, 17). |
 | **Jhonatan Ivan Guoz Tubac** | 202300503 | Scrum Master / Cloud | Arquitectura de despliegue en Google Cloud Platform (GCP); configuración de Workload Identity Federation (WIF); scripts de despliegue de imágenes en Artifact Registry; smoke tests de recuperación de PayKlik en staging (SGO3-18). |
-| **Edison** | 202200031 | Desarrollador Backend | Implementación del dominio de política de crédito versionable [CreditPolicy] evaluador atómico de elegibilidad y suite de pruebas unitarias UNIT-01 a UNIT-05 (SGO3-3, SGO3-12). |
+| **Edison** | 202200031 | Desarrollador Backend | Implementación del dominio de política de crédito versionable [CreditPolicy]; evaluador atómico de elegibilidad y suite de pruebas unitarias UNIT-01 a UNIT-05 (SGO3-3, SGO3-12). |
 | **Daniel Estuardo Salvatierra Macajola** | 202202768 | Desarrollador Fullstack | Integración de persistencia de crédito en PostgreSQL (`credit_applications`, `credit_obligations`); conexión de evaluador con fixtures de ERP y exportación de ventas hacia el worker (SGO3-3). |
-| **Jaqueline Gabriela Calanche Rodriguez** | 202100204 | Desarrolladora Backend | Implementación del adaptador HTTP de historial crediticio del ERP [erp-credit-history-http.adapter.ts] , fixtures en simulador ERP y pruebas E2E de historial crediticio (SGO3-2, SGO3-15). |
-| **Javier Andrés Velásquez Bonilla** | 202307775 | DevOps / QA | Automatización de flujos de integración continua en GitHub Actions; publicación de imágenes de backend y frontend en GitHub Packages (GHCR); pruebas de carga nominal SGO2-30. |
+| **Jaqueline Gabriela Calanche Rodriguez** | 202100204 | Desarrolladora Backend | Implementación del adaptador HTTP de historial crediticio del ERP [erp-credit-history-http.adapter.ts] fixtures en simulador ERP y pruebas E2E de historial crediticio (SGO3-2, SGO3-15). |
+| **Javier Andrés Velásquez Bonilla** | 202307775 | DevOps / QA | Automatización de flujos de integración continua en GitHub Actions; publicación de imágenes en GHCR; pruebas de carga k6 (SGO3-13); resolución de H-02 (ADR-028) y H-21 (SGO3-14). |
 
 ---
 
 ## 5. Declaración de Pendientes, Límites y Trabajo Futuro
 
 Para mantener la integridad técnica y no sobre-declarar alcances no construidos:
-1. **Límites de Concurrencia Instantánea Observados:** Durante las pruebas de estrés, ráfagas superiores a 250 peticiones simultáneas en menos de 500 ms generan rechazos 5xx por saturación de puertos efímeros en Nginx local. Se documentó formalmente la recomendación de incorporar la directiva `limit_req` de Nginx para retornar HTTP 429 controlado.
+1. **Límites de Concurrencia Instantánea Observados:** Durante las pruebas de estrés, ráfagas superiores a 250 peticiones simultáneas en menos de 500 ms generan rechazos 5xx por saturación de sockets en Nginx local. Se documentó formalmente la recomendación de incorporar la directiva `limit_req` de Nginx para retornar HTTP 429 controlado.
 2. **Evaluación Basada en Hechos Locales:** La política de crédito evalúa únicamente los hechos objetivos provistos por el ERP de MegaStore; no se implementó un buró crediticio externo bancario ni modelos de machine learning para scoring predictivo.
 3. **Plazo Fijo Estricto:** La modalidad de financiamiento se limita estrictamente a 30 días calendario conforme al enunciado; no se admiten cuotas fraccionadas ni cobro de intereses moratorios automáticos.

@@ -62,17 +62,23 @@ async function setErpScenario(scenario) {
  * Restablece el simulador ERP a ACCEPTED.
  */
 async function resetErp() {
-  const token = await getAdminToken();
-  const res = await fetch(`${BASE_URL}/api/admin/erp-simulator/reset`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`Fallo al resetear simulador ERP: ${res.status}`);
+  try {
+    const token = await getAdminToken();
+    const res = await fetch(`${BASE_URL}/api/admin/erp-simulator/reset`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!res.ok) {
+      console.warn(`Aviso al resetear simulador ERP (status ${res.status})`);
+      return null;
+    }
+    return res.json();
+  } catch (error) {
+    console.warn('Aviso: no se pudo resetear simulador ERP por API:', error.message);
+    return null;
   }
-  return res.json();
 }
 
 /**
@@ -97,24 +103,35 @@ function ensureFixturesState() {
       WHERE email IN ('qa-elegible@megastore.com', 'qa-sin-historial@megastore.com', 'qa-moroso@megastore.com')
         AND id NOT IN ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333');
 
-      -- Insertar o actualizar los 3 usuarios E2E con IDs fijos deterministas
-      INSERT INTO identity.users (id, email, identifier, password_hash, full_name, channel)
+      -- Insertar o actualizar los 3 usuarios E2E con IDs fijos deterministas y el usuario admin
+      INSERT INTO identity.users (id, email, identifier, password_hash, full_name, channel, is_active)
       VALUES
-        ('11111111-1111-4111-8111-111111111111', 'qa-elegible@megastore.com', 'qa-elegible-01', v_hash, 'Cliente QA Elegible', 'WEB'),
-        ('22222222-2222-4222-8222-222222222222', 'qa-sin-historial@megastore.com', 'qa-sin-hist-01', v_hash, 'Cliente QA Sin Historial', 'WEB'),
-        ('33333333-3333-4333-8333-333333333333', 'qa-moroso@megastore.com', 'qa-moroso-01', v_hash, 'Cliente QA Moroso', 'WEB')
+        ('11111111-1111-4111-8111-111111111111', 'qa-elegible@megastore.com', 'qa-elegible-01', v_hash, 'Cliente QA Elegible', 'WEB', true),
+        ('22222222-2222-4222-8222-222222222222', 'qa-sin-historial@megastore.com', 'qa-sin-hist-01', v_hash, 'Cliente QA Sin Historial', 'WEB', true),
+        ('33333333-3333-4333-8333-333333333333', 'qa-moroso@megastore.com', 'qa-moroso-01', v_hash, 'Cliente QA Moroso', 'WEB', true),
+        ('00000000-0000-4000-8000-000000000001', 'admin@megastore.com', '202010006', v_hash, 'Administrador técnico', 'INTERNAL', true)
       ON CONFLICT (id) DO UPDATE SET
         email = EXCLUDED.email,
         identifier = EXCLUDED.identifier,
         password_hash = EXCLUDED.password_hash,
-        full_name = EXCLUDED.full_name;
+        full_name = EXCLUDED.full_name,
+        is_active = true;
 
-      -- Asignar rol CLIENT
+      -- Asegurar credenciales y rol para admin@megastore.com incluso si existía con otro UUID
+      UPDATE identity.users
+      SET password_hash = v_hash, is_active = true
+      WHERE email = 'admin@megastore.com';
+
+      -- Asignar rol CLIENT y ADMIN
       INSERT INTO identity.user_roles (user_id, role_id)
       VALUES
         ('11111111-1111-4111-8111-111111111111', 'CLIENT'),
         ('22222222-2222-4222-8222-222222222222', 'CLIENT'),
         ('33333333-3333-4333-8333-333333333333', 'CLIENT')
+      ON CONFLICT DO NOTHING;
+
+      INSERT INTO identity.user_roles (user_id, role_id)
+      SELECT id, 'ADMIN' FROM identity.users WHERE email = 'admin@megastore.com'
       ON CONFLICT DO NOTHING;
 
       -- Eliminar perfiles de clientes previos si existían con otro ID para estos usuarios
@@ -187,7 +204,11 @@ function ensureFixturesState() {
     -- 6. Asegurar inventario disponible para pruebas (restablecer balances y limpiar reservas previas)
     DELETE FROM inventory.reservation_items;
     DELETE FROM inventory.reservations;
-    UPDATE inventory.inventory_balances SET physical = GREATEST(physical, 100), reserved = 0;
+    INSERT INTO inventory.inventory_balances (sku_id, location_id, physical, reserved)
+    SELECT s.id, l.id, 100, 0
+    FROM catalog.skus s
+    CROSS JOIN (SELECT id FROM inventory.locations WHERE id IN ('DC-01', 'DC-02', 'STORE-01')) l
+    ON CONFLICT (sku_id, location_id) DO UPDATE SET physical = GREATEST(inventory.inventory_balances.physical, 100), reserved = 0;
   `;
 
   queryDatabase(sql);

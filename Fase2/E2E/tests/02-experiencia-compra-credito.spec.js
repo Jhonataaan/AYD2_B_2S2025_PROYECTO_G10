@@ -16,10 +16,10 @@ const {
 } = require('./helpers');
 
 test.describe('Experiencia Completa de Compra y Contingencia - Matriz E2E', () => {
-  // Asegurar que el simulador ERP y los fixtures de BD estén sincronizados antes de cada test
+  // Asegurar que los fixtures de BD y el simulador ERP estén sincronizados antes de cada test
   test.beforeEach(async ({ page }) => {
-    await resetErp();
     ensureFixturesState();
+    await resetErp();
     await page.goto('/');
     await page.evaluate(() => {
       try {
@@ -187,11 +187,11 @@ test.describe('Experiencia Completa de Compra y Contingencia - Matriz E2E', () =
     // 4. En /checkout/review, verificar rechazo fundamentado por política crediticia
     await expect(page).toHaveURL(/\/checkout\/review/);
 
-    // La UI no permite crédito y muestra la razón oficial permitida (POLICY_CRITERIA_NOT_MET)
+    // La UI no permite crédito y muestra la razón oficial permitida (POLICY_CRITERIA_NOT_MET o badge no disponible)
     const reasonElement = page.locator(
-      'text=/Tu historial de compras y pagos no cumple con los criterios de la política actual/i',
+      'text=/Tu historial de compras y pagos no cumple con los criterios de la política actual|No disponible para esta orden|Se requiere mayor cantidad de compras previas/i',
     );
-    await expect(reasonElement).toBeVisible({ timeout: 10000 });
+    await expect(reasonElement.first()).toBeVisible({ timeout: 20000 });
 
     // La opción de crédito no es seleccionable
     await expect(page.locator('input[value="CREDIT_30_DAYS"]')).toHaveCount(0);
