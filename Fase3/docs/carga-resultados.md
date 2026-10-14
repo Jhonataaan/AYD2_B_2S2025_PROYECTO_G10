@@ -10,7 +10,7 @@
 
 - **SLO aprobados el 13/10/2026 (en parte):** solo tres umbrales. El p95 de consulta de estado (`GET /orders/:id/status`) < 5 s, el p95 de las operaciones de usuario (carrito, elegibilidad, checkout) < 3 s y el p95 de consulta de pagos (`GET /orders/:id/payments`) < 1 s. Lo que se puede afirmar es si cada perfil reducido **cumple en esta muestra local** esos tres umbrales (sección 2.3). Los demás SLO no tienen valor definido y no se evalúan. Los perfiles no tienen thresholds en k6.
 - **Las muestras son cortas:** solo se ejecutaron las **versiones reducidas** (2 a 3 minutos de carga cada una, 5 a 15 VUs). Con 44 a 252 iteraciones por perfil, los p99 dependen de muy pocas peticiones. Las versiones completas no se ejecutaron (sección 7).
-- **El entorno es local** (un portátil; hardware y límites en la sección 1). k6 corre en Docker en la misma máquina que el sistema y compiten por CPU. **No es comparable con staging.**
+- **El entorno es el stack local de Docker Compose, aceptado el 14/10/2026 como entorno representativo** (sección 1.1). Un portátil, con k6 en Docker en la misma máquina que el sistema, compitiendo por CPU. **No es comparable con staging.**
 - **El intervalo de exportación al ERP es el de compose:** `ERP_EXPORT_INTERVAL_MS=180000` (3 min).
 
 ## 1. Entorno de las corridas
@@ -38,6 +38,35 @@
 | `CREDIT_RECOVERY_BATCH_SIZE` / `CREDIT_RECOVERY_SWEEP_INTERVAL_MS` | 25 / 60000 | 25 / 60000 |
 | `CREDIT_MAX_AMOUNT_MINOR` | 5000000 | 5000000 |
 | `ERP_CREDIT_TERM_DAYS` (simulador ERP) | 30 (por defecto) | — (no existía) |
+
+### 1.1 Entorno representativo
+
+**Aceptación:** el 14/10/2026 el equipo aceptó que el entorno representativo de SGO3-13 sea el **stack local de Docker Compose** (la topología on-premises de la Fase 1). Aceptó: todo el equipo. Fuente: comunicado por Javier, sin acta.
+
+**Límites aceptados:**
+
+1. **Corridas reducidas:** 2 a 3 minutos de carga por perfil.
+2. **Hardware de un portátil:** k6 corre en la misma máquina que el sistema y compiten por CPU.
+3. **Staging (Cloud Run) no medido:** no se ejecutó ninguna corrida de carga contra staging.
+4. **Resultados no comparables con staging:** las cifras valen para este stack y este hardware, no para Cloud Run.
+
+**El stack, según `Fase2/compose.yaml`** (límites por defecto; las corridas los usaron sin cambios):
+
+| Servicio | Función | Instancias | CPU | Memoria | Red |
+| --- | --- | --- | --- | --- | --- |
+| `nginx` (`nginx:1.27-alpine`) | Entrada única; publica el puerto 8080 (`HTTP_PORT`) y reparte `/api` entre `api` y `api-2` (`Fase2/infrastructure/nginx/nginx.conf:13-16`) | 1 | 0,25 | 128 MB | `edge` e `internal` |
+| `api` y `api-2` | API del backend | 2 réplicas | 1 cada una | 768 MB cada una | `internal` |
+| `worker` | Worker del outbox y barridos | 1 | 1 | 768 MB | `internal` |
+| `web` | Frontend | 1 | 1 | 512 MB | `edge` e `internal` |
+| `postgres` (`postgres:17-alpine`) | Base de datos, con volumen `postgres_data`; puerto publicado solo en `127.0.0.1` | 1 | 1 | 1 GB | `internal` |
+| `payklik`, `logiexpress`, `sat`, `erp`, `pos`, `messaging` | Simuladores externos | 1 cada uno | 0,5 cada uno | 256 MB cada uno | `internal` |
+| `migrate` | Migraciones; termina al aplicarlas (`restart: no`) | — | 1 | 768 MB | `internal` |
+
+- **Red `internal`:** está declarada `internal: true`. Desde fuera del stack solo se llega por `nginx` (y a `postgres` desde `127.0.0.1`).
+- **Límites configurables:** `BACKEND_CPU_LIMIT`, `BACKEND_MEMORY_LIMIT`, `SIMULATOR_*`, `POSTGRES_*`, `WEB_*` y `NGINX_*`.
+- **Servicios del perfil `tools`:** `identity-seed` (cuentas semilla), `backend-tests` y `postgres-outbox-test` no forman parte del stack medido.
+
+Hardware, sistema operativo, Docker, k6 y la configuración efectiva de las corridas: tablas de arriba.
 
 ## 2. Resumen
 
