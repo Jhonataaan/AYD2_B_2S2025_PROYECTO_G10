@@ -1,7 +1,7 @@
 const { expect } = require('@playwright/test');
 const { execSync } = require('child_process');
 
-const ADMIN_EMAIL = 'admin@megastore.com';
+const ADMIN_EMAIL = 'qa-admin@megastore.com';
 const ADMIN_PASSWORD = '123456';
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
 

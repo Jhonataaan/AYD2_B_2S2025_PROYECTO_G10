@@ -44,12 +44,13 @@ module.exports = {
     name: 'Cliente QA Moroso',
     id: '33333333-3333-4333-8333-333333333333',
   },
-  // Administrador para manipulación de escenarios en simuladores
+  // Administrador dedicado para pruebas E2E
   ADMIN: {
-    email: 'admin@megastore.com',
+    email: 'qa-admin@megastore.com',
     password: '123456',
-    name: 'Administrador Técnico',
+    name: 'Administrador QA',
     role: 'ADMIN',
+    id: '00000000-0000-4000-8000-000000000001',
   },
 };
 
