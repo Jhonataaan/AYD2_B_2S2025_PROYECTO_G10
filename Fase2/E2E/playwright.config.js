@@ -3,6 +3,8 @@ const { defineConfig, devices } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: './tests',
+  /* Timeout por prueba de 60s para soportar llamadas con Docker, workers y BD */
+  timeout: 60000,
   /* Ejecución en paralelo */
   fullyParallel: false,
   /* Fallar en CI si se dejó test.only accidentalmente */
