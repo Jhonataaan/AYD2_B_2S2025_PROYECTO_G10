@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -75,6 +76,8 @@ interface DeliveryRow {
 
 @Injectable()
 export class CheckoutService implements CheckoutUseCases {
+  private readonly logger = new Logger(CheckoutService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     @Inject(CART_USE_CASES) private readonly cartService: CartUseCases,
@@ -370,15 +373,17 @@ export class CheckoutService implements CheckoutUseCases {
       try {
         creditApplication = await this.creditApplicationPort.createApplication({
           orderId,
-          customerId,
+          customerId: user.id,
           amount: snapshot.total,
           context: {
             ...context,
             idempotencyKey,
           },
         });
-      } catch {
-        // La solicitud queda registrada en el módulo de crédito
+      } catch (err) {
+        this.logger.error(
+          `Error al crear solicitud de crédito para orden ${orderId}: ${err instanceof Error ? err.message : err}`,
+        );
       }
     }
 

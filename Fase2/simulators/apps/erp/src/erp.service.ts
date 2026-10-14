@@ -212,6 +212,32 @@ export class ErpService {
       },
     ],
     [
+      '25d08bcb-f133-47b4-a110-140bcf808426',
+      {
+        customerId: '25d08bcb-f133-47b4-a110-140bcf808426',
+        hasHistory: true,
+        observedAt: new Date().toISOString(),
+        period: {
+          from: '2026-04-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+        },
+        purchases: {
+          orderCount: 4,
+          totalAmount: { amountMinor: 260000, currency: 'GTQ' },
+        },
+        payments: {
+          dueCount: 4,
+          paidOnTimeCount: 3,
+          paidLateCount: 0,
+          unpaidCount: 1,
+        },
+        returns: {
+          returnCount: 0,
+          returnedAmount: { amountMinor: 0, currency: 'GTQ' },
+        },
+      },
+    ],
+    [
       'customer-fixture-risky',
       {
         customerId: 'customer-fixture-risky',
