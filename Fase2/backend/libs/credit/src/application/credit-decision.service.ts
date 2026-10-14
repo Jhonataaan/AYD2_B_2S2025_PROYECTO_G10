@@ -57,9 +57,10 @@ export class CreditDecisionService {
       return { outcome: 'ALREADY_DECIDED' };
     }
 
+    // La solicitud guarda users.id; el historial ERP está bajo customers.id.
     const decision = await this.eligibility.assess(
       {
-        customerId: application.customerId,
+        customerId: application.erpCustomerId ?? application.customerId,
         orderId: application.orderId,
         amount: {
           amountMinor: application.amountMinor,
