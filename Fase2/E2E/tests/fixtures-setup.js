@@ -1,6 +1,6 @@
 const { execSync } = require('child_process');
 
-const ADMIN_EMAIL = 'admin@megastore.com';
+const ADMIN_EMAIL = 'qa-admin@megastore.com';
 const ADMIN_PASSWORD = '123456';
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
 
@@ -100,16 +100,16 @@ function ensureFixturesState() {
       UPDATE identity.users 
       SET email = concat('old_', floor(random()*100000)::text, '_', email),
           identifier = concat('old_', floor(random()*100000)::text, '_', identifier)
-      WHERE email IN ('qa-elegible@megastore.com', 'qa-sin-historial@megastore.com', 'qa-moroso@megastore.com')
-        AND id NOT IN ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333');
+      WHERE email IN ('qa-elegible@megastore.com', 'qa-sin-historial@megastore.com', 'qa-moroso@megastore.com', 'qa-admin@megastore.com')
+        AND id NOT IN ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333', '00000000-0000-4000-8000-000000000001');
 
-      -- Insertar o actualizar los 3 usuarios E2E con IDs fijos deterministas y el usuario admin
+      -- Insertar o actualizar los 4 usuarios dedicados E2E con IDs fijos deterministas
       INSERT INTO identity.users (id, email, identifier, password_hash, full_name, channel, is_active)
       VALUES
         ('11111111-1111-4111-8111-111111111111', 'qa-elegible@megastore.com', 'qa-elegible-01', v_hash, 'Cliente QA Elegible', 'WEB', true),
         ('22222222-2222-4222-8222-222222222222', 'qa-sin-historial@megastore.com', 'qa-sin-hist-01', v_hash, 'Cliente QA Sin Historial', 'WEB', true),
         ('33333333-3333-4333-8333-333333333333', 'qa-moroso@megastore.com', 'qa-moroso-01', v_hash, 'Cliente QA Moroso', 'WEB', true),
-        ('00000000-0000-4000-8000-000000000001', 'admin@megastore.com', '202010006', v_hash, 'Administrador técnico', 'INTERNAL', true)
+        ('00000000-0000-4000-8000-000000000001', 'qa-admin@megastore.com', 'qa-admin-01', v_hash, 'Administrador QA', 'INTERNAL', true)
       ON CONFLICT (id) DO UPDATE SET
         email = EXCLUDED.email,
         identifier = EXCLUDED.identifier,
@@ -117,21 +117,13 @@ function ensureFixturesState() {
         full_name = EXCLUDED.full_name,
         is_active = true;
 
-      -- Asegurar credenciales y rol para admin@megastore.com incluso si existía con otro UUID
-      UPDATE identity.users
-      SET password_hash = v_hash, is_active = true
-      WHERE email = 'admin@megastore.com';
-
       -- Asignar rol CLIENT y ADMIN
       INSERT INTO identity.user_roles (user_id, role_id)
       VALUES
         ('11111111-1111-4111-8111-111111111111', 'CLIENT'),
         ('22222222-2222-4222-8222-222222222222', 'CLIENT'),
-        ('33333333-3333-4333-8333-333333333333', 'CLIENT')
-      ON CONFLICT DO NOTHING;
-
-      INSERT INTO identity.user_roles (user_id, role_id)
-      SELECT id, 'ADMIN' FROM identity.users WHERE email = 'admin@megastore.com'
+        ('33333333-3333-4333-8333-333333333333', 'CLIENT'),
+        ('00000000-0000-4000-8000-000000000001', 'ADMIN')
       ON CONFLICT DO NOTHING;
 
       -- Eliminar perfiles de clientes previos si existían con otro ID para estos usuarios
