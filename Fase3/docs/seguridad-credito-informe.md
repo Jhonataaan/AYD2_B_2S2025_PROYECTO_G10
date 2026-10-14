@@ -167,3 +167,28 @@ Esta sección no es asesoría legal; para un despliegue real, confirmarla con qu
 - **Dependencias e imágenes:** sin `npm audit` ni escaneo de vulnerabilidades de imágenes en este ticket.
 - **Ataques de temporización** sobre la elegibilidad o el login.
 - **Reserva `EXPIRED`:** el caso `RELEASED` cubre la misma ruta de código, pero la expiración real (900 s) no se esperó.
+
+## 8. Cómo reproducir
+
+**Solo contra una pila local.** Nada de esta sección se ejecuta contra staging, contra sistemas ajenos ni dentro del CI. Las pruebas que hoy pasan ya están en la suite de integración del CI (`credit-security.e2e-spec.ts`). Los scripts de reproducción no forman parte de esa suite y rechazan cualquier destino que no sea `localhost` y el proyecto compose `sgo-diag` (`Fase3/security/repro/lib/repro.mjs`).
+
+1. **Pila local aislada.** Desde `Fase2/`, levantar el compose con un proyecto propio (`docker compose -p sgo-diag …`), aplicar `migrate` y ejecutar `identity-seed`, con secretos aleatorios solo en el entorno de la sesión. Al terminar, desmontarla por completo: `down -v` e imágenes del proyecto.
+2. **Pruebas automatizadas**, como el job de integración del CI:
+   - Unitarias del backend: `docker compose -p sgo-diag --profile tools run --rm --no-deps backend-tests pnpm test`.
+   - E2E del backend contra PostgreSQL y simuladores: levantar `postgres` y aplicar `migrate`, y después `docker compose -p sgo-diag --profile tools run --rm backend-tests`. Incluye `apps/api/test/security/credit-security.e2e-spec.ts`.
+   - Simulador ERP: `pnpm test` en `Fase2/simulators`.
+3. **Reproducciones de hallazgos** (desde la raíz del repositorio, con las variables de [`../security/repro/README.md`](../security/repro/README.md); las contraseñas solo por entorno):
+
+| Script | Hallazgo | Resultado esperado hoy |
+| --- | --- | --- |
+| `t13-reservation-id.mjs`, `t13-released-reservation.mjs` | H-01 | NO REPRODUCIDO: `409` y ninguna orden con una reserva inventada, ajena o `RELEASED` |
+| `t14-idempotency-key.mjs` | H-04 | NO REPRODUCIDO: `409` sin datos de la orden ajena |
+| `t24-invalid-order-id.mjs` | H-11 | NO REPRODUCIDO: `400` con un `orderId` inválido |
+| `h07-payment-race.mjs --pairs 200` | H-07 | NO REPRODUCIDO: ningún par con `409` y sin doble cobro |
+| `h02-credit-decision.mjs` | H-02 y H-21 | El cliente que cumple, `APPROVED`; el de 3 incidencias, `REJECTED`; `GET` de la solicitud, `200` a su dueño y `403` a otro |
+| `h21-moroso-fixture.mjs` | H-21 | El moroso, `INELIGIBLE / POLICY_CRITERIA_NOT_MET`; el elegible, `ELIGIBLE` |
+| `h20-payload-too-large.mjs` | H-20 | **REPRODUCIDO** (abierto): un cuerpo de 200 KB responde `500` |
+
+Cada script crea sus datos con el harness de carga, bajo un run-id propio, los limpia al terminar e imprime los datos personales enmascarados.
+
+**Manual técnico:** [Manual técnico de Fase 3 — sección de seguridad](./manual-tecnico.md#seguridad). *Marcador pendiente: el manual técnico de Fase 3 aún no existe; este enlace debe apuntar a su sección de seguridad cuando se publique.*
