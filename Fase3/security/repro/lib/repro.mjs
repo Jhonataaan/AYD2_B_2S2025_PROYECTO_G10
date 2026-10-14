@@ -124,7 +124,7 @@ function runNode(script, args, env) {
  * Crea los datos de la reproducción con prepare.mjs (clientes, SKU y stock del
  * run-id) y devuelve el manifest. Con creditUsers > 0 calienta esos clientes.
  */
-export function prepareRun({ users, creditUsers = 0, contentionStock = 10, env = process.env }) {
+export function prepareRun({ users, creditUsers = 0, contentionStock = 10, throughputIterations = 20, env = process.env }) {
   const runId = `sec${makeRunId().slice(-14)}`.slice(0, 24);
   const fixtureEnv = {
     ...env,
@@ -134,7 +134,7 @@ export function prepareRun({ users, creditUsers = 0, contentionStock = 10, env =
   };
   console.log(`[prepare] run-id ${runId}: ${users} clientes (${creditUsers} de crédito), contención ${contentionStock}`);
   const result = runNode('prepare.mjs', [
-    '--users', String(users), '--throughput-iterations', '20', '--credit-users', String(creditUsers),
+    '--users', String(users), '--throughput-iterations', String(throughputIterations), '--credit-users', String(creditUsers),
     '--contention-stock', String(contentionStock), '--run-id', runId,
   ], fixtureEnv);
   if (result.code !== 0) {

@@ -2,13 +2,14 @@
 
 Scripts que reproducen los huecos del checkout descritos en [`../../docs/seguridad-credito-amenazas.md`](../../docs/seguridad-credito-amenazas.md). El resultado de cada uno queda en [`../../docs/seguridad-credito-informe.md`](../../docs/seguridad-credito-informe.md).
 
-**No forman parte de la suite de CI.** Demuestran defectos abiertos, así que en CI saldrían en rojo. Viven aquí, fuera de `Fase2/backend/apps/api/test/security/`.
+**No forman parte de la suite de CI.** Demuestran defectos (abiertos o ya corregidos, para verificar su cierre), así que mientras el defecto esté abierto saldrían en rojo. Viven aquí, fuera de `Fase2/backend/apps/api/test/security/`.
 
 | Script | Hallazgo | Qué comprueba |
 | --- | --- | --- |
 | `t13-reservation-id.mjs` | T1.3 | Checkout con un `reservationId` inventado (¿orden sin reservar stock, sobreventa?) y con el de otro cliente (¿consume su reserva?), con PayKlik y con crédito. |
 | `t13-released-reservation.mjs` | T1.3 | Checkout con una reserva propia ya `RELEASED`, con crédito y con PayKlik (¿se crea la orden sin reservar nada?). |
 | `t14-idempotency-key.mjs` | T1.4 | `Idempotency-Key` de otro cliente (¿devuelve su orden, su entrega y su solicitud de crédito?) y la misma llave con otro payload (¿`409` o la orden original?). |
+| `h07-payment-race.mjs` | H-07 | Pares de pagos concurrentes con la misma `Idempotency-Key` (200 por defecto, `--pairs` o `REPRO_PAIRS`): ¿algún par recibe `409`? Comprueba por SQL que no haya doble cobro. |
 | `t24-invalid-order-id.mjs` | T2.4 | `orderId` con formato inválido en las rutas de crédito del checkout (¿`500`?). |
 
 Cada script imprime lo observado y termina con un veredicto por caso: **REPRODUCIDO**, **PARCIAL** o **NO REPRODUCIDO**.
@@ -33,6 +34,7 @@ node Fase3/security/repro/t24-invalid-order-id.mjs
 node Fase3/security/repro/t14-idempotency-key.mjs
 node Fase3/security/repro/t13-reservation-id.mjs
 node Fase3/security/repro/t13-released-reservation.mjs
+node Fase3/security/repro/h07-payment-race.mjs --pairs 200
 Remove-Item Env:LOAD_CLIENT_PASSWORD,Env:LOAD_STOCK_PASSWORD
 ```
 

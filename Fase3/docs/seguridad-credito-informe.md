@@ -1,6 +1,6 @@
 # Informe de seguridad del crédito propio (SGO3-14) — PRELIMINAR
 
-> **Estado del informe:** preliminar. Todos los hallazgos están **Abiertos**; las correcciones se registran aquí a medida que se apliquen, con su evidencia de cierre.
+> **Estado del informe:** preliminar. Las correcciones se registran aquí a medida que se aplican, con su evidencia de cierre (sección 4.4).
 > **Base revisada:** `develop` en `351fdeb` (13/10/2026). Modelo de amenazas: [`seguridad-credito-amenazas.md`](./seguridad-credito-amenazas.md) (los identificadores `T…` remiten a él). Reproducciones: [`../security/repro/`](../security/repro/README.md).
 > **Responsable del informe:** Javier (202307775). Sin identificadores de GCP, URL ni credenciales.
 
@@ -19,7 +19,7 @@ Rutas de backend relativas a `Fase2/backend/`. Responsables por módulo: **Danie
 | --- | --- | --- |
 | Alta | 3 (H-01, H-02, H-03) | 0 |
 | Media | 6 (H-04, H-05, H-06, H-08, H-09, H-10) | 0 |
-| Baja | 10 (H-07, H-11 a H-19) | 2 (C-01, C-02) |
+| Baja | 9 (H-11 a H-19) | 3 (C-01, C-02, H-07) |
 
 Los hallazgos Altos son de integridad del negocio, no de exposición de datos:
 
@@ -48,7 +48,7 @@ Resultado: **Cumple**, **No cumple** o **Pendiente** (aún sin ejecución). Las 
 | **SEC4** idempotencia | Llave de idempotencia de otro cliente en el checkout | `409` sin datos | `201`/`202` con la orden, el `customerId`, la entrega completa y, en crédito, la solicitud de la víctima; no se crea orden propia | E (`t14-idempotency-key.mjs`) | **No cumple** | H-04 |
 | | Misma llave, mismo cliente, otro payload | `409` | `201` con la orden original | E (`t14-idempotency-key.mjs`) | **No cumple** | H-04 |
 | | Misma llave de solicitud de crédito con otra huella | `409` | `replay` compara la huella y responde `409` (`credit-application.service.ts:83-93,96-112`) | L | Cumple | — |
-| | Dos pagos concurrentes con la misma llave | Un cobro; la segunda recibe el mismo resultado | Un cobro, pero la segunda puede recibir `409` (2 de 200 pares) | E (diagnóstico previo) | **No cumple** (sin doble cobro) | H-07 |
+| | Dos pagos concurrentes con la misma llave | Un cobro; la segunda recibe el mismo resultado | Antes: un cobro, pero la segunda podía recibir `409` (1 de 200 pares). Después de la corrección: 0 de 600 pares con `409`, un cobro por orden | E (`h07-payment-race.mjs`) | Cumple (corregido) | H-07 |
 | **SEC5** entradas inválidas | `orderId` con formato inválido en las rutas de crédito | `400` o `404` | `500` en 3 de 3 rutas; un UUID inexistente da `404` y `GET /orders/no-es-un-uuid` da `404` | E (`t24-invalid-order-id.mjs`) | **No cumple** | H-11 |
 | | Cuerpo de más de 100 KB | `413` controlado | Límite por defecto del parser JSON de Express | L | Pendiente | — |
 | | Respuesta del ERP incoherente o inválida | Se descarta; la elegibilidad queda `INDETERMINATE` | El lector exige `customerId` coherente y descarta lo demás (`libs/credit/src/application/erp-credit-history.reader.ts:97,147-151`); el checkout responde `400` con alternativa PayKlik (`checkout.service.ts:190-194`) | L (pruebas unitarias del lector) | Cumple | — |
@@ -81,7 +81,7 @@ Corridas del 13/10/2026 sobre `sgo-diag`, con datos creados y limpiados por cada
 | **H-04** | La idempotencia del checkout busca solo por llave: una llave ajena devuelve la orden, la entrega con datos personales y la solicitud de crédito de otro cliente; otro payload con la misma llave no da `409` (T1.4) | L y E | Alto (datos personales) | Baja (hay que conocer la llave de otro) | **Media** | `checkout.service.ts:110-113,343-347,497-560` | Daniel Estuardo | Abierto |
 | **H-05** | Un crédito rechazado deja su reserva `ACTIVE` hasta el TTL (900 s): un cliente inelegible puede bloquear stock repitiendo el intento (T1.5) | L y E (corridas de carga) | Medio | Media | **Media** | `checkout.service.ts:136` frente a `:171` | Daniel Estuardo | Abierto |
 | **H-06** | El access token sigue válido hasta 900 s tras desactivar a un usuario: el guard solo verifica firma y expiración (T6.2) | L | Medio | Baja | **Media** | `apps/api/src/auth/guards/jwt-auth.guard.ts:25`; `JWT_ACCESS_TTL_SECONDS` (`Fase2/compose.yaml:14`) | Equipo (autenticación) | Abierto (decisión: documentar) |
-| **H-07** | Carrera en `createPayment`: con dos peticiones simultáneas con la misma llave, la segunda no encuentra el pago por llave pero sí el pago activo de la orden y recibe `409` en vez del mismo resultado. Sin doble cobro | L y E (2 de 200 pares) | Bajo | Media | **Baja** (rompe el contrato de idempotencia, sin doble cobro) | `apps/api/src/payments/application/payments.service.ts:100-111,142-144` | Edison | Abierto |
+| **H-07** | Carrera en `createPayment`: con dos peticiones simultáneas con la misma llave, la segunda no encuentra el pago por llave pero sí el pago activo de la orden y recibe `409` en vez del mismo resultado. Sin doble cobro | L y E | Bajo | Media | **Baja** (rompe el contrato de idempotencia, sin doble cobro) | `apps/api/src/payments/application/payments.service.ts:100-111,142-144` (antes) | Edison | **Corregido** (sección 4.4) |
 | **H-08** | Sin limitación de tasa en la API: cada consulta de elegibilidad llega al ERP (T3.4) | L | Medio | Media | **Media** | `apps/api/src` (no hay `Throttler`) | Daniel Estuardo (checkout) y Jhonatan (borde) | Abierto |
 | **H-09** | El simulador ERP no autentica al llamante: la red interna es su único control para `record-sale`, `record-payment` y `__admin/*` (T5.1) | L | Alto | Baja | **Media** | `Fase2/simulators/apps/erp/src/erp.controller.ts:43-136` | Jhonatan | Abierto |
 | **H-10** | Credenciales de prueba de staging cortas y conocidas por todo el equipo en una API pública; además, `Fase3/docs/recuperacion-staging.md` versiona identificadores de `<proyecto>` y nombres de `<servicio>` (T6.3) | L | Alto | Baja | **Media** | Entorno de staging; `Fase3/docs/recuperacion-staging.md` | Jhonatan | Abierto (decisión: rotar al terminar la evaluación) |
@@ -102,9 +102,15 @@ Corridas del 13/10/2026 sobre `sgo-diag`, con datos creados y limpiados por cada
 | C-01 | El escáner PCI de la suite de seguridad daba falsos positivos intermitentes | `cc6f1e1` (08/10/2026) afina `libs/security/src/pan-cvv-scanner.ts` y agrega 204 líneas de casos en su `spec` | Suite de seguridad estable en CI desde ese commit |
 | C-02 | El resumen de k6 incluía `setup_data`, donde viajan los tokens de sesión | Antes de versionarse: el harness no usa `--summary-export` y su `handleSummary` excluye `setup_data` (`Fase3/load/k6/lib/summary-text.js:4-9`, desde `ef5731d`) | Ningún resumen versionado contiene tokens; `Fase3/load/runs/` está ignorado por Git |
 
+### 4.4 Correcciones aplicadas
+
+| Hallazgo | Cambio | Prueba que lo reproduce | Antes | Después | Suites |
+| --- | --- | --- | --- | --- | --- |
+| **H-07** carrera en `createPayment` | Si el pago activo de la orden es de la misma llave, se devuelve su `replay` (que ya compara la huella y responde `409` ante otro payload); en el `catch` de `ActivePaymentExistsError` se busca otra vez por llave antes de responder `409` (`apps/api/src/payments/application/payments.service.ts:110-117,149-155`) | Unitarias nuevas en `payments.service.spec.ts` (bloque «carrera: la búsqueda por llave lee antes de que el primero confirme»): las 2 primeras fallaban con el código anterior (`409` en `:111` y `:143`); las 2 últimas fijan que otro payload u otra llave siguen dando `409` | `h07-payment-race.mjs`: 1 de 200 pares con `409` (0,5 %), sin doble cobro — **REPRODUCIDO** | 0 de 600 pares con `409`, un pago y un intento de cobro por orden — **NO REPRODUCIDO** | Unitarias del backend: 95 archivos, 693 pruebas, todas en verde. Suite e2e como el job de integración del CI, 3 veces en `sgo-diag`: 38 suites, 121 de 121 en cada corrida, sin saltadas |
+
 ## 5. Corrección mínima propuesta (Alta y Media, más H-07)
 
-Propuestas sin aplicar. H-07 es Baja, pero se incluye porque ya está planificada su corrección. Cada una debe llegar con una prueba que falle antes y pase después.
+Propuestas sin aplicar, salvo las marcadas como aplicadas. H-07 es Baja, pero se incluye porque su corrección ya está planificada. Cada una debe llegar con una prueba que falle antes y pase después.
 
 | Id | Corrección mínima propuesta |
 | --- | --- |
@@ -114,7 +120,7 @@ Propuestas sin aplicar. H-07 es Baja, pero se incluye porque ya está planificad
 | H-04 | Filtrar la búsqueda por llave por el cliente del JWT. Si la orden hallada es de otro cliente, `409` sin datos; si es del mismo cliente, comparar una huella del payload (modo de pago, entrega y carrito) y responder `409` si difiere. |
 | H-05 | Evaluar la elegibilidad **antes** de reservar, o liberar la reserva en la rama de rechazo. |
 | H-06 | Decisión: documentar. Mitigación mínima si se pide: comprobar `is_active` del usuario en el guard (una consulta por petición), o bajar el TTL del access token. |
-| H-07 | En `createPayment`, si la búsqueda por llave falla pero el pago activo de la orden tiene la misma llave, devolver `replay(active, …)` (que ya compara la huella) en vez de `409`; en el `catch` de `ActivePaymentExistsError`, buscar otra vez por llave antes de responder `409`. |
+| H-07 | **Aplicada** (sección 4.4). En `createPayment`, si la búsqueda por llave falla pero el pago activo de la orden tiene la misma llave, devolver `replay(active, …)` (que ya compara la huella) en vez de `409`; en el `catch` de `ActivePaymentExistsError`, buscar otra vez por llave antes de responder `409`. |
 | H-08 | Limitación de tasa por usuario en `GET /checkouts/credit-eligibility` y en el login (Nginx o `@nestjs/throttler`; lo segundo agrega dependencia y queda a decisión del equipo). |
 | H-09 | Mantener ingress interno con IAM en staging (ya aplicado) y documentarlo como control obligatorio; opcional: un secreto compartido entre el worker y el ERP. |
 | H-10 | Rotar las credenciales de staging al terminar la evaluación, con contraseñas largas, y reemplazar los identificadores de `recuperacion-staging.md` por marcadores. |
@@ -146,7 +152,6 @@ Esta sección no es asesoría legal; para un despliegue real, confirmarla con qu
 
 - **Staging.** Ninguna prueba de seguridad se ejecutó contra staging ni contra sistemas ajenos (sin escaneo agresivo, por diseño del ticket). Los controles de staging (ingress interno con IAM, usuarios SQL mínimos) se revisaron por documentación.
 - **H-05, H-06, H-08 y H-09** se sostienen por lectura de código; H-05 se observó además en las corridas de carga. No tienen script propio.
-- **H-07** proviene de un diagnóstico previo (2 de 200 pares); se volverá a medir con un script al corregirlo.
 - **Límite de tamaño del cuerpo** (`413`), **SSE entre réplicas** con tokens ajenos, y **concurrencia** de solicitudes de crédito con la misma llave desde clientes distintos.
 - **Frontend:** XSS, CSRF, almacenamiento de tokens en el navegador y cabeceras de seguridad de Nginx.
 - **Dependencias e imágenes:** sin `npm audit` ni escaneo de vulnerabilidades de imágenes en este ticket.
