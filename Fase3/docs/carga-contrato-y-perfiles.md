@@ -1,6 +1,6 @@
 # Contrato de carga y perfiles LOAD-01..05 — SGO3-13
 
-> **Estado:** contrato inicial **por aprobar**. Ningún valor de este documento es un SLO aprobado. Los umbrales con fuente se marcan "propuesto, por aprobar"; los que no tienen fuente, "a definir por el equipo". No se declara éxito de ningún perfil hasta que el equipo apruebe estos valores (puerta de cierre del ticket).
+> **Estado:** contrato **aprobado en parte** el 13/10/2026: solo los tres umbrales de la sección 2 que tenían valor (consulta de estado, operaciones de usuario y consulta de pagos); el resto sigue sin valor definido. Los umbrales con fuente se marcan "propuesto, por aprobar"; los que no tienen fuente, "a definir por el equipo". Sobre los tres umbrales aprobados se puede afirmar si cada perfil reducido **cumple en su muestra local** ([`carga-resultados.md`](./carga-resultados.md), sección 2.3); los SLO sin valor definido no se evalúan.
 
 > **Actualización 14/10/2026 (tras las correcciones de SGO3-14).** El defecto del id del crédito (H-02, [ADR-028](./adrs/ADR-028-id-canonico-cliente-credito.md)) y el cálculo de impagas del ERP (H-21) están corregidos. Ahora la solicitud de crédito nace en el checkout y el worker la decide en segundos. `GET .../credit-application` devuelve la solicitud a su dueño. El historial del simulador ERP vive en PostgreSQL. C11a se ejercita y C12b se redefinió (sección 3). Los resultados están en [`carga-resultados.md`](./carga-resultados.md). Las menciones al defecto que siguen en este documento se conservan como contexto de las corridas del 13/10 y quedan marcadas como corregidas.
 
@@ -103,20 +103,20 @@ Todos los perfiles reportan las mismas métricas para que sean comparables:
 
 | Métrica | Valor propuesto | Fuente | Estado | Estado de aprobación | Fecha | Aprobó |
 | --- | --- | --- | --- | --- | --- | --- |
-| p95 de consulta de estado (`GET /orders/:id/status`) | < 5 s | Enunciado de Fase 2: consulta de estado de la orden "en menos de 5 segundos" | **Propuesto, por aprobar** | Pendiente |  |  |
-| p95 de operaciones de usuario (carrito, elegibilidad, checkout) | < 3 s | Enunciado de Fase 2, DoD arquitectural: "tiempo de respuesta < 3s" (lo da como **ejemplo**) | **Propuesto, por aprobar**; al ser un ejemplo, el equipo debe confirmarlo | Pendiente |  |  |
-| p95 de consulta de pagos (`GET /orders/:id/payments`) | < 1 s | Enunciado de Fase 2: consultas de intentos de cobro "en < 1 segundo" para Finanzas | **Propuesto, por aprobar** | Pendiente |  |  |
-| Pago con PayKlik (`POST /orders/:id/payments`) | Sin umbral propio. Condición de prueba: latencia simulada de 800 ms (`PAYKLIK_BASE_LATENCY_MS=800`) y timeout del adaptador de 5 s (`PAYKLIK_REQUEST_TIMEOUT_MS`, valor por defecto 5000) | Enunciado general: PayKlik con "latencia cercana a 800 milisegundos", hasta 5 s en alta demanda; Fase 1, RES-04 | Condición del entorno **por aprobar**; umbral de p95 **a definir por el equipo** | Pendiente |  |  |
-| p99 de cualquier endpoint | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
-| Tasa máxima de errores técnicos | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
-| Throughput objetivo (LOAD-04) y pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
-| Proporción crédito / tradicional (LOAD-03..05) | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
-| Recuperación tras el pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
-| Tiempo hasta la decisión de crédito | — | Medido el 14/10 en las corridas reducidas: orden → decisión, menos de 1,1 s (sección 1.3; [`carga-resultados.md`](./carga-resultados.md)) | **A definir por el equipo** | Pendiente |  |  |
-| CPU, memoria, conexiones de BD, backlog del outbox | — | Sin fuente; SGO2-30 los registró como observación | **A definir por el equipo** | Pendiente |  |  |
-| Duplicados (órdenes, cobros, solicitudes) | 0 | Ticket SGO3-13: "cero duplicados" | Criterio de corrección, no SLO de rendimiento | Pendiente |  |  |
+| p95 de consulta de estado (`GET /orders/:id/status`) | < 5 s | Enunciado de Fase 2: consulta de estado de la orden "en menos de 5 segundos" | Propuesto y **aprobado** | Aprobado | 13/10/2026, 20:00 (hora de Guatemala) | Todo el equipo (comunicado por Javier, sin acta) |
+| p95 de operaciones de usuario (carrito, elegibilidad, checkout) | < 3 s | Enunciado de Fase 2, DoD arquitectural: "tiempo de respuesta < 3s" (lo da como **ejemplo**) | Propuesto y **aprobado**; al ser un ejemplo, el equipo debe confirmarlo | Aprobado | 13/10/2026, 20:00 (hora de Guatemala) | Todo el equipo (comunicado por Javier, sin acta) |
+| p95 de consulta de pagos (`GET /orders/:id/payments`) | < 1 s | Enunciado de Fase 2: consultas de intentos de cobro "en < 1 segundo" para Finanzas | Propuesto y **aprobado** | Aprobado | 13/10/2026, 20:00 (hora de Guatemala) | Todo el equipo (comunicado por Javier, sin acta) |
+| Pago con PayKlik (`POST /orders/:id/payments`) | Sin umbral propio. Condición de prueba: latencia simulada de 800 ms (`PAYKLIK_BASE_LATENCY_MS=800`) y timeout del adaptador de 5 s (`PAYKLIK_REQUEST_TIMEOUT_MS`, valor por defecto 5000) | Enunciado general: PayKlik con "latencia cercana a 800 milisegundos", hasta 5 s en alta demanda; Fase 1, RES-04 | Condición del entorno **por aprobar**; umbral de p95 **a definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| p99 de cualquier endpoint | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Tasa máxima de errores técnicos | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Throughput objetivo (LOAD-04) y pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Proporción crédito / tradicional (LOAD-03..05) | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Recuperación tras el pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Tiempo hasta la decisión de crédito | — | Medido el 14/10 en las corridas reducidas: orden → decisión, menos de 1,1 s (sección 1.3; [`carga-resultados.md`](./carga-resultados.md)) | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| CPU, memoria, conexiones de BD, backlog del outbox | — | Sin fuente; SGO2-30 los registró como observación | **A definir por el equipo** | Pendiente (sin valor definido) |  |  |
+| Duplicados (órdenes, cobros, solicitudes) | 0 | Ticket SGO3-13: "cero duplicados" | Criterio de corrección, no SLO de rendimiento | No aplica: criterio de corrección, no SLO. Lo comprueban C2 y C5 de `verify` (y C10 para las solicitudes de crédito) |  |  |
 
-"Estado de aprobación", "Fecha" y "Aprobó" se completan cuando el equipo o el PO apruebe cada valor (sección 6, dependencia D3). Mientras digan "Pendiente", ningún perfil declara éxito y los perfiles no tienen thresholds.
+**Aprobación del 13/10/2026, 20:00 (hora de Guatemala):** aprobó todo el equipo. Fuente: comunicado por Javier, **sin acta**. Se aprobaron solo los tres umbrales que ya tenían valor (consulta de estado < 5 s, operaciones de usuario < 3 s y consulta de pagos < 1 s), cada uno con su fuente. Las filas "a definir por el equipo" no tienen valor y siguen **Pendiente (sin valor definido)**: no se evalúan. La comparación de las corridas con los tres umbrales aprobados está en [`carga-resultados.md`](./carga-resultados.md). Los perfiles siguen sin thresholds en k6.
 
 Referencia, no umbral: en SGO2-30 (local, 23/09/2026) el p95 de checkout fue 1,290.7 ms con 25 clientes y 4,755.1 ms con 200. El simulador de PayKlik corría con latencia base de 0 ms, por lo que esa corrida no representa la latencia contractual.
 
@@ -224,7 +224,7 @@ La URL destino **no** va en el perfil: se pasa por variable de entorno (`TARGET_
 | --- | --- | --- |
 | Entorno cloud representativo: URL destino, tamaño de recursos y forma de medir CPU/memoria sin `docker stats` (por ejemplo, la monitorización del proveedor) | Jhonatan (SGO3-18) | Medición final en entorno representativo |
 | Acceso a la BD del entorno (URL con usuario de permisos mínimos o túnel) **o** una forma acordada de crear fixtures en cloud (usuarios y SKU; hoy los SKU solo se crean por SQL) | Jhonatan (SGO3-18) | Preparación y limpieza en cloud |
-| Aprobación de SLO, proporción crédito/tradicional, concurrencia/tasa de LOAD-04 y pico de LOAD-05 | Equipo / PO (D3) | Declarar éxito de cualquier perfil |
+| Aprobación de SLO (hecha en parte el 13/10/2026: los tres umbrales con valor), proporción crédito/tradicional, concurrencia/tasa de LOAD-04 y pico de LOAD-05 | Equipo / PO (D3) | Evaluar los SLO que siguen sin valor definido |
 | Corrección del defecto del id en el checkout de crédito (**hecha el 14/10**, ADR-028) y de la reserva retenida en créditos rechazados (pendiente) | Daniel Estuardo Salvatierra (SGO3-9) y Edison Garcia (SGO3-3) | Que el "tiempo hasta la decisión" mida la evaluación y no el barrido; C10 en el checkout; consulta de la decisión por la API |
 | Decisión sobre `ERP_EXPORT_INTERVAL_MS` (3 o 30 min), registrada en un ADR | Equipo | Comparabilidad entre corridas |
 | Acuerdo sobre la interfaz de perfil y el formato del reporte | Daniel Chinchilla (SGO3-16) | Reutilización del harness en estrés |
