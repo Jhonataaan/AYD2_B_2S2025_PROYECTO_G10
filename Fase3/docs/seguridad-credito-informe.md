@@ -1,0 +1,154 @@
+# Informe de seguridad del crédito propio (SGO3-14) — PRELIMINAR
+
+> **Estado del informe:** preliminar. Todos los hallazgos están **Abiertos**; las correcciones se registran aquí a medida que se apliquen, con su evidencia de cierre.
+> **Base revisada:** `develop` en `351fdeb` (13/10/2026). Modelo de amenazas: [`seguridad-credito-amenazas.md`](./seguridad-credito-amenazas.md) (los identificadores `T…` remiten a él). Reproducciones: [`../security/repro/`](../security/repro/README.md).
+> **Responsable del informe:** Javier (202307775). Sin identificadores de GCP, URL ni credenciales.
+
+## 1. Cómo leer este informe
+
+- **(L) leído:** conclusión por lectura de código, con `archivo:línea`.
+- **(E) observado:** comportamiento medido en una ejecución, con la corrida o el script que lo produjo. Las ejecuciones son locales, sobre la pila aislada `sgo-diag` de `Fase2/compose.yaml`.
+- **Impacto** (qué se pierde si ocurre) y **probabilidad** (qué tan fácil es que ocurra) se califican por separado: Alto, Medio o Bajo. La **severidad** las combina con la escala del modelo de amenazas (sección 1).
+- **Estado:** Abierto, Corregido (con la evidencia del cierre) o Aceptado (decisión documentada de no corregir en esta fase).
+
+Rutas de backend relativas a `Fase2/backend/`. Responsables por módulo: **Daniel Estuardo** (checkout), **Edison** (pagos y crédito), **Jhonatan** (ERP y despliegue).
+
+## 2. Resumen
+
+| Severidad | Abiertos | Corregidos |
+| --- | --- | --- |
+| Alta | 3 (H-01, H-02, H-03) | 0 |
+| Media | 6 (H-04, H-05, H-06, H-08, H-09, H-10) | 0 |
+| Baja | 10 (H-07, H-11 a H-19) | 2 (C-01, C-02) |
+
+Los hallazgos Altos son de integridad del negocio, no de exposición de datos:
+
+- **H-01:** el checkout acepta cualquier `reservationId`, lo que permite vender stock no reservado y consumir la reserva de otro cliente.
+- **H-02:** la decisión de crédito consulta el historial con un identificador distinto del que usa el ERP; todo cliente con perfil queda rechazado.
+- **H-03:** no hay tope de crédito por cliente.
+
+El hallazgo de privacidad más grave es **H-04**: una llave de idempotencia ajena devuelve nombre, teléfono y dirección de otro cliente.
+
+## 3. Casos de seguridad SEC1 a SEC5
+
+Resultado: **Cumple**, **No cumple** o **Pendiente** (aún sin ejecución). Las pruebas que hoy cumplen se agregan a la suite de CI `apps/api/test/security/credit-security.e2e-spec.ts`; las que no cumplen se demuestran con los scripts de `Fase3/security/repro/`, fuera de la suite.
+
+| Caso | Prueba | Esperado | Observado | Fuente | Resultado | Hallazgo |
+| --- | --- | --- | --- | --- | --- | --- |
+| **SEC1** acceso cruzado | Cliente A consulta la solicitud de crédito de la orden de B | `403` sin datos | `403` si no es dueño ni personal (`apps/api/src/checkout/application/checkout.service.ts:445-455`); la capa de crédito responde `null` ante un recurso ajeno (`libs/credit/src/application/credit-application.service.ts:74-81`) | L | Cumple (pendiente de E en la suite) | — |
+| | Cliente A pasa a PayKlik la orden de B | `403` | `403` (`checkout.service.ts:471-481`) | L | Cumple (pendiente de E en la suite) | — |
+| | Cliente A usa en su checkout la reserva de B | `409`; la reserva de B intacta | `201` (PayKlik) y `202` (crédito); la reserva de B queda `CONSUMED`, B no puede liberarla (`409`) y su orden comparte la reserva | E (`t13-reservation-id.mjs`) | **No cumple** | H-01 |
+| | El dueño consulta su propia solicitud | `200` con la solicitud | `null` para todo cliente con perfil (`checkout.service.ts:376` frente a `:457-458`) | L y E (sonda del 12/10) | **No cumple** | H-02 |
+| **SEC2** sesión y rol | Sin token en las rutas de crédito y del panel | `401` | `JwtAuthGuard` en `checkout.controller.ts:35` y en los controladores de `admin/*` | L | Cumple (pendiente de E en la suite) | — |
+| | Rol distinto de `ADMIN` en `/admin/erp-simulator/*` | `403` | `@Roles('ADMIN')` (`apps/api/src/admin/erp-simulator/erp-simulator-admin.controller.ts:25-27`); `/admin/outbox` y `/admin/payklik-simulator` ya probados en `authorization-security.e2e-spec.ts` | L; E para outbox y PayKlik (CI) | Cumple (ERP pendiente de E) | — |
+| | Decisiones internas (`decision_checks`) en respuestas públicas | No aparecen | `toResult` no las incluye (`credit-application.service.ts:114-136`); el panel de outbox no proyecta jobs de evaluación ni ERP (`libs/outbox/src/application/outbox-payload-projection.ts:122-181`) | L | Cumple | — |
+| **SEC3** manipulación del cuerpo | `customerId`, monto, moneda o estado en el cuerpo del checkout | Se ignoran; la orden usa el JWT y el carrito | El cliente sale del JWT (`checkout.service.ts:117,223,376`), el monto del snapshot (`:175,206-207,377`) y el estado es fijo (`:209-210`). Los campos extra se aceptan en silencio porque el DTO es una interfaz (`libs/contracts/src/orders/checkout.contracts.ts:29`) | L | Cumple (pendiente de E en la suite) | H-16 |
+| | `reservationId` inventado en el cuerpo | `409`; sin orden | Se crearon 4 órdenes (3 PayKlik y 1 de crédito) sobre un SKU de 2 unidades sin cambiar lo reservado; otro cliente reservó después las 2 unidades; una orden pagada quedó `CONFIRMED` sin unidad reservada | E (`t13-reservation-id.mjs`) | **No cumple** | H-01 |
+| | `reservationId` propio ya `RELEASED` | `409`; sin orden | `202` (crédito) y `201` (PayKlik): la orden apunta a la reserva liberada, que sigue `RELEASED`, y no se reserva nada | E (`t13-released-reservation.mjs`) | **No cumple** | H-01 |
+| **SEC4** idempotencia | Llave de idempotencia de otro cliente en el checkout | `409` sin datos | `201`/`202` con la orden, el `customerId`, la entrega completa y, en crédito, la solicitud de la víctima; no se crea orden propia | E (`t14-idempotency-key.mjs`) | **No cumple** | H-04 |
+| | Misma llave, mismo cliente, otro payload | `409` | `201` con la orden original | E (`t14-idempotency-key.mjs`) | **No cumple** | H-04 |
+| | Misma llave de solicitud de crédito con otra huella | `409` | `replay` compara la huella y responde `409` (`credit-application.service.ts:83-93,96-112`) | L | Cumple | — |
+| | Dos pagos concurrentes con la misma llave | Un cobro; la segunda recibe el mismo resultado | Un cobro, pero la segunda puede recibir `409` (2 de 200 pares) | E (diagnóstico previo) | **No cumple** (sin doble cobro) | H-07 |
+| **SEC5** entradas inválidas | `orderId` con formato inválido en las rutas de crédito | `400` o `404` | `500` en 3 de 3 rutas; un UUID inexistente da `404` y `GET /orders/no-es-un-uuid` da `404` | E (`t24-invalid-order-id.mjs`) | **No cumple** | H-11 |
+| | Cuerpo de más de 100 KB | `413` controlado | Límite por defecto del parser JSON de Express | L | Pendiente | — |
+| | Respuesta del ERP incoherente o inválida | Se descarta; la elegibilidad queda `INDETERMINATE` | El lector exige `customerId` coherente y descarta lo demás (`libs/credit/src/application/erp-credit-history.reader.ts:97,147-151`); el checkout responde `400` con alternativa PayKlik (`checkout.service.ts:190-194`) | L (pruebas unitarias del lector) | Cumple | — |
+| | Job de pago ERP con claves extra o incoherentes | `INVALID_JOB_PAYLOAD` | Exactamente 3 claves coherentes con el agregado (`apps/worker/src/erp-sale/erp-payment-registration.handler.ts:42-58`) | L | Cumple | — |
+
+## 4. Hallazgos
+
+### 4.1 Evidencia de los hallazgos reproducidos (E)
+
+Corridas del 13/10/2026 sobre `sgo-diag`, con datos creados y limpiados por cada script (limpieza con código 0 y saldos coherentes). Los datos personales de la víctima son ficticios y se imprimen enmascarados.
+
+| Script | Caso | Resultado |
+| --- | --- | --- |
+| `t13-reservation-id.mjs` | T1.3a `reservationId` inventado | **REPRODUCIDO.** 4 órdenes (`202` crédito, 3 × `201` PayKlik) sobre un SKU de 2 unidades; `reserved` 0→0, disponible 2→2; después otro cliente reservó 2 unidades (`201`). Una orden pagada pasó a `CONFIRMED` con `reserved` en 0. |
+| | T1.3b reserva ajena, PayKlik | **REPRODUCIDO.** Checkout ajeno `201`; reserva de la víctima `CONSUMED` antes de su compra; liberarla `409`; 2 órdenes comparten la reserva. |
+| | T1.3b reserva ajena, crédito | **REPRODUCIDO.** Checkout ajeno `202`; mismo efecto que con PayKlik. |
+| `t13-released-reservation.mjs` | T1.3 reserva `RELEASED` | **REPRODUCIDO** con crédito (`202`, `CREDIT_PENDING`) y con PayKlik (`201`, `PENDING_PAYMENT`): la orden apunta a una reserva que sigue `RELEASED` y `reserved` no cambia (0→0). |
+| `t14-idempotency-key.mjs` | Llave ajena, PayKlik | **REPRODUCIDO.** `201` con la orden y la entrega de la víctima (nombre, teléfono, dirección). |
+| | Llave ajena, crédito | **REPRODUCIDO.** `202` con la orden, la entrega y la solicitud de crédito (`PENDING_EVALUATION`) de la víctima. |
+| | Misma llave, otro payload | **REPRODUCIDO.** `201` con la orden original en vez de `409`. |
+| `t24-invalid-order-id.mjs` | `orderId` inválido | **REPRODUCIDO.** `500` en `GET .../credit-application` y `POST .../switch-to-payklik` con `no-es-un-uuid` y con 300 caracteres. |
+
+### 4.2 Tabla de hallazgos
+
+| Id | Hallazgo (modelo) | Fuente | Impacto | Probabilidad | Severidad | Archivo | Responsable | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **H-01** | El checkout acepta un `reservationId` inventado, ajeno o `RELEASED`: crea la orden sin reservar stock (sobreventa) o consume la reserva de otro cliente (T1.3) | L y E | Alto | Alta (solo requiere una cuenta de cliente) | **Alta** | `checkout.service.ts:133-147,356-362`; `apps/api/src/reservations/infrastructure/adapters/inventory-reservation.adapter.ts:58-60`; `libs/database/src/migrations/1789003400000-create-order-tables.ts:14` | Daniel Estuardo | Abierto |
+| **H-02** | La decisión de crédito consulta el ERP con `users.id`, mientras la elegibilidad y el ERP usan `customers.id`: todo cliente con perfil queda `REJECTED / INSUFFICIENT_HISTORY`, y su dueño no puede consultar la solicitud. Los E2E de compra lo **enmascaran** al sembrar el historial bajo ambos ids (T3.2, T2.3) | L y E | Alto (el crédito no funciona) | Alta (afecta a todos) | **Alta** | `libs/credit/src/application/credit-decision.service.ts:62`; `checkout.service.ts:117,323,376,457-458`; `Fase2/E2E/tests/fixtures-setup.js:148-171` | Edison (crédito) y Daniel Estuardo (checkout) | Abierto |
+| **H-03** | Historial auto-fabricable **mitigado en parte** (v1.1 exige pagos), pero bastan 2 compras pagadas de cualquier monto para financiar hasta Q 50,000.00 por orden, sin tope por cliente (solicitudes, obligaciones ni monto acumulado) (T3.1) | L | Alto | Media | **Alta** | `libs/credit/src/domain/credit-policy.ts:181-193`; `libs/database/src/migrations/1789005000000-create-credit-tables.ts:30-32,66-67` | Edison | Abierto (decisión: documentar; no se cambian umbrales en esta fase) |
+| **H-04** | La idempotencia del checkout busca solo por llave: una llave ajena devuelve la orden, la entrega con datos personales y la solicitud de crédito de otro cliente; otro payload con la misma llave no da `409` (T1.4) | L y E | Alto (datos personales) | Baja (hay que conocer la llave de otro) | **Media** | `checkout.service.ts:110-113,343-347,497-560` | Daniel Estuardo | Abierto |
+| **H-05** | Un crédito rechazado deja su reserva `ACTIVE` hasta el TTL (900 s): un cliente inelegible puede bloquear stock repitiendo el intento (T1.5) | L y E (corridas de carga) | Medio | Media | **Media** | `checkout.service.ts:136` frente a `:171` | Daniel Estuardo | Abierto |
+| **H-06** | El access token sigue válido hasta 900 s tras desactivar a un usuario: el guard solo verifica firma y expiración (T6.2) | L | Medio | Baja | **Media** | `apps/api/src/auth/guards/jwt-auth.guard.ts:25`; `JWT_ACCESS_TTL_SECONDS` (`Fase2/compose.yaml:14`) | Equipo (autenticación) | Abierto (decisión: documentar) |
+| **H-07** | Carrera en `createPayment`: con dos peticiones simultáneas con la misma llave, la segunda no encuentra el pago por llave pero sí el pago activo de la orden y recibe `409` en vez del mismo resultado. Sin doble cobro | L y E (2 de 200 pares) | Bajo | Media | **Baja** (rompe el contrato de idempotencia, sin doble cobro) | `apps/api/src/payments/application/payments.service.ts:100-111,142-144` | Edison | Abierto |
+| **H-08** | Sin limitación de tasa en la API: cada consulta de elegibilidad llega al ERP (T3.4) | L | Medio | Media | **Media** | `apps/api/src` (no hay `Throttler`) | Daniel Estuardo (checkout) y Jhonatan (borde) | Abierto |
+| **H-09** | El simulador ERP no autentica al llamante: la red interna es su único control para `record-sale`, `record-payment` y `__admin/*` (T5.1) | L | Alto | Baja | **Media** | `Fase2/simulators/apps/erp/src/erp.controller.ts:43-136` | Jhonatan | Abierto |
+| **H-10** | Credenciales de prueba de staging cortas y conocidas por todo el equipo en una API pública; además, `Fase3/docs/recuperacion-staging.md` versiona identificadores de `<proyecto>` y nombres de `<servicio>` (T6.3) | L | Alto | Baja | **Media** | Entorno de staging; `Fase3/docs/recuperacion-staging.md` | Jhonatan | Abierto (decisión: rotar al terminar la evaluación) |
+| **H-11** | `orderId` con formato inválido en las rutas de crédito responde `500` (T2.4) | L y E | Bajo | Alta | **Baja** | `apps/api/src/checkout/checkout.controller.ts:77-99`; `checkout.service.ts:440,466` | Daniel Estuardo | Abierto |
+| **H-12** | `logger.error` del checkout vuelca `err.message` de PostgreSQL (restricciones y valores de clave) (T1.6) | L | Bajo | Media | **Baja** | `checkout.service.ts:383-386` | Daniel Estuardo | Abierto |
+| **H-13** | `INSUFFICIENT_HISTORY` le revela al propio cliente que tiene menos de 2 compras o pagos (T3.3) | L | Bajo | Alta | **Baja** | `credit-policy.ts:174,190` | Edison | Abierto (aceptable: solo datos propios) |
+| **H-14** | Datos de prueba en código desplegado: UUID de una base local con historial fijo en el simulador ERP; los E2E usan UUID fijos y la contraseña por defecto de la seed (T5.3) | L | Bajo | Baja | **Baja** | `Fase2/simulators/apps/erp/src/erp.service.ts:214-239`; `Fase2/E2E/tests/credentials.js` | Jhonatan (ERP) | Abierto |
+| **H-15** | Un `404` del ERP al registrar un pago se reintenta como `UNAVAILABLE` hasta `DEAD_LETTER` (T4.3) | L | Bajo | Baja | **Baja** | `apps/worker/src/erp-sale/erp-sale-http.adapter.ts:74-75` | Edison | Abierto |
+| **H-16** | El cuerpo del checkout acepta campos extra en silencio (DTO como interfaz, sin validación) (T1.1, T1.2) | L | Bajo | Alta | **Baja** | `libs/contracts/src/orders/checkout.contracts.ts:29`; `apps/api/src/main.ts:14-20` | Daniel Estuardo | Abierto |
+| **H-17** | Cambiar el escenario del ERP en staging afecta a todos los clientes y no deja auditoría (T6.1) | L | Medio | Baja | **Baja** | `erp-simulator-admin.controller.ts` | Jhonatan | Abierto |
+| **H-18** | En compose local el ERP usa el usuario principal de la base (T5.2) | L | Bajo | Baja | **Baja** | `Fase2/compose.yaml` (servicio `erp`) | Jhonatan | Abierto |
+| **H-19** | `decision_checks` (reglas internas) se guarda sin una política de acceso documentada; hoy ninguna ruta la expone | L | Bajo | Baja | **Baja** | `libs/credit/src/infrastructure/credit.store.ts:190` | Edison | Abierto |
+
+### 4.3 Ya corregidos antes de este informe
+
+| Id | Hallazgo | Corrección | Evidencia |
+| --- | --- | --- | --- |
+| C-01 | El escáner PCI de la suite de seguridad daba falsos positivos intermitentes | `cc6f1e1` (08/10/2026) afina `libs/security/src/pan-cvv-scanner.ts` y agrega 204 líneas de casos en su `spec` | Suite de seguridad estable en CI desde ese commit |
+| C-02 | El resumen de k6 incluía `setup_data`, donde viajan los tokens de sesión | Antes de versionarse: el harness no usa `--summary-export` y su `handleSummary` excluye `setup_data` (`Fase3/load/k6/lib/summary-text.js:4-9`, desde `ef5731d`) | Ningún resumen versionado contiene tokens; `Fase3/load/runs/` está ignorado por Git |
+
+## 5. Corrección mínima propuesta (Alta y Media, más H-07)
+
+Propuestas sin aplicar. H-07 es Baja, pero se incluye porque ya está planificada su corrección. Cada una debe llegar con una prueba que falle antes y pase después.
+
+| Id | Corrección mínima propuesta |
+| --- | --- |
+| H-01 | Antes de crear la orden, cargar la reserva del cuerpo y exigir que exista, que su `customer_id` sea el del JWT y que esté `ACTIVE` y vigente; si no, `409` sin crear nada. No descartar el error de `consume()`: si falla, la orden no debe quedar creada. Opcional: comprobar que la reserva cubra los ítems del carrito. |
+| H-02 | Usar un solo identificador para consultar el ERP. La opción de menor diff: que la decisión traduzca `users.id` a `customers.id` antes de consultar el historial (como ya hace `libs/payments/src/erp-payment-outbox.ts:20-25`), y que `GET credit-application` compare con `user.id`. Registrar el id canónico en un ADR. Retirar la siembra doble de los E2E cuando el arreglo esté en `develop`. |
+| H-03 | Decisión del equipo (no se cambia en esta fase): tope por cliente de solicitudes abiertas, obligaciones vigentes y monto acumulado, y exigir un monto mínimo pagado en el historial. |
+| H-04 | Filtrar la búsqueda por llave por el cliente del JWT. Si la orden hallada es de otro cliente, `409` sin datos; si es del mismo cliente, comparar una huella del payload (modo de pago, entrega y carrito) y responder `409` si difiere. |
+| H-05 | Evaluar la elegibilidad **antes** de reservar, o liberar la reserva en la rama de rechazo. |
+| H-06 | Decisión: documentar. Mitigación mínima si se pide: comprobar `is_active` del usuario en el guard (una consulta por petición), o bajar el TTL del access token. |
+| H-07 | En `createPayment`, si la búsqueda por llave falla pero el pago activo de la orden tiene la misma llave, devolver `replay(active, …)` (que ya compara la huella) en vez de `409`; en el `catch` de `ActivePaymentExistsError`, buscar otra vez por llave antes de responder `409`. |
+| H-08 | Limitación de tasa por usuario en `GET /checkouts/credit-eligibility` y en el login (Nginx o `@nestjs/throttler`; lo segundo agrega dependencia y queda a decisión del equipo). |
+| H-09 | Mantener ingress interno con IAM en staging (ya aplicado) y documentarlo como control obligatorio; opcional: un secreto compartido entre el worker y el ERP. |
+| H-10 | Rotar las credenciales de staging al terminar la evaluación, con contraseñas largas, y reemplazar los identificadores de `recuperacion-staging.md` por marcadores. |
+
+## 6. Revisión de privacidad
+
+| Superficie | Qué se revisó | Resultado |
+| --- | --- | --- |
+| Respuestas públicas del crédito | `CreditApplicationResultV1` y elegibilidad | Solo estado, monto, plazo, versión de política, códigos públicos de una lista cerrada (`libs/contracts/src/credit/credit-eligibility.contracts.ts:19-25`) y fechas. Sin historial crudo, puntaje ni `decision_checks` (L). |
+| Resultado del checkout | Orden, entrega y solicitud | **Expone datos personales a un tercero con H-04** (E): nombre, teléfono y dirección de entrega. |
+| Logs | Checkout, pagos | H-12: `err.message` de la BD en el log del checkout. El escáner PCI vigila PAN y CVV en logs de la suite (C-01). No se encontró historial ERP en logs (L). |
+| Outbox y panel interno | Proyección del detalle de jobs | Lista blanca por tipo y versión; los jobs ERP y de evaluación no se proyectan; el evento de decisión solo muestra ids, decisión y fecha (L). |
+| Notificaciones y SSE | Payload del evento, destinatario y variables | El destinatario sale de la solicitud persistida; las variables solo llevan solicitud, decisión y mensaje público; SSE con Bearer y solo al dueño (L; `implementacion-notificaciones-credito.md`). |
+| Secretos | Repositorio e imágenes | Sin secretos en el repositorio revisado. **Identificadores de GCP versionados** en `recuperacion-staging.md` (H-10). |
+
+### 6.1 Relación con la normativa de protección de datos
+
+H-04 expone **datos personales identificables** (nombre, teléfono y dirección de entrega) de un cliente a otro.
+
+- **Guatemala:** no hay, hasta donde se revisó, una ley general de protección de datos personales vigente para empresas privadas.
+  - La Constitución protege la intimidad y la correspondencia (art. 24) y el acceso a registros (art. 31).
+  - La Ley de Acceso a la Información Pública (Decreto 57-2008) define los datos personales y los datos sensibles y regula su protección, pero obliga a los sujetos obligados (entidades públicas), no a un comercio privado.
+- **Buenas prácticas de referencia:** el principio de confidencialidad e integridad y la obligación de medidas técnicas adecuadas del RGPD europeo (arts. 5.1.f y 32), y la norma ISO/IEC 27701.
+- **Conclusión para SGO-Logic:** H-04 sería un incidente de confidencialidad de datos personales. Lo prudente es corregirlo antes de usar datos reales y, si ocurriera en producción, tratarlo como incidente (contención, registro y aviso a los afectados).
+
+Esta sección no es asesoría legal; para un despliegue real, confirmarla con quien corresponda.
+
+## 7. Qué NO se probó
+
+- **Staging.** Ninguna prueba de seguridad se ejecutó contra staging ni contra sistemas ajenos (sin escaneo agresivo, por diseño del ticket). Los controles de staging (ingress interno con IAM, usuarios SQL mínimos) se revisaron por documentación.
+- **H-05, H-06, H-08 y H-09** se sostienen por lectura de código; H-05 se observó además en las corridas de carga. No tienen script propio.
+- **H-07** proviene de un diagnóstico previo (2 de 200 pares); se volverá a medir con un script al corregirlo.
+- **Límite de tamaño del cuerpo** (`413`), **SSE entre réplicas** con tokens ajenos, y **concurrencia** de solicitudes de crédito con la misma llave desde clientes distintos.
+- **Frontend:** XSS, CSRF, almacenamiento de tokens en el navegador y cabeceras de seguridad de Nginx.
+- **Dependencias e imágenes:** sin `npm audit` ni escaneo de vulnerabilidades de imágenes en este ticket.
+- **Ataques de temporización** sobre la elegibilidad o el login.
+- **Reserva `EXPIRED`:** el caso `RELEASED` cubre la misma ruta de código, pero la expiración real (900 s) no se esperó.
