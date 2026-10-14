@@ -10,6 +10,7 @@ Scripts que reproducen los huecos del checkout descritos en [`../../docs/segurid
 | `t13-released-reservation.mjs` | T1.3 | Checkout con una reserva propia ya `RELEASED`, con crédito y con PayKlik (¿se crea la orden sin reservar nada?). |
 | `t14-idempotency-key.mjs` | T1.4 | `Idempotency-Key` de otro cliente (¿devuelve su orden, su entrega y su solicitud de crédito?) y la misma llave con otro payload (¿`409` o la orden original?). |
 | `h07-payment-race.mjs` | H-07 | Pares de pagos concurrentes con la misma `Idempotency-Key` (200 por defecto, `--pairs` o `REPRO_PAIRS`): ¿algún par recibe `409`? Comprueba por SQL que no haya doble cobro. |
+| `h20-payload-too-large.mjs` | H-20 | Cuerpo JSON de 200 KB en el checkout (¿`413` o `500`?) y, como control, un JSON malformado (`400`). |
 | `t24-invalid-order-id.mjs` | T2.4 | `orderId` con formato inválido en las rutas de crédito del checkout (¿`500`?). |
 
 Cada script imprime lo observado y termina con un veredicto por caso: **REPRODUCIDO**, **PARCIAL** o **NO REPRODUCIDO**.
@@ -35,6 +36,7 @@ node Fase3/security/repro/t14-idempotency-key.mjs
 node Fase3/security/repro/t13-reservation-id.mjs
 node Fase3/security/repro/t13-released-reservation.mjs
 node Fase3/security/repro/h07-payment-race.mjs --pairs 200
+node Fase3/security/repro/h20-payload-too-large.mjs
 Remove-Item Env:LOAD_CLIENT_PASSWORD,Env:LOAD_STOCK_PASSWORD
 ```
 

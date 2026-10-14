@@ -46,7 +46,9 @@ async function main() {
       delivery: { method: 'STORE_PICKUP', storeLocationId: location, recipientName: 'Atacante de prueba' },
     });
 
-    for (const mode of ['PAYKLIK', 'CREDIT_30_DAYS']) {
+    // Crédito primero: la orden PayKlik sin pagar del otro caso vuelve inelegible
+    // a la víctima (POLICY_CRITERIA_NOT_MET) en cuanto el ERP registra la venta.
+    for (const mode of ['CREDIT_30_DAYS', 'PAYKLIK']) {
       console.log(`\n=== Llave ajena, ${mode} ===`);
       const victimKey = `sec-${run.runId}-victim-${mode.toLowerCase()}`;
       await fillCart(call, victim, throughput.skuId, 1);
