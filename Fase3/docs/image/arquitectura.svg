@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 1429 692" role="img" lang="es" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="--flow-cycle: 3.760s; width: 1429px; height: 692px; min-width: 0px;" width="1429" height="692" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
+<svg viewBox="0 0 1207 925" role="img" lang="es" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="width: 1207px; height: 925px; min-width: 0px;" width="1207" height="925" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -552,265 +552,361 @@ svg[data-node-ui] g[data-edge-from] &gt; rect.c-mask { rx: 7px; stroke: var(--la
 svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask, .phase-chip) { rx: 2px; }
 svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask, .phase-chip) { rx: 3px; }
 :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --mask: #ffffff; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
-</style><rect x="0" y="0" width="1429" height="692" fill="#f4f5f7"/>
+</style>
         <title id="archify-diagram-title">Arquitectura de despliegue · SGO Logic</title>
-        <desc id="archify-diagram-description">Staging en Google Cloud · us-central1 · estado del repositorio al 14/10/2026</desc>
+        <desc id="archify-diagram-description">Un diagrama de arquitectura generado por Archify.</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
-            <polygon points="0 0, 10 3.5, 0 7" class="m-default"/>
+            <polygon points="0 0, 10 3.5, 0 7" class="m-default" />
           </marker>
           <marker id="arrowhead-emphasis" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
-            <polygon points="0 0, 10 3.5, 0 7" class="m-emphasis"/>
+            <polygon points="0 0, 10 3.5, 0 7" class="m-emphasis" />
           </marker>
           <marker id="arrowhead-security" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
-            <polygon points="0 0, 10 3.5, 0 7" class="m-security"/>
+            <polygon points="0 0, 10 3.5, 0 7" class="m-security" />
           </marker>
           <marker id="arrowhead-dashed" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
-            <polygon points="0 0, 10 3.5, 0 7" class="m-dashed"/>
+            <polygon points="0 0, 10 3.5, 0 7" class="m-dashed" />
           </marker>
           <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
             <path d="M 40 0 L 0 0 0 40" class="c-grid" stroke-width="0.5"/>
           </pattern>
         </defs>
         <style>
-          svg[data-node-ui] [data-node-id] &gt; rect:not(.c-mask) { stroke-width: 1.25px; }
-          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-frontend { fill: color-mix(in srgb, var(--frontend-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--frontend-stroke) 72%, var(--mask)); }
-          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-backend { fill: color-mix(in srgb, var(--backend-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--backend-stroke) 72%, var(--mask)); }
-          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-database { fill: color-mix(in srgb, var(--database-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--database-stroke) 72%, var(--mask)); }
-          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-cloud { fill: color-mix(in srgb, var(--cloud-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--cloud-stroke) 72%, var(--mask)); }
-          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-security { fill: color-mix(in srgb, var(--security-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--security-stroke) 72%, var(--mask)); }
-          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-messagebus { fill: color-mix(in srgb, var(--messagebus-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--messagebus-stroke) 72%, var(--mask)); }
-          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-external { fill: color-mix(in srgb, var(--external-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--external-stroke) 72%, var(--mask)); }
+          svg[data-node-ui] [data-node-id] > rect:not(.c-mask) { stroke-width: 1.25px; }
+          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] > rect:not(.c-mask).c-frontend { fill: color-mix(in srgb, var(--frontend-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--frontend-stroke) 72%, var(--mask)); }
+          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] > rect:not(.c-mask).c-backend { fill: color-mix(in srgb, var(--backend-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--backend-stroke) 72%, var(--mask)); }
+          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] > rect:not(.c-mask).c-database { fill: color-mix(in srgb, var(--database-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--database-stroke) 72%, var(--mask)); }
+          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] > rect:not(.c-mask).c-cloud { fill: color-mix(in srgb, var(--cloud-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--cloud-stroke) 72%, var(--mask)); }
+          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] > rect:not(.c-mask).c-security { fill: color-mix(in srgb, var(--security-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--security-stroke) 72%, var(--mask)); }
+          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] > rect:not(.c-mask).c-messagebus { fill: color-mix(in srgb, var(--messagebus-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--messagebus-stroke) 72%, var(--mask)); }
+          :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] > rect:not(.c-mask).c-external { fill: color-mix(in srgb, var(--external-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--external-stroke) 72%, var(--mask)); }
           svg[data-node-ui]:is([data-preset="classic"], [data-preset="signal-flow"], [data-preset="editorial"]) .c-region { fill: color-mix(in srgb, var(--cloud-stroke) 3%, transparent); stroke: color-mix(in srgb, var(--cloud-stroke) 42%, var(--lane-stroke)); stroke-dasharray: none; }
           svg[data-node-ui] .c-security-group { stroke: color-mix(in srgb, var(--security-stroke) 58%, var(--lane-stroke)); }
           svg[data-node-ui]:is([data-preset="classic"], [data-preset="signal-flow"], [data-preset="editorial"]) .c-security-group { stroke-dasharray: 4 3; }
           svg[data-node-ui]:is([data-preset="classic"], [data-preset="signal-flow"], [data-preset="editorial"]) .c-lane { stroke: var(--lane-stroke); stroke-dasharray: none; }
           svg[data-node-ui] [data-graph-role="structural-frame-label-mask"] { rx: 5px; fill: color-mix(in srgb, var(--cloud-stroke) 10%, var(--mask)); stroke: color-mix(in srgb, var(--cloud-stroke) 38%, var(--mask)); stroke-width: .8px; }
-          svg[data-node-ui] [data-composition-frame-kind="security-group"] &gt; [data-graph-role="structural-frame-label-mask"] { fill: color-mix(in srgb, var(--security-stroke) 9%, var(--mask)); stroke: color-mix(in srgb, var(--security-stroke) 36%, var(--mask)); }
+          svg[data-node-ui] [data-composition-frame-kind="security-group"] > [data-graph-role="structural-frame-label-mask"] { fill: color-mix(in srgb, var(--security-stroke) 9%, var(--mask)); stroke: color-mix(in srgb, var(--security-stroke) 36%, var(--mask)); }
           svg[data-node-ui] .phase-rule { opacity: .5; stroke-dasharray: none; }
           svg[data-node-ui] .phase-chip { stroke: var(--lane-stroke); stroke-width: .75px; }
-          svg[data-node-ui] g[data-edge-from] &gt; rect.c-mask { rx: 7px; stroke: var(--lane-stroke); stroke-width: .75px; }
-          svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask, .phase-chip) { rx: 2px; }
-          svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask, .phase-chip) { rx: 3px; }
+          svg[data-node-ui] g[data-edge-from] > rect.c-mask { rx: 7px; stroke: var(--lane-stroke); stroke-width: .75px; }
+          svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] > rect.c-mask, .phase-chip) { rx: 2px; }
+          svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] > rect.c-mask, .phase-chip) { rx: 3px; }
         </style>
 
         <!-- Background Grid -->
-        <rect width="100%" height="100%" fill="url(#grid)"/>
+        <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" x="216" y="245" width="1173" height="379" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" x="213" y="231" width="954" height="622" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 175 302 L 240 302" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="users" data-edge-to="frontend" data-edge-label="HTTPS" data-edge-key="0" data-composition-points="175,302;240,302" data-composition-crossover="halo" data-composition-independent="true" d="M 175 302 L 240 302" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 165 287 L 235 287" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="users" data-edge-to="frontend" data-edge-label="HTTPS" data-edge-key="0" data-composition-points="165,287;235,287" data-composition-crossover="halo" data-composition-independent="true" d="M 165 287 L 235 287" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 400 302 L 470 302" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="frontend" data-edge-to="api" data-edge-label="/api/*" data-edge-key="1" data-composition-points="400,302;470,302" data-composition-crossover="halo" data-composition-independent="true" d="M 400 302 L 470 302" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 395 287 L 470 287" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="frontend" data-edge-to="api" data-edge-label="/api/* · SSE" data-edge-key="1" data-composition-points="395,287;470,287" data-composition-crossover="halo" data-composition-independent="true" d="M 395 287 L 470 287" class="a-emphasis" data-animate="edge" style="--step:1" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 630 302 L 700 302" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="api" data-edge-to="database" data-edge-label="SQL privado" data-edge-key="2" data-composition-points="630,302;700,302" data-composition-crossover="halo" data-composition-independent="true" d="M 630 302 L 700 302" class="a-security" data-animate="edge" style="--step: 2;" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 550 319 L 550 510" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="api" data-edge-to="database" data-edge-label="SQL · transacción" data-edge-key="2" data-composition-points="550,319;550,510" data-composition-crossover="halo" data-composition-independent="true" d="M 550 319 L 550 510" class="a-security" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1015 334 L 1015 350 Q 1015 358 1007 358 L 897 358 Q 889 358 889 350 L 889 310 Q 889 302 881 302 L 865 302" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="worker" data-edge-to="database" data-edge-label="lee y actualiza Outbox" data-edge-key="3" data-composition-points="1015,334;1015,358;889,358;889,302;865,302" data-composition-crossover="halo" data-composition-independent="true" d="M 1015 334 L 1015 350 Q 1015 358 1007 358 L 897 358 Q 889 358 889 350 L 889 310 Q 889 302 881 302 L 865 302" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 760 533.95 L 660 533.95" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="worker" data-edge-to="database" data-edge-label="SQL · Outbox" data-edge-key="3" data-composition-points="760,533.95;660,533.95" data-composition-crossover="halo" data-composition-independent="true" d="M 760 533.95 L 660 533.95" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1030.05 334 L 1030.05 350 Q 1030.05 358 1038.05 358 L 1128 358 Q 1136 358 1136 350 L 1136 315 Q 1136 307 1144 307 L 1160 307" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="worker" data-edge-to="simulators" data-edge-label="HTTP IAM/OIDC" data-edge-key="4" data-composition-points="1030.05,334;1030.05,358;1136,358;1136,307;1160,307" data-composition-crossover="halo" data-composition-independent="true" d="M 1030.05 334 L 1030.05 350 Q 1030.05 358 1038.05 358 L 1128 358 Q 1136 358 1136 350 L 1136 315 Q 1136 307 1144 307 L 1160 307" class="a-security" data-animate="edge" style="--step: 4;" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 555.5 765 L 555.5 574" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="migrate" data-edge-to="database" data-edge-label="DDL" data-edge-key="4" data-composition-points="555.5,765;555.5,574" data-composition-crossover="halo" data-composition-independent="true" d="M 555.5 765 L 555.5 574" class="a-security" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 195 572 L 280 572" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="github" data-edge-to="registry" data-edge-label="build / push" data-edge-key="5" data-composition-points="195,572;280,572" data-composition-crossover="halo" data-composition-independent="true" d="M 195 572 L 280 572" class="a-emphasis" data-animate="edge" style="--step: 5;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 630 275 L 760 275" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="api" data-edge-to="simulators" data-edge-label="HTTP · IAM/OIDC" data-edge-key="5" data-composition-points="630,275;760,275" data-composition-crossover="halo" data-composition-independent="true" d="M 630 275 L 760 275" class="a-security" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 790 540 L 790 334" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="migrate" data-edge-to="database" data-edge-label="DDL" data-edge-key="6" data-composition-points="790,540;790,334" data-composition-crossover="halo" data-composition-independent="true" d="M 790 540 L 790 334" class="a-security" data-animate="edge" style="--step: 6;" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 848 510 L 848 323" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="worker" data-edge-to="simulators" data-edge-label="HTTP · IAM/OIDC" data-edge-key="6" data-composition-points="848,510;848,323" data-composition-crossover="halo" data-composition-independent="true" d="M 848 510 L 848 323" class="a-security" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:7">
+          <path data-graph-role="automatic-crossover-underlay" d="M 760 289 L 657 289 Q 649 289 649 297 L 649 478 Q 649 486 641 486 L 573 486 Q 565 486 565 494 L 565 510" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="simulators" data-edge-to="database" data-edge-label="ERP · historial" data-edge-key="7" data-composition-points="760,289;649,289;649,486;565,486;565,510" data-composition-crossover="halo" data-composition-independent="true" d="M 760 289 L 657 289 Q 649 289 649 297 L 649 478 Q 649 486 641 486 L 573 486 Q 565 486 565 494 L 565 510" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:8">
+          <path data-graph-role="automatic-crossover-underlay" d="M 760 289 L 744 289 Q 736 289 736 297 L 736 297 Q 736 305 728 305 L 662 305 Q 654 305 654 297 L 654 295 Q 654 287 646 287 L 630 287" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="simulators" data-edge-to="api" data-edge-label="LogiExpress · webhook" data-edge-key="8" data-composition-points="760,289;736,289;736,305;654,305;654,287;630,287" data-composition-crossover="halo" d="M 760 289 L 744 289 Q 736 289 736 297 L 736 297 Q 736 305 728 305 L 662 305 Q 654 305 654 297 L 654 295 Q 654 287 646 287 L 630 287" class="a-dashed" data-animate="edge" style="--step:8" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:9">
+          <path data-graph-role="automatic-crossover-underlay" d="M 180 797 L 250 797" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="github" data-edge-to="registry" data-edge-label="build / push" data-edge-key="9" data-composition-points="180,797;250,797" data-composition-crossover="halo" data-composition-independent="true" d="M 180 797 L 250 797" class="a-emphasis" data-animate="edge" style="--step:9" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:10">
+          <path data-graph-role="automatic-crossover-underlay" d="M 338 765 L 338 319" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="registry" data-edge-to="frontend" data-edge-label="imagen frontend" data-edge-key="10" data-composition-points="338,765;338,319" data-composition-crossover="halo" data-composition-independent="true" d="M 338 765 L 338 319" class="a-dashed" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:11">
+          <path data-graph-role="automatic-crossover-underlay" d="M 352 765 L 352 351 Q 352 343 360 343 L 528 343 Q 536 343 536 335 L 536 319" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="registry" data-edge-to="api" data-edge-label="imagen backend" data-edge-key="11" data-composition-points="352,765;352,343;536,343;536,319" data-composition-crossover="halo" data-composition-independent="true" d="M 352 765 L 352 351 Q 352 343 360 343 L 528 343 Q 536 343 536 335 L 536 319" class="a-dashed" data-animate="edge" style="--step:11" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:12">
+          <path data-graph-role="automatic-crossover-underlay" d="M 440 799 L 456 799 Q 464 799 464 791 L 464 585 Q 464 577 472 577 L 728 577 Q 736 577 736 569 L 736 557 Q 736 549 744 549 L 760 549" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="registry" data-edge-to="worker" data-edge-label="imagen backend" data-edge-key="12" data-composition-points="440,799;464,799;464,577;736,577;736,549;760,549" data-composition-crossover="halo" data-composition-independent="true" d="M 440 799 L 456 799 Q 464 799 464 791 L 464 585 Q 464 577 472 577 L 728 577 Q 736 577 736 569 L 736 557 Q 736 549 744 549 L 760 549" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:13">
+          <path data-graph-role="automatic-crossover-underlay" d="M 345 833 L 345 849 Q 345 857 353 857 L 554.5 857 Q 562.5 857 562.5 849 L 562.5 829" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="registry" data-edge-to="migrate" data-edge-label="imagen backend" data-edge-key="13" data-composition-points="345,833;345,857;562.5,857;562.5,829" data-composition-crossover="halo" data-composition-independent="true" d="M 345 833 L 345 849 Q 345 857 353 857 L 554.5 857 Q 562.5 857 562.5 849 L 562.5 829" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:14">
+          <path data-graph-role="automatic-crossover-underlay" d="M 366 765 L 366 359 Q 366 351 374 351 L 663.2 351 Q 671.2 351 671.2 343 L 671.2 311 Q 671.2 303 679.2 303 L 760 303" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="registry" data-edge-to="simulators" data-edge-label="imagen simulators" data-edge-key="14" data-composition-points="366,765;366,351;671.2,351;671.2,303;760,303" data-composition-crossover="halo" data-composition-independent="true" d="M 366 765 L 366 359 Q 366 351 374 351 L 663.2 351 Q 671.2 351 671.2 343 L 671.2 311 Q 671.2 303 679.2 303 L 760 303" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:15">
+          <path data-graph-role="automatic-crossover-underlay" d="M 1050.5 510 L 1050.5 383.5 Q 1050.5 375.5 1042.5 375.5 L 572 375.5 Q 564 375.5 564 367.5 L 564 319" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="secrets" data-edge-to="api" data-edge-label="secretos" data-edge-key="15" data-composition-points="1050.5,510;1050.5,375.5;564,375.5;564,319" data-composition-crossover="halo" data-composition-independent="true" d="M 1050.5 510 L 1050.5 383.5 Q 1050.5 375.5 1042.5 375.5 L 572 375.5 Q 564 375.5 564 367.5 L 564 319" class="a-security" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:16">
+          <path data-graph-role="automatic-crossover-underlay" d="M 1036.5 510 L 1036.5 494 Q 1036.5 486 1028.5 486 L 967 486 Q 959 486 959 494 L 959 534 Q 959 542 951 542 L 935 542" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="secrets" data-edge-to="worker" data-edge-label="secretos" data-edge-key="16" data-composition-points="1036.5,510;1036.5,486;959,486;959,542;935,542" data-composition-crossover="halo" data-composition-independent="true" d="M 1036.5 510 L 1036.5 494 Q 1036.5 486 1028.5 486 L 967 486 Q 959 486 959 494 L 959 534 Q 959 542 951 542 L 935 542" class="a-security" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:17">
+          <path data-graph-role="automatic-crossover-underlay" d="M 986 574 L 986 773 Q 986 781 978 781 L 655 781" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="secrets" data-edge-to="migrate" data-edge-label="secretos" data-edge-key="17" data-composition-points="986,574;986,781;655,781" data-composition-crossover="halo" data-composition-independent="true" d="M 986 574 L 986 773 Q 986 781 978 781 L 655 781" class="a-security" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:18">
+          <path data-graph-role="automatic-crossover-underlay" d="M 1064.5 510 L 1064.5 297 Q 1064.5 289 1056.5 289 L 950 289" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="secrets" data-edge-to="simulators" data-edge-label="según servicio" data-edge-key="18" data-composition-points="1064.5,510;1064.5,289;950,289" data-composition-crossover="halo" data-composition-independent="true" d="M 1064.5 510 L 1064.5 297 Q 1064.5 289 1056.5 289 L 950 289" class="a-security" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
         </g>
 
         <!-- Components -->
-        <g id="node-users" data-node-id="users" data-node-label="Usuarios" tabindex="0" role="button" aria-label="Enfocar Usuarios, navegador HTTPS, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="navegador HTTPS" data-node-context="Componente de arquitectura" style="">
+        <g id="node-users" data-node-id="users" data-node-label="Usuarios" tabindex="0" role="button" aria-label="Enfocar Usuarios, navegador HTTPS, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="navegador HTTPS" data-node-context="Componente de arquitectura">
           <title>Usuarios · navegador HTTPS · Componente de arquitectura</title>
-          <rect x="40" y="270" width="135" height="64" rx="8" class="c-mask"/>
-          <rect x="40" y="270" width="135" height="64" rx="8" class="c-external" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 276) scale(0.6875)">
+          <rect x="35" y="255" width="130" height="64" rx="8" class="c-mask"/>
+          <rect x="35" y="255" width="130" height="64" rx="8" class="c-external" data-animate="node" style="--step:0" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(41 261) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="107.5" y="300" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Usuarios</text>
-        <text x="107.5" y="316" class="t-muted" font-size="9" text-anchor="middle">navegador HTTPS</text>
+          <text data-node-label="" data-detail-anchor="" x="100" y="285" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Usuarios</text>
+        <text data-detail="context" x="100" y="301" class="t-muted" font-size="9" text-anchor="middle">navegador HTTPS</text>
         </g>
 
-        <g id="node-frontend" data-node-id="frontend" data-node-label="Frontend" tabindex="0" role="button" aria-label="Enfocar Frontend, Cloud Run · Next.js, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Cloud Run · Next.js" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" style="">
+        <g id="node-frontend" data-node-id="frontend" data-node-label="Frontend" tabindex="0" role="button" aria-label="Enfocar Frontend, Cloud Run · Next.js, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Cloud Run · Next.js" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
           <title>Frontend · Cloud Run · Next.js · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
-          <rect x="240" y="270" width="160" height="64" rx="8" class="c-mask"/>
-          <rect x="240" y="270" width="160" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(246 276) scale(0.6875)">
+          <rect x="235" y="255" width="160" height="64" rx="8" class="c-mask"/>
+          <rect x="235" y="255" width="160" height="64" rx="8" class="c-frontend" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(241 261) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="320" y="300" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Frontend</text>
-        <text x="320" y="316" class="t-muted" font-size="9" text-anchor="middle">Cloud Run · Next.js</text>
+          <text data-node-label="" data-detail-anchor="" x="315" y="285" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Frontend</text>
+        <text data-detail="context" x="315" y="301" class="t-muted" font-size="9" text-anchor="middle">Cloud Run · Next.js</text>
         </g>
 
-        <g id="node-api" data-node-id="api" data-node-label="API" tabindex="0" role="button" aria-label="Enfocar API, Cloud Run · 2 instancias, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Cloud Run · 2 instancias" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" style="">
+        <g id="node-api" data-node-id="api" data-node-label="API" tabindex="0" role="button" aria-label="Enfocar API, Cloud Run · 2 instancias, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Cloud Run · 2 instancias" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
           <title>API · Cloud Run · 2 instancias · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
-          <rect x="470" y="270" width="160" height="64" rx="8" class="c-mask"/>
-          <rect x="470" y="270" width="160" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(476 276) scale(0.6875)">
+          <rect x="470" y="255" width="160" height="64" rx="8" class="c-mask"/>
+          <rect x="470" y="255" width="160" height="64" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(476 261) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="550" y="300" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">API</text>
-        <text x="550" y="316" class="t-muted" font-size="9" text-anchor="middle">Cloud Run · 2 instancias</text>
+          <text data-node-label="" data-detail-anchor="" x="550" y="285" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">API</text>
+        <text data-detail="context" x="550" y="301" class="t-muted" font-size="9" text-anchor="middle">Cloud Run · 2 instancias</text>
         </g>
 
-        <g id="node-database" data-node-id="database" data-node-label="PostgreSQL" tabindex="0" role="button" aria-label="Enfocar PostgreSQL, Cloud SQL · IP privada, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="database" data-node-sublabel="Cloud SQL · IP privada" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" style="">
-          <title>PostgreSQL · Cloud SQL · IP privada · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
-          <rect x="700" y="270" width="165" height="64" rx="8" class="c-mask"/>
-          <rect x="700" y="270" width="165" height="64" rx="8" class="c-database" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(706 276) scale(0.6875)">
-            <ellipse cx="8" cy="4" rx="5" ry="2"/>
-            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+        <g id="node-simulators" data-node-id="simulators" data-node-label="Seis simuladores" tabindex="0" role="button" aria-label="Enfocar Seis simuladores, Cloud Run · ingreso interno, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="Cloud Run · ingreso interno" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
+          <title>Seis simuladores · Cloud Run · ingreso interno · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
+          <rect x="760" y="255" width="190" height="68" rx="8" class="c-mask"/>
+          <rect x="760" y="255" width="190" height="68" rx="8" class="c-cloud" data-animate="node" style="--step:6" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(766 261) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" x="782.5" y="300" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PostgreSQL</text>
-        <text x="782.5" y="316" class="t-muted" font-size="9" text-anchor="middle">Cloud SQL · IP privada</text>
+          <text data-node-label="" data-detail-anchor="" x="855" y="287" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Seis simuladores</text>
+        <text data-detail="context" x="855" y="303" class="t-muted" font-size="9" text-anchor="middle">Cloud Run · ingreso interno</text>
         </g>
 
         <g id="node-worker" data-node-id="worker" data-node-label="Worker Outbox" tabindex="0" role="button" aria-label="Enfocar Worker Outbox, Cloud Run Worker Pool, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Cloud Run Worker Pool" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
           <title>Worker Outbox · Cloud Run Worker Pool · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
-          <rect x="930" y="270" width="170" height="64" rx="8" class="c-mask"/>
-          <rect x="930" y="270" width="170" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(936 276) scale(0.6875)">
+          <rect x="760" y="510" width="175" height="64" rx="8" class="c-mask"/>
+          <rect x="760" y="510" width="175" height="64" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(766 516) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="1015" y="300" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Worker Outbox</text>
-        <text x="1015" y="316" class="t-muted" font-size="9" text-anchor="middle">Cloud Run Worker Pool</text>
+          <text data-node-label="" data-detail-anchor="" x="847.5" y="540" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Worker Outbox</text>
+        <text data-detail="context" x="847.5" y="556" class="t-muted" font-size="9" text-anchor="middle">Cloud Run Worker Pool</text>
         </g>
 
-        <g id="node-simulators" data-node-id="simulators" data-node-label="Simuladores" tabindex="0" role="button" aria-label="Enfocar Simuladores, PayKlik · LogiExpress · SAT · ERP · POS · Messaging, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="PayKlik · LogiExpress · SAT · ERP · POS · Messaging" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
-          <title>Simuladores · PayKlik · LogiExpress · SAT · ERP · POS · Messaging · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
-          <rect x="1160" y="270" width="205" height="74" rx="8" class="c-mask"/>
-          <rect x="1160" y="270" width="205" height="74" rx="8" class="c-cloud" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(1166 276) scale(0.6875)">
+        <g id="node-database" data-node-id="database" data-node-label="PostgreSQL" tabindex="0" role="button" aria-label="Enfocar PostgreSQL, Cloud SQL · datos y Outbox, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="database" data-node-sublabel="Cloud SQL · datos y Outbox" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
+          <title>PostgreSQL · Cloud SQL · datos y Outbox · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
+          <rect x="470" y="510" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="470" y="510" width="190" height="64" rx="8" class="c-database" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(476 516) scale(0.6875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="565" y="540" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PostgreSQL</text>
+        <text data-detail="context" x="565" y="556" class="t-muted" font-size="9" text-anchor="middle">Cloud SQL · datos y Outbox</text>
+        </g>
+
+        <g id="node-migrate" data-node-id="migrate" data-node-label="Job de migración" tabindex="0" role="button" aria-label="Enfocar Job de migración, Cloud Run Job, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="Cloud Run Job" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
+          <title>Job de migración · Cloud Run Job · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
+          <rect x="470" y="765" width="185" height="64" rx="8" class="c-mask"/>
+          <rect x="470" y="765" width="185" height="64" rx="8" class="c-cloud" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(476 771) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" x="1262.5" y="305" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Simuladores</text>
-        <text x="1262.5" y="321" class="t-muted" font-size="6.4" text-anchor="middle">PayKlik · LogiExpress · SAT · ERP · POS · Messaging</text>
+          <text data-node-label="" data-detail-anchor="" x="562.5" y="795" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Job de migración</text>
+        <text data-detail="context" x="562.5" y="811" class="t-muted" font-size="9" text-anchor="middle">Cloud Run Job</text>
+        </g>
+
+        <g id="node-secrets" data-node-id="secrets" data-node-label="Secret Manager" tabindex="0" role="button" aria-label="Enfocar Secret Manager, credenciales por identidad, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="security" data-node-sublabel="credenciales por identidad" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
+          <title>Secret Manager · credenciales por identidad · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
+          <rect x="970" y="510" width="175" height="64" rx="8" class="c-mask"/>
+          <rect x="970" y="510" width="175" height="64" rx="8" class="c-security" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(976 516) scale(0.6875)">
+            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
+            <path d="m5.8 8 1.5 1.5 3-3"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="1057.5" y="540" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Secret Manager</text>
+        <text data-detail="context" x="1057.5" y="556" class="t-muted" font-size="9" text-anchor="middle">credenciales por identidad</text>
+        </g>
+
+        <g id="node-registry" data-node-id="registry" data-node-label="Artifact Registry" tabindex="0" role="button" aria-label="Enfocar Artifact Registry, frontend · backend · simulators, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="frontend · backend · simulators" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
+          <title>Artifact Registry · frontend · backend · simulators · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
+          <rect x="250" y="765" width="190" height="68" rx="8" class="c-mask"/>
+          <rect x="250" y="765" width="190" height="68" rx="8" class="c-cloud" data-animate="node" style="--step:10" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(256 771) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="345" y="797" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Artifact Registry</text>
+        <text data-detail="context" x="345" y="813" class="t-muted" font-size="9" text-anchor="middle">frontend · backend · simulators</text>
         </g>
 
         <g id="node-github" data-node-id="github" data-node-label="GitHub Actions" tabindex="0" role="button" aria-label="Enfocar GitHub Actions, CI / CD · WIF, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="CI / CD · WIF" data-node-context="Componente de arquitectura">
           <title>GitHub Actions · CI / CD · WIF · Componente de arquitectura</title>
-          <rect x="40" y="540" width="155" height="64" rx="8" class="c-mask"/>
-          <rect x="40" y="540" width="155" height="64" rx="8" class="c-external" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 546) scale(0.6875)">
+          <rect x="35" y="765" width="145" height="64" rx="8" class="c-mask"/>
+          <rect x="35" y="765" width="145" height="64" rx="8" class="c-external" data-animate="node" style="--step:9" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(41 771) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="117.5" y="570" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">GitHub Actions</text>
-        <text x="117.5" y="586" class="t-muted" font-size="9" text-anchor="middle">CI / CD · WIF</text>
-        </g>
-
-        <g id="node-registry" data-node-id="registry" data-node-label="Artifact Registry" tabindex="0" role="button" aria-label="Enfocar Artifact Registry, imágenes por digest, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="imágenes por digest" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
-          <title>Artifact Registry · imágenes por digest · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
-          <rect x="280" y="540" width="170" height="64" rx="8" class="c-mask"/>
-          <rect x="280" y="540" width="170" height="64" rx="8" class="c-cloud" data-animate="node" style="--step: 6; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(286 546) scale(0.6875)">
-            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
-          </g>
-          <text data-node-label="" x="365" y="570" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Artifact Registry</text>
-        <text x="365" y="586" class="t-muted" font-size="9" text-anchor="middle">imágenes por digest</text>
-        </g>
-
-        <g id="node-migrate" data-node-id="migrate" data-node-label="Job de migración" tabindex="0" role="button" aria-label="Enfocar Job de migración, Cloud Run Job · previo al deploy, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="Cloud Run Job · previo al deploy" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
-          <title>Job de migración · Cloud Run Job · previo al deploy · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
-          <rect x="700" y="540" width="180" height="64" rx="8" class="c-mask"/>
-          <rect x="700" y="540" width="180" height="64" rx="8" class="c-cloud" data-animate="node" style="--step: 6; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(706 546) scale(0.6875)">
-            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
-          </g>
-          <text data-node-label="" x="790" y="570" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Job de migración</text>
-        <text x="790" y="586" class="t-muted" font-size="8.9" text-anchor="middle">Cloud Run Job · previo al deploy</text>
-        </g>
-
-        <g id="node-secrets" data-node-id="secrets" data-node-label="Secret Manager" tabindex="0" role="button" aria-label="Enfocar Secret Manager, credenciales por servicio, Google Cloud · sgo-logic-f3-g10 · us-central1 · staging" aria-pressed="false" data-node-kind="security" data-node-sublabel="credenciales por servicio" data-node-context="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
-          <title>Secret Manager · credenciales por servicio · Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</title>
-          <rect x="1020" y="540" width="180" height="64" rx="8" class="c-mask"/>
-          <rect x="1020" y="540" width="180" height="64" rx="8" class="c-security" data-animate="node" style="--step: 9;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(1026 546) scale(0.6875)">
-            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
-            <path d="m5.8 8 1.5 1.5 3-3"/>
-          </g>
-          <text data-node-label="" x="1110" y="570" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Secret Manager</text>
-        <text x="1110" y="586" class="t-muted" font-size="9" text-anchor="middle">credenciales por servicio</text>
+          <text data-node-label="" data-detail-anchor="" x="107.5" y="795" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">GitHub Actions</text>
+        <text data-detail="context" x="107.5" y="811" class="t-muted" font-size="9" text-anchor="middle">CI / CD · WIF</text>
         </g>
 
         <!-- Connection labels -->
-        <g data-edge-from="users" data-edge-to="frontend" data-edge-label="HTTPS" data-edge-key="0">
-          <rect x="190.5" y="282" width="34" height="14" rx="3" class="c-mask"/>
-          <text x="207.5" y="292" class="t-edge-emphasis" font-size="8" text-anchor="middle">HTTPS</text>
+        <g data-detail="context" data-edge-from="users" data-edge-to="frontend" data-edge-label="HTTPS" data-edge-key="0">
+          <rect x="183" y="267" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="200" y="277" class="t-edge-emphasis" font-size="8" text-anchor="middle">HTTPS</text>
         </g>
-        <g data-edge-from="frontend" data-edge-to="api" data-edge-label="/api/*" data-edge-key="1">
-          <rect x="415.6" y="282" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="435" y="292" class="t-edge-emphasis" font-size="8" text-anchor="middle">/api/*</text>
+        <g data-detail="context" data-edge-from="frontend" data-edge-to="api" data-edge-label="/api/* · SSE" data-edge-key="1">
+          <rect x="398.7" y="267" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="432.5" y="277" class="t-edge-emphasis" font-size="8" text-anchor="middle">/api/* · SSE</text>
         </g>
-        <g data-edge-from="api" data-edge-to="database" data-edge-label="SQL privado" data-edge-key="2">
-          <rect x="633.6" y="282" width="62.8" height="14" rx="3" class="c-mask"/>
-          <text x="665" y="292" class="t-edge-security" font-size="8" text-anchor="middle">SQL privado</text>
+        <g data-detail="context" data-edge-from="api" data-edge-to="database" data-edge-label="SQL · transacción" data-edge-key="2">
+          <rect x="452.4" y="407.5" width="91.6" height="14" rx="3" class="c-mask"/>
+          <text x="498.2" y="417.5" class="t-edge-security" font-size="8" text-anchor="middle">SQL · transacción</text>
         </g>
-        <g data-edge-from="worker" data-edge-to="database" data-edge-label="lee y actualiza Outbox" data-edge-key="3">
-          <rect x="894.2" y="338" width="115.6" height="14" rx="3" class="c-mask"/>
-          <text x="952" y="348" class="t-edge-emphasis" font-size="8" text-anchor="middle">lee y actualiza Outbox</text>
+        <g data-detail="context" data-edge-from="worker" data-edge-to="database" data-edge-label="SQL · Outbox" data-edge-key="3">
+          <rect x="676.2" y="513.95" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="710" y="523.95" class="t-edge-emphasis" font-size="8" text-anchor="middle">SQL · Outbox</text>
         </g>
-        <g data-edge-from="worker" data-edge-to="simulators" data-edge-label="HTTP IAM/OIDC" data-edge-key="4">
-          <rect x="1046.825" y="338" width="72.4" height="14" rx="3" class="c-mask"/>
-          <text x="1083.025" y="348" class="t-edge-security" font-size="8" text-anchor="middle">HTTP IAM/OIDC</text>
+        <g data-detail="context" data-edge-from="migrate" data-edge-to="database" data-edge-label="DDL" data-edge-key="4">
+          <rect x="540.5" y="745" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="555.5" y="755" class="t-edge-security" font-size="8" text-anchor="middle">DDL</text>
         </g>
-        <g data-edge-from="github" data-edge-to="registry" data-edge-label="build / push" data-edge-key="5">
-          <rect x="203.7" y="552" width="67.6" height="14" rx="3" class="c-mask"/>
-          <text x="237.5" y="562" class="t-edge-emphasis" font-size="8" text-anchor="middle">build / push</text>
+        <g data-detail="context" data-edge-from="api" data-edge-to="simulators" data-edge-label="HTTP · IAM/OIDC" data-edge-key="5">
+          <rect x="654" y="255" width="82" height="14" rx="3" class="c-mask"/>
+          <text x="695" y="265" class="t-edge-security" font-size="8" text-anchor="middle">HTTP · IAM/OIDC</text>
         </g>
-        <g data-edge-from="migrate" data-edge-to="database" data-edge-label="DDL" data-edge-key="6">
-          <rect x="775" y="520" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="790" y="530" class="t-edge-security" font-size="8" text-anchor="middle">DDL</text>
+        <g data-detail="context" data-edge-from="worker" data-edge-to="simulators" data-edge-label="HTTP · IAM/OIDC" data-edge-key="6">
+          <rect x="807" y="490" width="82" height="14" rx="3" class="c-mask"/>
+          <text x="848" y="500" class="t-edge-security" font-size="8" text-anchor="middle">HTTP · IAM/OIDC</text>
+        </g>
+        <g data-detail="context" data-edge-from="simulators" data-edge-to="database" data-edge-label="ERP · historial" data-edge-key="7">
+          <rect x="561" y="380.5" width="82" height="14" rx="3" class="c-mask"/>
+          <text x="602" y="390.5" class="t-edge-dashed" font-size="8" text-anchor="middle">ERP · historial</text>
+        </g>
+        <g data-detail="context" data-edge-from="simulators" data-edge-to="api" data-edge-label="LogiExpress · webhook" data-edge-key="8">
+          <rect x="680.6" y="327" width="110.8" height="14" rx="3" class="c-mask"/>
+          <text x="736" y="337" class="t-edge-dashed" font-size="8" text-anchor="middle">LogiExpress · webhook</text>
+        </g>
+        <g data-detail="context" data-edge-from="github" data-edge-to="registry" data-edge-label="build / push" data-edge-key="9">
+          <rect x="181.2" y="777" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="215" y="787" class="t-edge-emphasis" font-size="8" text-anchor="middle">build / push</text>
+        </g>
+        <g data-detail="context" data-edge-from="registry" data-edge-to="frontend" data-edge-label="imagen frontend" data-edge-key="10">
+          <rect x="250" y="535" width="82" height="14" rx="3" class="c-mask"/>
+          <text x="291" y="545" class="t-edge-dashed" font-size="8" text-anchor="middle">imagen frontend</text>
+        </g>
+        <g data-detail="context" data-edge-from="registry" data-edge-to="api" data-edge-label="imagen backend" data-edge-key="11">
+          <rect x="405.4" y="361" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="444" y="371" class="t-edge-dashed" font-size="8" text-anchor="middle">imagen backend</text>
+        </g>
+        <g data-detail="context" data-edge-from="registry" data-edge-to="worker" data-edge-label="imagen backend" data-edge-key="12">
+          <rect x="425.4" y="668" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="464" y="678" class="t-edge-dashed" font-size="8" text-anchor="middle">imagen backend</text>
+        </g>
+        <g data-detail="context" data-edge-from="registry" data-edge-to="migrate" data-edge-label="imagen backend" data-edge-key="13">
+          <rect x="415.15" y="837" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="453.75" y="847" class="t-edge-dashed" font-size="8" text-anchor="middle">imagen backend</text>
+        </g>
+        <g data-detail="context" data-edge-from="registry" data-edge-to="simulators" data-edge-label="imagen simulators" data-edge-key="14">
+          <rect x="372" y="551" width="91.6" height="14" rx="3" class="c-mask"/>
+          <text x="417.8" y="561" class="t-edge-dashed" font-size="8" text-anchor="middle">imagen simulators</text>
+        </g>
+        <g data-detail="context" data-edge-from="secrets" data-edge-to="api" data-edge-label="secretos" data-edge-key="15">
+          <rect x="783.05" y="355.5" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="807.25" y="365.5" class="t-edge-security" font-size="8" text-anchor="middle">secretos</text>
+        </g>
+        <g data-detail="context" data-edge-from="secrets" data-edge-to="worker" data-edge-label="secretos" data-edge-key="16">
+          <rect x="973.55" y="466" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="997.75" y="476" class="t-edge-security" font-size="8" text-anchor="middle">secretos</text>
+        </g>
+        <g data-detail="context" data-edge-from="secrets" data-edge-to="migrate" data-edge-label="secretos" data-edge-key="17">
+          <rect x="796.3" y="761" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="820.5" y="771" class="t-edge-security" font-size="8" text-anchor="middle">secretos</text>
+        </g>
+        <g data-detail="context" data-edge-from="secrets" data-edge-to="simulators" data-edge-label="según servicio" data-edge-key="18">
+          <rect x="968.65" y="269" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="1007.25" y="279" class="t-edge-security" font-size="8" text-anchor="middle">según servicio</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
         <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="Google Cloud · sgo-logic-f3-g10 · us-central1 · staging">
-          <rect data-graph-role="structural-frame-label-mask" x="220" y="249" width="314.2387426774193" height="17" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="224" y="262.2193558387097" class="t-cloud" font-size="9.219355838709676" font-weight="600">Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</text>
+          <rect data-graph-role="structural-frame-label-mask" x="217" y="235" width="307" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="221" y="248" class="t-cloud" font-size="9" font-weight="600">Google Cloud · sgo-logic-f3-g10 · us-central1 · staging</text>
         </g>
 
         <!-- Legend -->
-        <g data-legend="">
-          <text x="40" y="656" class="t-primary" font-size="12" font-weight="650">Leyenda</text>
-          <g data-legend-semantic-kind="frontend" data-legend-x="40" data-legend-baseline="676" data-legend-width="93">
-            <rect x="40" y="667" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
-            <text x="62" y="676" class="t-muted" font-size="10" font-weight="500">Frontend</text>
+        <g data-legend="" data-legend-bridge="">
+          <text x="40" y="889" class="t-primary" font-size="12" font-weight="650">Leyenda</text>
+          <g data-legend-semantic-kind="frontend" data-legend-kind="frontend" data-legend-label="Frontend" data-legend-x="40" data-legend-baseline="909" data-legend-width="93">
+            <rect x="40" y="900" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
+            <text x="62" y="909" class="t-muted" font-size="10" font-weight="500">Frontend</text>
           </g>
-          <g data-legend-semantic-kind="backend" data-legend-x="155" data-legend-baseline="676" data-legend-width="87">
-            <rect x="155" y="667" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="177" y="676" class="t-muted" font-size="10" font-weight="500">Backend</text>
+          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="Backend" data-legend-x="155" data-legend-baseline="909" data-legend-width="87">
+            <rect x="155" y="900" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
+            <text x="177" y="909" class="t-muted" font-size="10" font-weight="500">Backend</text>
           </g>
-          <g data-legend-semantic-kind="database" data-legend-x="264" data-legend-baseline="676" data-legend-width="124">
-            <rect x="264" y="667" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
-            <text x="286" y="676" class="t-muted" font-size="10" font-weight="500">Base de datos</text>
+          <g data-legend-semantic-kind="database" data-legend-kind="database" data-legend-label="Base de datos" data-legend-x="264" data-legend-baseline="909" data-legend-width="124">
+            <rect x="264" y="900" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
+            <text x="286" y="909" class="t-muted" font-size="10" font-weight="500">Base de datos</text>
           </g>
-          <g data-legend-semantic-kind="cloud" data-legend-x="410" data-legend-baseline="676" data-legend-width="68">
-            <rect x="410" y="667" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
-            <text x="432" y="676" class="t-muted" font-size="10" font-weight="500">Nube</text>
+          <g data-legend-semantic-kind="cloud" data-legend-kind="cloud" data-legend-label="Nube" data-legend-x="410" data-legend-baseline="909" data-legend-width="68">
+            <rect x="410" y="900" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
+            <text x="432" y="909" class="t-muted" font-size="10" font-weight="500">Nube</text>
           </g>
-          <g data-legend-semantic-kind="security" data-legend-x="500" data-legend-baseline="676" data-legend-width="99">
-            <rect x="500" y="667" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
-            <text x="522" y="676" class="t-muted" font-size="10" font-weight="500">Seguridad</text>
+          <g data-legend-semantic-kind="security" data-legend-kind="security" data-legend-label="Seguridad" data-legend-x="500" data-legend-baseline="909" data-legend-width="99">
+            <rect x="500" y="900" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
+            <text x="522" y="909" class="t-muted" font-size="10" font-weight="500">Seguridad</text>
           </g>
-          <g data-legend-semantic-kind="external" data-legend-x="621" data-legend-baseline="676" data-legend-width="87">
-            <rect x="621" y="667" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="643" y="676" class="t-muted" font-size="10" font-weight="500">Externo</text>
+          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="Externo" data-legend-x="621" data-legend-baseline="909" data-legend-width="87">
+            <rect x="621" y="900" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="643" y="909" class="t-muted" font-size="10" font-weight="500">Externo</text>
           </g>
         </g>
       </svg>
