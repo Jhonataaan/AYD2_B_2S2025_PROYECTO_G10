@@ -216,13 +216,14 @@ cd Fase2/scripts/stress
 
 ## 7. Pipeline CI/CD, Despliegue Cloud (GCP) y Recuperación
 
-### 7.1 Integración Continua (GitHub Actions)
-El repositorio implementa flujos automatizados en `.github/workflows/`:
-1. **Linter y Pruebas Unitarias:** Ejecución automática en cada Pull Request contra `develop`.
-2. **Construcción de Imágenes y Publicación en GHCR:** Construcción no interactiva de contenedores Docker.
-3. **Smoke Tests y Despliegue con Workload Identity Federation (WIF):**
-   * Archivo: [.github/workflows/gcp-wif-smoke.yml]
-   * Conexión sin secretos estáticos a Google Cloud Platform mediante tokens OIDC temporales contra el pool `github-actions-pool`.
+### 7.1 Arquitectura de Despliegue en GCP (Staging)
+![Diagrama de Despliegue UML 2.5.1 en GCP Staging](./images_DDA/Despliegue.png)
+
+* **Entorno Cloud:** Google Cloud Platform (Región `us-central1`, VPC privada `sgo-vpc`).
+* **Cómputo (Cloud Run):** Frontend Next.js, API NestJS (2 instancias balanceadas), Worker Pool y simuladores internos.
+* **Persistencia:** Cloud SQL PostgreSQL 17 con IP privada y jobs de migración DDL previos al despliegue.
+* **Seguridad y Secretos:** Secret Manager con inyección de credenciales en runtime e integración CI/CD mediante Workload Identity Federation (WIF).
+
 
 ### 7.2 Estrategia de Recuperación ante Fallos (Demostrada en Estrés)
 * **Recuperación tras Sobrecarga:** Si un pico abrupto de tráfico (>300 peticiones en 500 ms) agota los sockets efímeros, Nginx rechaza controladamente el exceso y el servidor NestJS recupera su latencia baseline (<10 ms) en **1 segundo**.
