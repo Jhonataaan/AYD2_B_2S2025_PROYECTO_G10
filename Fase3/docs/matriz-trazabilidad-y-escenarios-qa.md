@@ -3,7 +3,6 @@
 > **Estado:** decisiones de arquitectura aceptadas; escenarios de validación. Los perfiles de carga y umbrales numéricos deben medirse antes de llamarlos SLA.
 
 ## 1. Trazabilidad de requisitos
-
 | Código | Requisito / driver | Cobertura documental inicial |
 | --- | --- | --- |
 | RF1 | Ruta existente PayKlik y nueva modalidad de crédito propio | [ADR-025](./adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md), contratos iniciales en `Fase2/backend/libs/contracts/src/credit` |
