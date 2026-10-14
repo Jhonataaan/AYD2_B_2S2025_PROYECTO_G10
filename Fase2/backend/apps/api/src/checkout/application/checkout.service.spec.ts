@@ -779,4 +779,91 @@ describe('CheckoutService', () => {
       expect(mockCartService.clearCart).not.toHaveBeenCalled();
     });
   });
+
+  describe('Llave de idempotencia y logs (SGO3-14, T1.4 y T1.6)', () => {
+    /** La llave ya existe: responde la orden guardada con su entrega e historial. */
+    function mockExistingOrder(orderRow: Record<string, unknown>) {
+      mockDataSource.query.mockImplementation(async (sql: string) => {
+        if (sql.includes('orders"."orders" WHERE "idempotency_key"')) return [orderRow];
+        if (sql.includes('orders"."orders" WHERE "id" = $1')) return [orderRow];
+        if (sql.includes('orders"."order_items" WHERE "order_id" = $1')) {
+          return [mockOrderItemRow];
+        }
+        if (sql.includes('orders"."order_status_history" WHERE "order_id" = $1')) {
+          return [mockHistoryRow];
+        }
+        if (sql.includes('orders"."order_deliveries" WHERE "order_id" = $1')) {
+          return [mockDeliveryRow];
+        }
+        if (sql.includes('integration"."outbox_jobs"')) return [{ id: 'outbox-msg-1' }];
+        return [];
+      });
+    }
+
+    it('la llave de la orden de otro cliente responde 409 sin datos de esa orden', async () => {
+      mockExistingOrder({ ...mockOrderRow, customer_id: 'otro-cliente' });
+
+      const error = await service
+        .processCheckout(sampleUser, sampleDeliveryDto, sampleContext)
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      const body = JSON.stringify((error as ConflictException).getResponse());
+      for (const leaked of ['order-uuid-1', 'Carlos Martinez', '5555-1234', 'Zona 10']) {
+        expect(body).not.toContain(leaked);
+      }
+      expect(
+        mockDataSource.query.mock.calls.some(([sql]) =>
+          String(sql).includes('order_deliveries'),
+        ),
+      ).toBe(false);
+      expect(mockQueryRunner.startTransaction).not.toHaveBeenCalled();
+      expect(mockCreditApplicationPort.getApplicationByOrderId).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['otra modalidad de pago', { ...sampleDeliveryDto, paymentMode: 'CREDIT_30_DAYS' as const }],
+      [
+        'otra entrega',
+        { ...sampleDeliveryDto, delivery: { ...sampleDeliveryDto.delivery, addressLine: 'Otra dirección' } },
+      ],
+      ['otra reserva', { ...sampleDeliveryDto, reservationId: 'res-distinta' }],
+    ])('el mismo cliente con la misma llave y %s recibe 409', async (_case, dto) => {
+      mockExistingOrder(mockOrderRow);
+
+      await expect(service.processCheckout(sampleUser, dto, sampleContext)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockQueryRunner.startTransaction).not.toHaveBeenCalled();
+    });
+
+    it('si la solicitud de crédito falla, el log no incluye el mensaje de la BD', async () => {
+      mockDataSource.query.mockImplementation(async (sql: string) => {
+        if (sql.includes('orders"."orders" WHERE "id" = $1')) {
+          return [{ ...mockOrderRow, status: 'CREDIT_PENDING' }];
+        }
+        return [];
+      });
+      mockCreditApplicationPort.createApplication.mockRejectedValueOnce(
+        Object.assign(new Error('insert violates foreign key: Key (customer_id)=(cust-123)'), {
+          code: '23503',
+        }),
+      );
+      const logError = vi
+        .spyOn((service as unknown as { logger: { error: (msg: string) => void } }).logger, 'error')
+        .mockImplementation(() => undefined);
+
+      await service.processCheckout(
+        sampleUser,
+        { ...sampleDeliveryDto, paymentMode: 'CREDIT_30_DAYS' },
+        sampleContext,
+      );
+
+      expect(logError).toHaveBeenCalledTimes(1);
+      const message = String(logError.mock.calls[0][0]);
+      expect(message).toContain('23503');
+      expect(message).toContain(sampleContext.correlationId);
+      expect(message).not.toContain('Key (customer_id)');
+    });
+  });
 });

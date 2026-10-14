@@ -78,6 +78,45 @@ interface DeliveryRow {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const IDEMPOTENCY_KEY_REUSED =
+  'La llave de idempotencia ya se usó con otra solicitud.';
+
+/**
+ * ¿La repetición pide lo mismo que la orden ya creada con esa llave? Compara lo
+ * que se conserva de la solicitud original: modalidad inicial, canal, entrega y
+ * reserva indicada. El carrito ya se vació, así que no puede compararse.
+ */
+function isSameCheckoutRequest(
+  dto: CreateCheckoutDto,
+  orderRow: OrderRow,
+  order: OrderDto,
+  deliveryRow: DeliveryRow | undefined,
+): boolean {
+  const initialStatus = order.history[0]?.newStatus ?? orderRow.status;
+  const storedMode: CheckoutPaymentMode =
+    initialStatus === 'CREDIT_PENDING' ? 'CREDIT_30_DAYS' : 'PAYKLIK';
+  const requestedMode: CheckoutPaymentMode =
+    dto.paymentMode === 'CREDIT_30_DAYS' ? 'CREDIT_30_DAYS' : 'PAYKLIK';
+  if (storedMode !== requestedMode) return false;
+  if ((dto.channel || 'WEB') !== orderRow.channel) return false;
+  if (dto.reservationId && dto.reservationId !== orderRow.reservation_id) {
+    return false;
+  }
+  if (!deliveryRow) return true;
+  const delivery = dto.delivery ?? ({} as DeliveryDetailsDto);
+  return (
+    delivery.method === deliveryRow.method &&
+    (delivery.recipientName || null) === (deliveryRow.recipient_name || null) &&
+    (delivery.phone || null) === (deliveryRow.phone || null) &&
+    (delivery.addressLine || null) === (deliveryRow.address_line || null) &&
+    (delivery.city || null) === (deliveryRow.city || null) &&
+    (delivery.department || null) === (deliveryRow.department || null) &&
+    (delivery.storeLocationId || null) ===
+      (deliveryRow.store_location_id || null) &&
+    (delivery.notes || null) === (deliveryRow.notes || null)
+  );
+}
+
 @Injectable()
 export class CheckoutService implements CheckoutUseCases {
   private readonly logger = new Logger(CheckoutService.name);
@@ -111,7 +150,11 @@ export class CheckoutService implements CheckoutUseCases {
     }
 
     // 1. Verificación de idempotencia
-    const existingResult = await this.findExistingCheckoutResult(idempotencyKey);
+    const existingResult = await this.findExistingCheckoutResult(
+      idempotencyKey,
+      user,
+      dto,
+    );
     if (existingResult) {
       return existingResult;
     }
@@ -353,7 +396,11 @@ export class CheckoutService implements CheckoutUseCases {
 
       // Colisión concurrente por Idempotency-Key
       if (err?.code === '23505' && idempotencyKey) {
-        const existing = await this.findExistingCheckoutResult(idempotencyKey);
+        const existing = await this.findExistingCheckoutResult(
+          idempotencyKey,
+          user,
+          dto,
+        );
         if (existing) {
           return existing;
         }
@@ -385,8 +432,12 @@ export class CheckoutService implements CheckoutUseCases {
           },
         });
       } catch (err) {
+        // Solo el código o el nombre del error: su mensaje puede traer valores de la BD.
+        const code =
+          (err as { code?: unknown })?.code ??
+          (err instanceof Error ? err.name : 'desconocido');
         this.logger.error(
-          `Error al crear solicitud de crédito para orden ${orderId}: ${err instanceof Error ? err.message : err}`,
+          `Error al crear solicitud de crédito para orden ${orderId} (código ${String(code)}, correlationId ${correlationId})`,
         );
       }
     }
@@ -500,6 +551,8 @@ export class CheckoutService implements CheckoutUseCases {
 
   private async findExistingCheckoutResult(
     idempotencyKey: string,
+    user: AuthUserContext,
+    dto: CreateCheckoutDto,
   ): Promise<CheckoutResultDto | null> {
     const orderRows: OrderRow[] = await this.dataSource.query(
       `SELECT * FROM "orders"."orders" WHERE "idempotency_key" = $1 LIMIT 1`,
@@ -511,6 +564,11 @@ export class CheckoutService implements CheckoutUseCases {
     }
 
     const orderRow = orderRows[0];
+    // La llave es única en todo el sistema: la orden de otro cliente responde
+    // 409 sin datos, igual que una solicitud distinta del mismo cliente.
+    if (orderRow.customer_id !== user.id) {
+      throw new ConflictException(IDEMPOTENCY_KEY_REUSED);
+    }
     const order = await this.getOrderDtoById(orderRow.id);
     if (!order) return null;
 
@@ -518,6 +576,9 @@ export class CheckoutService implements CheckoutUseCases {
       `SELECT * FROM "orders"."order_deliveries" WHERE "order_id" = $1 LIMIT 1`,
       [orderRow.id],
     );
+    if (!isSameCheckoutRequest(dto, orderRow, order, deliveryRows?.[0])) {
+      throw new ConflictException(IDEMPOTENCY_KEY_REUSED);
+    }
 
     const delivery: DeliveryDetailsDto =
       deliveryRows && deliveryRows.length > 0
