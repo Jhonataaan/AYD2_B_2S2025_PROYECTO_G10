@@ -154,3 +154,15 @@ Las invocaciones a simuladores con ingress interno usan IAM/OIDC y deben salir p
 7. **Rollback**: la revisión anterior debe ser compatible con los simuladores que exigen IAM (README de GCP). Tras el primer deploy desde CI, todas las revisiones lo son.
 8. **Intervalo del ERP**: valor de `STAGING_ERP_EXPORT_INTERVAL_MS` (decisión de equipo pendiente, ver `carga-solicitudes-y-dependencias.md`, fila 6).
 9. **Producción y tags**: el WIF actual no autentica tags `v*` ni otras ramas. Un deploy a producción necesita otra identidad, otro proyecto y su propio environment.
+
+## 7. Evidencia
+
+Ejecuciones del workflow `CI` en GitHub Actions que documentan el comportamiento de la sección 1. Se citan por su identificador; los datos de cada una se consultan en la propia ejecución.
+
+| Ejecución | Qué muestra | Resultado |
+| --- | --- | --- |
+| [37885001854](https://github.com/Jhonataaan/AYD2_B_2S2025_PROYECTO_G10/actions/runs/37885001854) | Una prueba fallida bloquea la publicación y el despliegue: como `images` y `deploy-staging` dependen de las pruebas (`needs`), con pruebas en rojo `images` queda omitido y no hay deploy | Pruebas fallidas; imágenes omitidas; sin deploy |
+| [37889624442](https://github.com/Jhonataaan/AYD2_B_2S2025_PROYECTO_G10/actions/runs/37889624442) | Pipeline completo en verde | 7 checks en verde |
+| Ejecución real con `apply=true` | Primer despliegue efectivo a staging desde CI: migraciones, worker, API, frontend, smoke y, si aplica, rollback | **Pendiente (SGO3-18).** Requiere las variables y permisos de la sección 6 |
+
+Los resultados de las dos ejecuciones se registran tal como los reportó el equipo al revisar GitHub Actions. Este documento no los volvió a consultar. El ensayo manual de reversión de tráfico y la restauración aislada de la base en staging están en [`recuperacion-staging.md`](./recuperacion-staging.md); no son ejecuciones de este workflow.
