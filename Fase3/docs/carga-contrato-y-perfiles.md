@@ -101,20 +101,22 @@ Todos los perfiles reportan las mismas métricas para que sean comparables:
 
 ## 2. SLO propuestos
 
-| Métrica | Valor propuesto | Fuente | Estado |
-| --- | --- | --- | --- |
-| p95 de consulta de estado (`GET /orders/:id/status`) | < 5 s | Enunciado de Fase 2: consulta de estado de la orden "en menos de 5 segundos" | **Propuesto, por aprobar** |
-| p95 de operaciones de usuario (carrito, elegibilidad, checkout) | < 3 s | Enunciado de Fase 2, DoD arquitectural: "tiempo de respuesta < 3s" (lo da como **ejemplo**) | **Propuesto, por aprobar**; al ser un ejemplo, el equipo debe confirmarlo |
-| p95 de consulta de pagos (`GET /orders/:id/payments`) | < 1 s | Enunciado de Fase 2: consultas de intentos de cobro "en < 1 segundo" para Finanzas | **Propuesto, por aprobar** |
-| Pago con PayKlik (`POST /orders/:id/payments`) | Sin umbral propio. Condición de prueba: latencia simulada de 800 ms (`PAYKLIK_BASE_LATENCY_MS=800`) y timeout del adaptador de 5 s (`PAYKLIK_REQUEST_TIMEOUT_MS`, valor por defecto 5000) | Enunciado general: PayKlik con "latencia cercana a 800 milisegundos", hasta 5 s en alta demanda; Fase 1, RES-04 | Condición del entorno **por aprobar**; umbral de p95 **a definir por el equipo** |
-| p99 de cualquier endpoint | — | Sin fuente | **A definir por el equipo** |
-| Tasa máxima de errores técnicos | — | Sin fuente | **A definir por el equipo** |
-| Throughput objetivo (LOAD-04) y pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** |
-| Proporción crédito / tradicional (LOAD-03..05) | — | Sin fuente | **A definir por el equipo** |
-| Recuperación tras el pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** |
-| Tiempo hasta la decisión de crédito | — | Medido el 14/10 en las corridas reducidas: orden → decisión, menos de 1,1 s (sección 1.3; [`carga-resultados.md`](./carga-resultados.md)) | **A definir por el equipo** |
-| CPU, memoria, conexiones de BD, backlog del outbox | — | Sin fuente; SGO2-30 los registró como observación | **A definir por el equipo** |
-| Duplicados (órdenes, cobros, solicitudes) | 0 | Ticket SGO3-13: "cero duplicados" | Criterio de corrección, no SLO de rendimiento |
+| Métrica | Valor propuesto | Fuente | Estado | Estado de aprobación | Fecha | Aprobó |
+| --- | --- | --- | --- | --- | --- | --- |
+| p95 de consulta de estado (`GET /orders/:id/status`) | < 5 s | Enunciado de Fase 2: consulta de estado de la orden "en menos de 5 segundos" | **Propuesto, por aprobar** | Pendiente |  |  |
+| p95 de operaciones de usuario (carrito, elegibilidad, checkout) | < 3 s | Enunciado de Fase 2, DoD arquitectural: "tiempo de respuesta < 3s" (lo da como **ejemplo**) | **Propuesto, por aprobar**; al ser un ejemplo, el equipo debe confirmarlo | Pendiente |  |  |
+| p95 de consulta de pagos (`GET /orders/:id/payments`) | < 1 s | Enunciado de Fase 2: consultas de intentos de cobro "en < 1 segundo" para Finanzas | **Propuesto, por aprobar** | Pendiente |  |  |
+| Pago con PayKlik (`POST /orders/:id/payments`) | Sin umbral propio. Condición de prueba: latencia simulada de 800 ms (`PAYKLIK_BASE_LATENCY_MS=800`) y timeout del adaptador de 5 s (`PAYKLIK_REQUEST_TIMEOUT_MS`, valor por defecto 5000) | Enunciado general: PayKlik con "latencia cercana a 800 milisegundos", hasta 5 s en alta demanda; Fase 1, RES-04 | Condición del entorno **por aprobar**; umbral de p95 **a definir por el equipo** | Pendiente |  |  |
+| p99 de cualquier endpoint | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
+| Tasa máxima de errores técnicos | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
+| Throughput objetivo (LOAD-04) y pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
+| Proporción crédito / tradicional (LOAD-03..05) | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
+| Recuperación tras el pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** | Pendiente |  |  |
+| Tiempo hasta la decisión de crédito | — | Medido el 14/10 en las corridas reducidas: orden → decisión, menos de 1,1 s (sección 1.3; [`carga-resultados.md`](./carga-resultados.md)) | **A definir por el equipo** | Pendiente |  |  |
+| CPU, memoria, conexiones de BD, backlog del outbox | — | Sin fuente; SGO2-30 los registró como observación | **A definir por el equipo** | Pendiente |  |  |
+| Duplicados (órdenes, cobros, solicitudes) | 0 | Ticket SGO3-13: "cero duplicados" | Criterio de corrección, no SLO de rendimiento | Pendiente |  |  |
+
+"Estado de aprobación", "Fecha" y "Aprobó" se completan cuando el equipo o el PO apruebe cada valor (sección 6, dependencia D3). Mientras digan "Pendiente", ningún perfil declara éxito y los perfiles no tienen thresholds.
 
 Referencia, no umbral: en SGO2-30 (local, 23/09/2026) el p95 de checkout fue 1,290.7 ms con 25 clientes y 4,755.1 ms con 200. El simulador de PayKlik corría con latencia base de 0 ms, por lo que esa corrida no representa la latencia contractual.
 
