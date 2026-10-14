@@ -198,7 +198,7 @@ test.describe('Experiencia Completa de Compra y Contingencia - Matriz E2E', () =
 
     // 5. Verificar en BD que NO existen obligaciones de crédito creadas para este usuario
     const obligationsCount = queryDatabase(
-      `SELECT count(*) FROM credit.credit_obligations WHERE customer_id = '${CUSTOMER_RISKY.id}';`,
+      `SELECT count(*) FROM credit.credit_obligations WHERE customer_id = (SELECT id FROM identity.users WHERE email = '${CUSTOMER_RISKY.email}');`,
     );
     expect(Number(obligationsCount)).toBe(0);
   });
