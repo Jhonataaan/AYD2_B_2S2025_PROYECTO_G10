@@ -121,8 +121,8 @@ function ensureFixturesState() {
       ('ord-mor-01', '25d08bcb-f133-47b4-a110-140bcf808426', 'idem-mor-01', 50000, 'GTQ', NOW() - INTERVAL '10 days'),
       ('ord-mor-02', '25d08bcb-f133-47b4-a110-140bcf808426', 'idem-mor-02', 60000, 'GTQ', NOW() - INTERVAL '8 days'),
       ('ord-mor-03', '25d08bcb-f133-47b4-a110-140bcf808426', 'idem-mor-03', 70000, 'GTQ', NOW() - INTERVAL '5 days'),
-      ('ord-mor-04', '25d08bcb-f133-47b4-a110-140bcf808426', 'idem-mor-04', 80000, 'GTQ', NOW() - INTERVAL '2 days')
-    ON CONFLICT (order_id) DO NOTHING;
+      ('ord-mor-04', '25d08bcb-f133-47b4-a110-140bcf808426', 'idem-mor-04', 80000, 'GTQ', NOW() - INTERVAL '40 days')
+    ON CONFLICT (order_id) DO UPDATE SET occurred_at = EXCLUDED.occurred_at;
 
     INSERT INTO erp_simulator.customer_payments (order_id, customer_id, idempotency_key, paid_at)
     VALUES 

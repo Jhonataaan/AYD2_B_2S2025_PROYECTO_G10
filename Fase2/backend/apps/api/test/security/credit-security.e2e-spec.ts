@@ -3,6 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { RoleName } from '@sgo/contracts';
 import {
+  CREDIT_INCIDENT_COUNTER_PORT,
+  CreditStore,
+  type CreditIncidentCounterPort,
+} from '@sgo/credit';
+import {
   authHeader,
   bootstrapSecurityApp,
   teardownSecurityApp,
@@ -77,6 +82,14 @@ securityDescribe('Seguridad del checkout y del crédito (SGO3-14)', () => {
       `DELETE FROM "integration"."outbox_jobs"
         WHERE "aggregate_id" IN (
           SELECT "id"::text FROM "orders"."orders" WHERE "customer_id" = ANY($1::uuid[]))`,
+      [userIds],
+    );
+    await ctx.dataSource.query(
+      `DELETE FROM "credit"."credit_applications" WHERE "customer_id" = ANY($1::uuid[])`,
+      [userIds],
+    );
+    await ctx.dataSource.query(
+      `DELETE FROM "support"."incidents" WHERE "customer_id" = ANY($1::uuid[])`,
       [userIds],
     );
     await ctx.dataSource.query(
@@ -408,5 +421,79 @@ securityDescribe('Seguridad del checkout y del crédito (SGO3-14)', () => {
 
     // Un cuerpo de más de 100 KB hoy responde 500 (H-20): se demuestra con
     // Fase3/security/repro/h20-payload-too-large.mjs, fuera de esta suite.
+  });
+
+  describe('H-02 id canónico del crédito (users.id) y clave del ERP (customers.id)', () => {
+    /** Orden mínima del cliente, insertada directamente para no depender del ERP. */
+    async function seedOrder(owner: SecurityTestUser): Promise<string> {
+      const orderId = randomUUID();
+      await ctx.dataSource.query(
+        `INSERT INTO "orders"."orders"
+           ("id", "order_number", "customer_id", "channel", "total_amount", "total_currency", "status")
+         VALUES ($1, $2, $3, 'WEB', 120.00, 'GTQ', 'CREDIT_PENDING')`,
+        [orderId, `ORD-SEC-${orderId.slice(0, 8)}`, owner.id],
+      );
+      return orderId;
+    }
+
+    /** Solicitud como la crea el checkout: guarda users.id. */
+    async function seedApplication(owner: SecurityTestUser, orderId: string): Promise<string> {
+      const applicationId = randomUUID();
+      await ctx.dataSource.query(
+        `INSERT INTO "credit"."credit_applications"
+           ("id", "order_id", "customer_id", "amount_minor", "currency",
+            "idempotency_key", "request_fingerprint", "correlation_id")
+         VALUES ($1, $2, $3, 12000, 'GTQ', $4, $5, 'corr-sec-credito')`,
+        [applicationId, orderId, owner.id, `sec-${applicationId}`, '0'.repeat(64)],
+      );
+      return applicationId;
+    }
+
+    it('la solicitud se carga con la clave del ERP del perfil de cliente', async () => {
+      const applicationId = await seedApplication(clientA, await seedOrder(clientA));
+
+      const record = await ctx.app.get(CreditStore, { strict: false }).findById(applicationId);
+
+      expect(record?.customerId).toBe(clientA.id);
+      expect(record?.erpCustomerId).toBe(clientA.customerId);
+    });
+
+    it('las incidencias del cliente se cuentan con su users.id y con su customers.id', async () => {
+      const orderId = await seedOrder(clientA);
+      await ctx.dataSource.query(
+        `INSERT INTO "support"."incidents" ("incident_number", "order_id", "customer_id", "type", "reason")
+         VALUES ($1, $2, $3, 'DAMAGED', 'Incidencia de prueba SGO3-14')`,
+        [`INC-SEC-${orderId.slice(0, 8)}`, orderId, clientA.id],
+      );
+      const counter = ctx.app.get<CreditIncidentCounterPort>(CREDIT_INCIDENT_COUNTER_PORT, {
+        strict: false,
+      });
+      const since = new Date(Date.now() - 86_400_000);
+
+      expect(await counter.countIncidentsSince(clientA.id, since)).toBe(1);
+      expect(await counter.countIncidentsSince(clientA.customerId!, since)).toBe(1);
+      expect(await counter.countIncidentsSince(clientB.customerId!, since)).toBe(0);
+    });
+
+    it('GET credit-application devuelve la solicitud a su dueño y 403 a otro cliente', async () => {
+      const orderId = await seedOrder(clientA);
+      const applicationId = await seedApplication(clientA, orderId);
+
+      const owner = await http()
+        .get(`/checkouts/orders/${orderId}/credit-application`)
+        .set(...authHeader(clientA));
+      const other = await http()
+        .get(`/checkouts/orders/${orderId}/credit-application`)
+        .set(...authHeader(clientB));
+
+      expect(owner.status).toBe(200);
+      expect(owner.body).toMatchObject({ applicationId, orderId, status: 'PENDING_EVALUATION' });
+      // Privacidad: sin reglas internas, puntaje ni historial crudo del ERP.
+      const body = JSON.stringify(owner.body).toLowerCase();
+      for (const internal of ['decision_checks', 'decisionchecks', 'checks', 'score', 'purchases', 'payments', 'unpaid', 'history']) {
+        expect(body).not.toContain(internal);
+      }
+      expect(other.status).toBe(403);
+    });
   });
 });
