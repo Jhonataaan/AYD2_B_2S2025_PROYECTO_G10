@@ -1,9 +1,9 @@
 # Resultados de las corridas de carga — SGO3-13
 
-> Corridas con el harness de `Fase3/load/` sobre un stack local aislado (`docker compose` con proyecto propio). Contrato de perfiles, métricas y verificaciones: [`carga-contrato-y-perfiles.md`](./carga-contrato-y-perfiles.md). Uso del harness: [`../load/README.md`](../load/README.md).
+> Corridas con el harness de `Fase3/load/` sobre un stack local aislado (`docker compose` con proyecto propio). Contrato de perfiles, métricas y verificaciones: [`carga-contrato-y-perfiles.md`](./carga-contrato-y-perfiles.md). Uso del harness: [`../load/README.md`](../../load/README.md).
 >
 > Hay dos juegos de corridas:
-> - **Tras las correcciones (14/10/2026, commit `909d94e`)**, sección 3. Ya incluyen H-02 (id canónico del crédito, [ADR-028](./adrs/ADR-028-id-canonico-cliente-credito.md)) y H-21 (en el ERP solo cuenta como impaga la venta vencida). El detalle está en [`seguridad-credito-informe.md`](./seguridad-credito-informe.md).
+> - **Tras las correcciones (14/10/2026, commit `909d94e`)**, sección 3. Ya incluyen H-02 (id canónico del crédito, [ADR-028](../adrs/ADR-028-id-canonico-cliente-credito.md)) y H-21 (en el ERP solo cuenta como impaga la venta vencida). El detalle está en [`seguridad-credito-informe.md`](./seguridad-credito-informe.md).
 > - **Antes de las correcciones (13/10/2026, commit `331d444`)**, sección 4. Se conservan para mostrar el contraste: en ellas todo el crédito terminaba rechazado.
 
 **Leer antes de usar estas cifras:**

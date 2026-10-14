@@ -8,7 +8,7 @@ checkout ni los productores de crédito; tampoco implementa el workflow de
 despliegue de SGO3-11.
 
 La arquitectura objetivo es la aceptada en
-[ADR-027](./adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md).
+[ADR-027](../adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md).
 El consumidor de crédito es el primer bloque, no la implementación completa
 del canal de notificaciones en tiempo real.
 

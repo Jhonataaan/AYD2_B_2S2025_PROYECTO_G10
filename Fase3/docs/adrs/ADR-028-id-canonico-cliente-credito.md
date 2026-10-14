@@ -1,6 +1,6 @@
 # ADR-028: Identificador canónico del cliente en el crédito propio
 
-> **Estado:** propuesto (SGO3-14), pendiente de revisión del equipo. Ya está implementado en `develop` como corrección del hallazgo H-02 de [`seguridad-credito-informe.md`](../seguridad-credito-informe.md).
+> **Estado:** propuesto (SGO3-14), pendiente de revisión del equipo. Ya está implementado en `develop` como corrección del hallazgo H-02 de [`seguridad-credito-informe.md`](../compartidos/seguridad-credito-informe.md).
 > El crédito identifica al cliente por `identity.users.id`. El historial del ERP se consulta con su clave propia, `identity.customers.id`, que se obtiene a partir de `users.id` solo en el borde con el ERP. No cambia lo que guarda el ERP ni los umbrales de la política.
 
 ## 1. Contexto

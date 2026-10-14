@@ -15,7 +15,7 @@
 
 El ciclo de entrega de la **Fase 3** se organizó de manera incremental en cuatro releases formales, respaldadas por etiquetas anotadas de Git (`git tag`), ramas de integración y despliegues en Google Cloud Platform (GCP Staging):
 
-![Diagrama C4 Nivel 2: Contenedores](./images_DDA/Expediente.png) 
+![Diagrama C4 Nivel 2: Contenedores](../images_DDA/Expediente.png)
 
 ### 1.1 Release 1 (Tag `v1` — Commit `cf55ff3`)
 * **Fecha:** 12/10/2026
@@ -53,7 +53,7 @@ El ciclo de entrega de la **Fase 3** se organizó de manera incremental en cuatr
 ### 1.4 Release 4 (Tag `v4` — Cierre Final de Fase 3)
 * **Alcance Técnico Entregado:**
   * Correcciones de seguridad y amenazas de crédito (SGO3-14): H-02 (ADR-028, identificador canónico `users.id` vs `customers.id`) y H-21 (ERP considera impagas únicamente ventas vencidas).
-  * Ejecución y evidencia de la suite completa de estrés, límites y recuperación (SGO3-16), demostrando 100% de consistencia de datos y recuperación en 1 segundo.
+  * Ejecución y evidencia de estrés, límites y recuperación (SGO3-16), con resultados y condiciones detallados en el reporte correspondiente.
   * Consolidación final de manuales técnicos, manuales de usuario y matriz de trazabilidad (SGO3-17).
 
 ---

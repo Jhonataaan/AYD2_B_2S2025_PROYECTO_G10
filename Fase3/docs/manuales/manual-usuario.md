@@ -33,15 +33,15 @@ El portal web de MegaStore permite a los clientes realizar compras de catálogo 
 
 ## 2. Recorrido del Cliente: Selección de Productos y Carrito
 
-![Diagrama C4 Nivel 2: Contenedores](./images_DDA/Recorrido.png) 
+![Recorrido de compra en la tienda](../images_DDA/Recorrido.png)
 
 ### 2.1 Paso a Paso en la Tienda
 1. **Inicio de Sesión:** Ingrese a `http://localhost:8080/login` con sus credenciales de cliente.
 2. **Catálogo de Productos:** Navegue por la sección `/catalog`. Los productos muestran disponibilidad en tiempo real sincronizada entre sucursales y bodegas centrales.
 3. **Carrito Unificado:** Al seleccionar **"Agregar al Carrito"**, el producto queda reservado temporalmente en el inventario. El carrito es omnicanal: si un agente de atención telefónica consulta su cuenta, podrá ver exactamente los mismos ítems.
-![Diagrama C4 Nivel 2: Contenedores](./images_DDA/Carrito_unificado.png) 
+![Carrito de compras unificado](../images_DDA/Carrito_unificado.png)
 4. **Iniciar Checkout:** En `/cart`, presione el botón **"Proceder al Pago"**.
-![Diagrama C4 Nivel 2: Contenedores](./images_DDA/pago.png) 
+![Selección de pago durante checkout](../images_DDA/pago.png)
 
 ---
 
@@ -60,7 +60,7 @@ Si inicia sesión como `qa-elegible@megastore.com` o `cliente@megastore.com`:
 4. Al presionar **"Confirmar Orden a Crédito"**, la orden transiciona a `ORDER_PLACED` y se crea formalmente la obligación financiera en el sistema.
 
 
-![Diagrama C4 Nivel 2: Contenedores](./images_DDA/Credito.png) 
+![Solicitud de crédito en checkout](../images_DDA/Credito.png)
 ### 3.2 Cliente sin Historial Previo (`NO_HISTORY`)
 Si inicia sesión como `qa-sin-historial@megastore.com`:
 * El sistema **no rechaza** automáticamente al cliente.
@@ -79,7 +79,7 @@ Si inicia sesión como `qa-moroso@megastore.com`:
 
 Una vez completada la compra a crédito, el cliente no necesita recargar la página para enterarse de la evolución de su pedido:
 
-![Diagrama C4 Nivel 2: Contenedores](./images_DDA/Seguimiento.png) 
+![Seguimiento de la orden](../images_DDA/Seguimiento.png)
 
 ### 4.1 Notificaciones Visuales en Pantalla
 El cliente recibe avisos reactivos en la campana de notificaciones de la barra superior:
@@ -87,7 +87,7 @@ El cliente recibe avisos reactivos en la campana de notificaciones de la barra s
 * **"Orden en Preparación:"** Confirmación de reserva de existencias físicas en bodega.
 * **"Envío Despachado:"** Número de seguimiento logístico para rastreo con el operador.
 
-![Diagrama C4 Nivel 2: Contenedores](./images_DDA/notificaiones.png) 
+![Historial de notificaciones del cliente](../images_DDA/notificaiones.png)
 
 ---
 

@@ -15,13 +15,13 @@
 
 | Requisito / Driver | Ticket (Orden) | Módulo / Código Fuente | Decisión de Arquitectura | Tipo de Prueba | Estado |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **RF1: Crédito Propio y Doble Ruta** | SGO3-1 / SGO3-6 (Orden 1, 6) | `apps/api/src/checkout/`, `libs/credit/` | [ADR-025](./adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md) | E2E, Estrés | **Cumplido** |
-| **RF2: Elegibilidad Factual con ERP** | SGO3-2 / SGO3-15 (Orden 2, 3) | `libs/erp-credit-history/`, `simulators/erp/` | [ADR-026](./adrs/ADR-026-acceso-historial-erp-elegibilidad.md) | Integración, Unitarias | **Cumplido** |
-| **RF3: Notificaciones SSE y Outbox** | SGO3-5 / SGO3-13 (Orden 4, 11) | `apps/api/src/notifications/`, `apps/worker/` | [ADR-027](./adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md) | E2E, Carga | **Cumplido** |
-| **RF4: Identidad Canónica y Venta ERP** | SGO3-14 (Orden 12) | `libs/credit/`, `simulators/erp/` | [ADR-028](./adrs/ADR-028-id-canonico-cliente-credito.md) | Seguridad, Unitarias | **Cumplido** |
-| **AR1: Aislamiento de Fallas (Bulkhead)** | SGO3-16 (Orden 14) | `libs/payments/`, `libs/contracts/` | [ADR-025](./adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md) | Estrés (STRESS-04) | **Cumplido** |
+| **RF1: Crédito Propio y Doble Ruta** | SGO3-1 / SGO3-6 (Orden 1, 6) | `apps/api/src/checkout/`, `libs/credit/` | [ADR-025](../adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md) | E2E, Estrés | **Cumplido** |
+| **RF2: Elegibilidad Factual con ERP** | SGO3-2 / SGO3-15 (Orden 2, 3) | `libs/erp-credit-history/`, `simulators/erp/` | [ADR-026](../adrs/ADR-026-acceso-historial-erp-elegibilidad.md) | Integración, Unitarias | **Cumplido** |
+| **RF3: Notificaciones SSE y Outbox** | SGO3-5 / SGO3-13 (Orden 4, 11) | `apps/api/src/notifications/`, `apps/worker/` | [ADR-027](../adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md) | E2E, Carga | **Cumplido** |
+| **RF4: Identidad Canónica y Venta ERP** | SGO3-14 (Orden 12) | `libs/credit/`, `simulators/erp/` | [ADR-028](../adrs/ADR-028-id-canonico-cliente-credito.md) | Seguridad, Unitarias | **Cumplido** |
+| **AR1: Aislamiento de Fallas (Bulkhead)** | SGO3-16 (Orden 14) | `libs/payments/`, `libs/contracts/` | [ADR-025](../adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md) | Estrés (STRESS-04) | **Cumplido** |
 | **DOC1: Trazabilidad y Decisiones** | SGO3-8 (Orden 8) | `Fase3/docs/`, diagramas editables | [DDA Ampliación Crédito](./DDA-ampliacion-credito.md) | Revisión de pares | **Cumplido** |
-| **DOC2: Manuales de Fase 3** | SGO3-17 (Orden 15) | [manual-tecnico.md](./manual-tecnico.md), [manual-usuario.md](./manual-usuario.md) | Estándares IEEE / USAC | Documental | **Cumplido** |
+| **DOC2: Manuales de Fase 3** | SGO3-17 (Orden 15) | [manual técnico](../manuales/manual-tecnico.md), [manual de usuario](../manuales/manual-usuario.md) | Estándares IEEE / USAC | Documental | **Cumplido** |
 | **OPS3: CI/CD y Cloud Staging** | SGO3-18 (Orden 13) | `.github/workflows/`, GCP WIF | [ci-cd-contrato-variables.md](./ci-cd-contrato-variables.md) | Smoke Tests WIF | **Cumplido** |
 | **TEAM1: Coordinación y Gitflow** | Todos los tickets | Commits `carnet: mensaje`, PRs a develop | Contrato de trabajo AyD2 | Auditoría Git | **Cumplido** |
 
@@ -74,13 +74,13 @@ Verifican flujos transaccionales completos en navegador con Playwright y pruebas
 Miden el rendimiento bajo carga esperada y condiciones operativas nominales utilizando **k6 en Docker** orquestado por scripts de Node.js ([Fase3/docs/carga-resultados.md](./carga-resultados.md)).
 
 * **Requisitos:** Stack Docker de Fase 2 levantado (`docker compose up -d`), Node 24 y Docker activo.
-* **Orquestación automatizada:** `Fase3/load/run-profile.mjs` valida el destino, prepara datos aislados y calentamiento de compras pagadas (`prepare.mjs`), ejecuta k6 en contenedor Docker, espera las decisiones de crédito por SQL, verifica la consistencia C1 a C12 ([verify.mjs](../load/verify.mjs)) y ejecuta la limpieza automática (`cleanup.mjs`).
+* **Orquestación automatizada:** `Fase3/load/run-profile.mjs` valida el destino, prepara datos aislados y calentamiento de compras pagadas (`prepare.mjs`), ejecuta k6 en contenedor Docker, espera las decisiones de crédito por SQL, verifica la consistencia C1 a C12 ([verify.mjs](../../load/verify.mjs)) y ejecuta la limpieza automática (`cleanup.mjs`).
 * **Perfiles disponibles:** 5 perfiles completos en `Fase3/load/k6/profiles/load-0N.json` y sus versiones reducidas en `Fase3/load/k6/profiles/reducidos/load-0N.json`.
 * **Modo seco (validación sin crear datos):**
   ```bash
   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/load-01.json --dry-run
   ```
-* **Ejecución local con salvaguarda:** Se definen las variables requeridas descritas en [Fase3/load/README.md](../load/README.md) (`TARGET_URL`, `LOAD_ALLOWED_HOSTS`, `LOAD_TEST_CONFIRM`, `LOAD_TARGET_ENV`, `LOAD_DB_MODE=compose`):
+* **Ejecución local con salvaguarda:** Se definen las variables requeridas descritas en [Fase3/load/README.md](../../load/README.md) (`TARGET_URL`, `LOAD_ALLOWED_HOSTS`, `LOAD_TEST_CONFIRM`, `LOAD_TARGET_ENV`, `LOAD_DB_MODE=compose`):
   ```powershell
   $env:TARGET_URL = 'http://localhost:8080/api'; $env:LOAD_ALLOWED_HOSTS = 'localhost,127.0.0.1'; $env:LOAD_TEST_CONFIRM = 'localhost'; $env:LOAD_TARGET_ENV = 'local'; $env:LOAD_DB_MODE = 'compose'
   node Fase3/load/run-profile.mjs --profile Fase3/load/k6/profiles/reducidos/load-01.json
