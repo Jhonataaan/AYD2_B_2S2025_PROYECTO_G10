@@ -83,7 +83,7 @@ Estados:
 | --- | --- | --- | --- | --- | --- |
 | T2.1 | Consultar la solicitud de una orden ajena | Dueño o personal (`CALL_CENTER`, `ADMIN`); si no, `403` (`checkout.service.ts:445-455`). Además, la capa de crédito responde `null` ante un recurso ajeno sin revelar si existe (`credit-application.service.ts:74-81`) (L) | — | — | Controlado |
 | T2.2 | Pasar a PayKlik la orden de otro cliente | La misma verificación de propiedad (`checkout.service.ts:471-481`) y solo desde `CREDIT_PENDING` (`:483-487`) (L) | — | — | Controlado |
-| T2.3 | El dueño no puede consultar su propia solicitud (disponibilidad) | — | La solicitud se guarda con `users.id` (`checkout.service.ts:376`), pero la consulta compara con `user.customerId \|\| user.id` (`:457-458`). Para un cliente con perfil devuelve `null` siempre (L, E en la sonda del 12/10) | Media (funcional, no de confidencialidad) | Hueco |
+| T2.3 | El dueño no puede consultar su propia solicitud (disponibilidad) | — | La solicitud se guarda con `users.id` (`checkout.service.ts:376`), pero la consulta compara con `user.customerId \|\| user.id` (`:457-458`). Para un cliente con perfil devuelve `null` siempre (L, E en la sonda del 12/10)  **Corregido (14/10, ADR-028):** ya autorizado, se busca con el `users.id` del dueño de la orden; `200` con la solicitud a su dueño y `403` a otro cliente (E, `h02-credit-decision.mjs`) | Media (funcional, no de confidencialidad) | Corregido |
 | T2.4 | `orderId` con formato inválido provoca un `500` | — | La ruta no valida el formato antes de consultar (`checkout.controller.ts:79-80`; `checkout.service.ts:440`) (L). **Reproducido (E):** `GET .../credit-application` y `POST .../switch-to-payklik` con `no-es-un-uuid`, y con un id de 300 caracteres, responden `500` (3 de 3); un UUID inexistente responde `404`, y `GET /orders/no-es-un-uuid` también `404`: el módulo de órdenes sí lo controla. **Corregido (14/10):** `ParseUUIDPipe` en ambas rutas (`checkout.controller.ts:81,90`); `400` en 3 de 3 (E) | Baja | Corregido |
 | T2.5 | Enumerar órdenes por id | Los ids son UUID v4 (`checkout.service.ts:202`), así que no son secuenciales (L) | — | — | Controlado |
 
@@ -92,10 +92,11 @@ Estados:
 | Id | Amenaza | Control existente | Hueco | Severidad | Estado |
 | --- | --- | --- | --- | --- | --- |
 | T3.1 | **Fabricar historial** para volverse elegible | Política v1.1: exige compras **y** al menos `minOrderCount` pagos realizados (`libs/credit/src/domain/credit-policy.ts:181-193`) (L) | Bastan 2 compras pagadas de cualquier monto para financiar hasta Q 50,000.00 por orden. No hay tope por cliente: ni de solicitudes abiertas, ni de obligaciones vigentes, ni de monto acumulado. La unicidad es solo por orden y por llave (`libs/database/src/migrations/1789005000000-create-credit-tables.ts:30-32,66-67`) (L) | **Alta** | Mitigado en parte |
-| T3.2 | **La decisión usa otro cliente que la elegibilidad** (integridad) | — | La elegibilidad y la venta al ERP usan `customers.id` (`checkout.service.ts:117,323`). El pago al ERP traduce a `customers.id` (`libs/payments/src/erp-payment-outbox.ts:20-25`). Pero el worker decide con `application.customerId`, que es `users.id` (`libs/credit/src/application/credit-decision.service.ts:62`): consulta el historial de otro identificador. Resultado: todo cliente con perfil queda `REJECTED / INSUFFICIENT_HISTORY` (E: 44 de 44, 18 de 18, 14 de 14 y 9 de 9 en las corridas del 13/10). Los E2E de compra siembran historial bajo **ambos** ids (`Fase2/E2E/tests/fixtures-setup.js:148-171`), lo que **enmascara** el defecto | **Alta** | Hueco |
+| T3.2 | **La decisión usa otro cliente que la elegibilidad** (integridad) | — | La elegibilidad y la venta al ERP usan `customers.id` (`checkout.service.ts:117,323`). El pago al ERP traduce a `customers.id` (`libs/payments/src/erp-payment-outbox.ts:20-25`). Pero el worker decide con `application.customerId`, que es `users.id` (`libs/credit/src/application/credit-decision.service.ts:62`): consulta el historial de otro identificador. Resultado: todo cliente con perfil queda `REJECTED / INSUFFICIENT_HISTORY` (E: 44 de 44, 18 de 18, 14 de 14 y 9 de 9 en las corridas del 13/10). Los E2E de compra siembran historial bajo **ambos** ids (`Fase2/E2E/tests/fixtures-setup.js:148-171`), lo que **enmascara** el defecto  **Corregido (14/10, ADR-028):** la decisión consulta el ERP con la clave del perfil (`customers.id`, o `users.id` sin perfil) que carga `CreditStore.findById`, y el contador de incidencias acepta ambos ids, así que la regla de incidencias también se aplica en la elegibilidad del checkout (E, `h02-credit-decision.mjs`; `verify` C12b OK) | **Alta** | Corregido |
 | T3.3 | Usar la elegibilidad como oráculo | Solo evalúa al usuario de la sesión (`checkout.service.ts:415`) y devuelve códigos públicos de una lista cerrada (`libs/contracts/src/credit/credit-eligibility.contracts.ts:19-25`) (L) | `INSUFFICIENT_HISTORY` (`credit-policy.ts:174,190`) revela al propio cliente que tiene menos de 2 compras o de 2 pagos, lo que le dice cuánto le falta para el umbral | Baja | Mitigado en parte |
 | T3.4 | Agotar el ERP con consultas de elegibilidad | Timeout del adaptador ERP | La API no tiene limitación de tasa (no hay `Throttler` en `apps/api/src`): cada consulta llega al ERP (L) | Media | Hueco |
 | T3.5 | ERP caído o lento que bloquea la compra | `INDETERMINATE` responde `400` con un mensaje que ofrece PayKlik (`checkout.service.ts:190-194`) (L) | — | — | Controlado |
+| T3.6 | **La decisión cuenta como impaga la compra que evalúa** (H-21, integridad) | — | La venta al ERP se encola en el checkout, y el simulador calcula `unpaidCount = compras − pagos` sin vencimiento (`Fase2/simulators/apps/erp/src/erp.service.ts:570-573`). Si el worker entrega la venta antes de evaluar, `NO_UNPAID_PAYMENTS` falla. E: en el perfil reducido LOAD-02, 3 de 5 solicitudes `REJECTED` solo por esa regla y 2 `APPROVED` según el orden de los jobs | **Alta** | Hueco |
 
 ### S4. Outbox y notificaciones
 
@@ -127,12 +128,12 @@ Estados:
 
 ## 6. Resumen de huecos por severidad
 
-Corregidos el 14/10/2026 (fuera de esta tabla): T1.3, T1.4, T1.6, T1.8 y T2.4.
+Corregidos el 14/10/2026 (fuera de esta tabla): T1.3, T1.4, T1.6, T1.8, T2.3, T2.4 y T3.2.
 
 | Severidad | Huecos |
 | --- | --- |
-| Alta | T3.1 crédito sin tope por cliente; T3.2 decisión con otro id (enmascarado por los E2E) |
-| Media | T1.5 reserva retenida tras un rechazo; T2.3 el dueño no ve su solicitud; T3.4 sin limitación de tasa; T5.1 ERP sin autenticación propia; T6.2 token vigente tras desactivar; T6.3 credenciales e identificadores de staging |
+| Alta | T3.1 crédito sin tope por cliente; T3.6 la decisión cuenta como impaga la compra que evalúa |
+| Media | T1.5 reserva retenida tras un rechazo; T3.4 sin limitación de tasa; T5.1 ERP sin autenticación propia; T6.2 token vigente tras desactivar; T6.3 credenciales e identificadores de staging |
 | Baja | T1.1 y T1.2 campos extra aceptados en silencio; T1.9 cuerpo enorme responde `500`; T3.3 código público revelador; T4.3 reintentos del pago; T5.2 usuario de BD local; T5.3 datos de prueba en el simulador; T6.1 cambio de escenario sin auditoría |
 
 La verificación de cada amenaza (casos SEC1 a SEC5), la reproducción de los huecos y su responsable están en [`seguridad-credito-informe.md`](./seguridad-credito-informe.md).

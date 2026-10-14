@@ -9,6 +9,7 @@ Scripts que reproducen los huecos del checkout descritos en [`../../docs/segurid
 | `t13-reservation-id.mjs` | T1.3 | Checkout con un `reservationId` inventado (¿orden sin reservar stock, sobreventa?) y con el de otro cliente (¿consume su reserva?), con PayKlik y con crédito. |
 | `t13-released-reservation.mjs` | T1.3 | Checkout con una reserva propia ya `RELEASED`, con crédito y con PayKlik (¿se crea la orden sin reservar nada?). |
 | `t14-idempotency-key.mjs` | T1.4 | `Idempotency-Key` de otro cliente (¿devuelve su orden, su entrega y su solicitud de crédito?) y la misma llave con otro payload (¿`409` o la orden original?). |
+| `h02-credit-decision.mjs` | H-02 y H-21 | Con el worker detenido, dos clientes calentados compran a crédito y a uno se le registran 3 incidencias; al reanudar, ¿el que cumple queda `APPROVED`, el otro `REJECTED` por incidencias, y `GET` de la solicitud devuelve `200` a su dueño y `403` a otro? Detiene y reanuda `sgo-diag-worker-1`. |
 | `h07-payment-race.mjs` | H-07 | Pares de pagos concurrentes con la misma `Idempotency-Key` (200 por defecto, `--pairs` o `REPRO_PAIRS`): ¿algún par recibe `409`? Comprueba por SQL que no haya doble cobro. |
 | `h20-payload-too-large.mjs` | H-20 | Cuerpo JSON de 200 KB en el checkout (¿`413` o `500`?) y, como control, un JSON malformado (`400`). |
 | `t24-invalid-order-id.mjs` | T2.4 | `orderId` con formato inválido en las rutas de crédito del checkout (¿`500`?). |
@@ -37,6 +38,7 @@ node Fase3/security/repro/t13-reservation-id.mjs
 node Fase3/security/repro/t13-released-reservation.mjs
 node Fase3/security/repro/h07-payment-race.mjs --pairs 200
 node Fase3/security/repro/h20-payload-too-large.mjs
+node Fase3/security/repro/h02-credit-decision.mjs
 Remove-Item Env:LOAD_CLIENT_PASSWORD,Env:LOAD_STOCK_PASSWORD
 ```
 
