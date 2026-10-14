@@ -199,6 +199,7 @@ jobs:
         run: |
           mkdir -p reports/backend-e2e
           docker compose --profile tools run --rm \
+            -e COREPACK_ENABLE_NETWORK=0 \
             -e RUN_OUTBOX_POSTGRES_E2E=true \
             -e RUN_PAYKLIK_CONTRACT_E2E=true \
             -e RUN_RESERVATIONS_POSTGRES_E2E=true \
