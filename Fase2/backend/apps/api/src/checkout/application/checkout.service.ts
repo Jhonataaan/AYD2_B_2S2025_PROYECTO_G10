@@ -509,8 +509,11 @@ export class CheckoutService implements CheckoutUseCases {
       );
     }
 
-    const customerId = user.customerId || user.id;
-    return this.creditApplicationPort.getApplicationByOrderId(orderId, customerId);
+    // Ya autorizado: la solicitud guarda el users.id del dueño de la orden.
+    return this.creditApplicationPort.getApplicationByOrderId(
+      orderId,
+      order.customerId,
+    );
   }
 
   async switchToPayklik(

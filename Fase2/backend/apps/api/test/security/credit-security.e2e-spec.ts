@@ -474,5 +474,21 @@ securityDescribe('Seguridad del checkout y del crédito (SGO3-14)', () => {
       expect(await counter.countIncidentsSince(clientA.customerId!, since)).toBe(1);
       expect(await counter.countIncidentsSince(clientB.customerId!, since)).toBe(0);
     });
+
+    it('GET credit-application devuelve la solicitud a su dueño y 403 a otro cliente', async () => {
+      const orderId = await seedOrder(clientA);
+      const applicationId = await seedApplication(clientA, orderId);
+
+      const owner = await http()
+        .get(`/checkouts/orders/${orderId}/credit-application`)
+        .set(...authHeader(clientA));
+      const other = await http()
+        .get(`/checkouts/orders/${orderId}/credit-application`)
+        .set(...authHeader(clientB));
+
+      expect(owner.status).toBe(200);
+      expect(owner.body).toMatchObject({ applicationId, orderId, status: 'PENDING_EVALUATION' });
+      expect(other.status).toBe(403);
+    });
   });
 });

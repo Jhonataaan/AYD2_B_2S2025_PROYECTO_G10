@@ -780,6 +780,44 @@ describe('CheckoutService', () => {
     });
   });
 
+  describe('Consulta de la solicitud de crédito por su dueño (SGO3-14, H-02)', () => {
+    // Cliente con perfil: la orden y la solicitud guardan users.id.
+    const profileUser: AuthUserContext = {
+      ...sampleUser,
+      id: 'user-9',
+      customerId: 'cust-profile-9',
+    };
+
+    function mockOrder(customerId: string) {
+      mockDataSource.query.mockImplementation(async (sql: string) => {
+        if (sql.includes('orders"."orders" WHERE "id" = $1')) {
+          return [{ ...mockOrderRow, customer_id: customerId, status: 'CREDIT_PENDING' }];
+        }
+        return [];
+      });
+    }
+
+    it('busca la solicitud con el users.id del dueño, no con su customers.id', async () => {
+      mockOrder('user-9');
+
+      await service.getCreditApplication('order-uuid-1', profileUser);
+
+      expect(mockCreditApplicationPort.getApplicationByOrderId).toHaveBeenCalledWith(
+        'order-uuid-1',
+        'user-9',
+      );
+    });
+
+    it('otro cliente sigue recibiendo 403 sin consultar la solicitud', async () => {
+      mockOrder('user-9');
+
+      await expect(
+        service.getCreditApplication('order-uuid-1', sampleUser),
+      ).rejects.toThrow('No tienes permiso');
+      expect(mockCreditApplicationPort.getApplicationByOrderId).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Llave de idempotencia y logs (SGO3-14, T1.4 y T1.6)', () => {
     /** La llave ya existe: responde la orden guardada con su entrega e historial. */
     function mockExistingOrder(orderRow: Record<string, unknown>) {
