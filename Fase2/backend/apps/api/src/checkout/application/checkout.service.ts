@@ -74,6 +74,10 @@ interface DeliveryRow {
   created_at: Date;
 }
 
+/** inventory.reservations.id es UUID: otro formato no se consulta. */
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 @Injectable()
 export class CheckoutService implements CheckoutUseCases {
   private readonly logger = new Logger(CheckoutService.name);
@@ -131,7 +135,9 @@ export class CheckoutService implements CheckoutUseCases {
 
     // 3. Coordinar la reserva de inventario (fuera de la transacción de BD)
     let reservationId = dto.reservationId;
-    if (!reservationId) {
+    if (reservationId) {
+      await this.assertOwnActiveReservation(reservationId, user);
+    } else {
       try {
         const reservation = await this.reservationPort.reserve(
           snapshot,
@@ -335,6 +341,12 @@ export class CheckoutService implements CheckoutUseCases {
         correlationId,
       });
 
+      // Consumir antes de confirmar: si la reserva ya no es consumible, la
+      // orden se revierte en lugar de quedar creada sin stock reservado.
+      if (reservationId) {
+        await this.reservationPort.consume(reservationId, context);
+      }
+
       await queryRunner.commitTransaction();
     } catch (err: any) {
       await queryRunner.rollbackTransaction();
@@ -353,14 +365,6 @@ export class CheckoutService implements CheckoutUseCases {
     }
 
     // 6. Acciones post-commit (fuera de la transacción de BD)
-    if (reservationId) {
-      await this.reservationPort
-        .consume(reservationId, context)
-        .catch(() => {
-          // Reintento outbox si aplica
-        });
-    }
-
     try {
       await this.cartService.clearCart(customerId, channel);
     } catch {
@@ -560,6 +564,35 @@ export class CheckoutService implements CheckoutUseCases {
       paymentMode,
       creditApplication,
     };
+  }
+
+  /**
+   * La reserva enviada en el cuerpo debe existir, ser del usuario y seguir
+   * ACTIVE y vigente. Ajena e inexistente responden igual: no revela si existe.
+   */
+  private async assertOwnActiveReservation(
+    reservationId: string,
+    user: AuthUserContext,
+  ): Promise<void> {
+    const rows: Array<{ customer_id: string; status: string; expires_at: Date }> =
+      UUID_PATTERN.test(reservationId)
+        ? await this.dataSource.query(
+            `SELECT "customer_id", "status", "expires_at"
+             FROM "inventory"."reservations" WHERE "id" = $1`,
+            [reservationId],
+          )
+        : [];
+    const reservation = rows[0];
+    if (
+      !reservation ||
+      reservation.customer_id !== user.id ||
+      reservation.status !== 'ACTIVE' ||
+      new Date(reservation.expires_at).getTime() <= Date.now()
+    ) {
+      throw new ConflictException(
+        'La reserva indicada no existe, no es tuya o ya no está activa (RESERVATION_EXPIRED). Vuelve a reservar tu carrito.',
+      );
+    }
   }
 
   private async getOrderDtoById(orderId: string): Promise<OrderDto | null> {

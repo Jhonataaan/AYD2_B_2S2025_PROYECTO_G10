@@ -686,4 +686,97 @@ describe('CheckoutService', () => {
       expect(mockCreditEligibilityPort.evaluateEligibility).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('Reserva enviada en el cuerpo (SGO3-14, T1.3)', () => {
+    const OWN_RESERVATION = '11111111-1111-4111-8111-111111111111';
+    const withReservation = (reservationId: string): CreateCheckoutDto => ({
+      ...sampleDeliveryDto,
+      reservationId,
+    });
+    const reservationRow = (overrides: Record<string, unknown> = {}) => ({
+      customer_id: 'cust-123',
+      status: 'ACTIVE',
+      expires_at: new Date(Date.now() + 600_000),
+      ...overrides,
+    });
+
+    /** Respuestas SQL fuera de la transacción: idempotencia, reserva y orden creada. */
+    function mockQueries(reservation: unknown[]) {
+      mockDataSource.query.mockImplementation(async (sql: string) => {
+        if (sql.includes('"inventory"."reservations"')) return reservation;
+        if (sql.includes('orders"."orders" WHERE "id" = $1')) return [mockOrderRow];
+        if (sql.includes('orders"."order_items" WHERE "order_id" = $1')) {
+          return [mockOrderItemRow];
+        }
+        if (sql.includes('orders"."order_status_history" WHERE "order_id" = $1')) {
+          return [mockHistoryRow];
+        }
+        return [];
+      });
+    }
+
+    it.each([
+      ['de otro cliente', [reservationRow({ customer_id: 'otro-cliente' })]],
+      ['inexistente', []],
+      ['RELEASED', [reservationRow({ status: 'RELEASED' })]],
+      ['CONSUMED', [reservationRow({ status: 'CONSUMED' })]],
+      ['ACTIVE pero vencida', [reservationRow({ expires_at: new Date(Date.now() - 1000) })]],
+    ])('rechaza con 409 una reserva %s sin crear la orden', async (_case, rows) => {
+      mockQueries(rows);
+
+      await expect(
+        service.processCheckout(sampleUser, withReservation(OWN_RESERVATION), sampleContext),
+      ).rejects.toThrow(ConflictException);
+
+      expect(mockQueryRunner.startTransaction).not.toHaveBeenCalled();
+      expect(mockReservationPort.consume).not.toHaveBeenCalled();
+    });
+
+    it('rechaza con 409 un reservationId que no es UUID, sin consultarlo', async () => {
+      mockQueries([]);
+
+      await expect(
+        service.processCheckout(sampleUser, withReservation('no-es-un-uuid'), sampleContext),
+      ).rejects.toThrow(ConflictException);
+
+      expect(
+        mockDataSource.query.mock.calls.some(([sql]) =>
+          String(sql).includes('"inventory"."reservations"'),
+        ),
+      ).toBe(false);
+      expect(mockQueryRunner.startTransaction).not.toHaveBeenCalled();
+    });
+
+    it('acepta la reserva propia ACTIVE y la consume antes de confirmar la orden', async () => {
+      mockQueries([reservationRow()]);
+      const lifecycle: string[] = [];
+      mockReservationPort.consume.mockImplementation(async () => {
+        lifecycle.push('consume');
+      });
+      mockQueryRunner.commitTransaction.mockImplementation(async () => {
+        lifecycle.push('commit');
+      });
+
+      await service.processCheckout(sampleUser, withReservation(OWN_RESERVATION), sampleContext);
+
+      expect(mockReservationPort.reserve).not.toHaveBeenCalled();
+      expect(mockReservationPort.consume).toHaveBeenCalledWith(OWN_RESERVATION, sampleContext);
+      expect(lifecycle).toEqual(['consume', 'commit']);
+    });
+
+    it('si consume falla, revierte la orden y propaga el error', async () => {
+      mockQueries([]);
+      mockReservationPort.consume.mockRejectedValueOnce(
+        new ConflictException('La reserva ya expiró y no puede consumirse (RESERVATION_EXPIRED).'),
+      );
+
+      await expect(
+        service.processCheckout(sampleUser, sampleDeliveryDto, sampleContext),
+      ).rejects.toThrow(ConflictException);
+
+      expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+      expect(mockQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(mockCartService.clearCart).not.toHaveBeenCalled();
+    });
+  });
 });
