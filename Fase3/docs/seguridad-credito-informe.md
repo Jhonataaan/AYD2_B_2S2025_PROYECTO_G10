@@ -247,7 +247,7 @@ En ningún endpoint ni rol apareció `decision_checks`, un puntaje de crédito, 
 
 | Id | Hallazgo | Fuente | Impacto | Probabilidad | Severidad | Archivo | Responsable | Estado | Corrección propuesta (sin aplicar) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **H-22** | La tarjeta de factura guarda el access token en `localStorage` tras renovarlo y lo lee de ahí; el panel del simulador ERP también lo lee como respaldo. Un XSS podría robarlo, y queda guardado después de cerrar sesión, porque el cierre solo limpia el estado en memoria | L | Medio | Baja (no se encontró ningún vector de XSS) | **Media** | `Fase2/frontend/app/orders/[orderId]/invoice-card.tsx:69,93`; `app/admin/simulators/erp/page.tsx:83` | Por asignar (frontend de facturación y panel ERP) | Abierto | Usar el cliente HTTP con la sesión en memoria (`session.interceptor.ts`), quitar `localStorage` y borrar el código muerto que también lo usa (`app/lib/auth-context.tsx`, `app/lib/api-client.ts`) |
+| **H-22** | La tarjeta de factura guarda el access token en `localStorage` tras renovarlo y lo lee de ahí; el panel del simulador ERP también lo lee como respaldo. Un XSS podría robarlo, y queda guardado después de cerrar sesión, porque el cierre solo limpia el estado en memoria | L | Medio | Baja (no se encontró ningún vector de XSS) | **Media** | `Fase2/frontend/app/orders/[orderId]/invoice-card.tsx:69,93`; `app/admin/simulators/erp/page.tsx:83` | Por asignar (frontend de facturación y panel ERP) | Abierto. Leído (L), pendiente de observar (sección 9.4) | Usar el cliente HTTP con la sesión en memoria (`session.interceptor.ts`), quitar `localStorage` y borrar el código muerto que también lo usa (`app/lib/auth-context.tsx`, `app/lib/api-client.ts`) |
 | **H-23** | Las pantallas de facturas y de lotes ERP no tienen `RoleGuard`: cualquier usuario autenticado que escriba la ruta ve la pantalla. El backend sí responde `403` a los roles no autorizados (E), así que no se filtran datos | L y E | Bajo | Media | **Baja** (defensa en profundidad) | `app/operations/invoices/page.tsx`; `app/operations/erp/batches/page.tsx` | Jhonatan (ERP y facturación) | Abierto | Envolver ambas pantallas en `RoleGuard` con `FINANCE` y `ADMIN`, como `finance/audit` |
 | **H-24** | Muchas pantallas muestran tal cual el `detail` o el `message` del servidor, y la de incidencias muestra `JSON.stringify(errors)`. Hoy el filtro global devuelve un texto genérico para los `500` (`libs/platform/src/errors/problem-details.filter.ts`), así que no se observaron mensajes de la base de datos | L | Bajo | Baja | **Baja** | `shared/http/api-error.ts:14-17`; `orders/[orderId]/incidents/new/page.tsx:175`, entre otros | Javier (control transversal) | Abierto | Mostrar mensajes de una lista de códigos conocidos y, para el resto, un texto genérico con el `correlationId` |
 | **H-25** | El cliente ve datos técnicos internos: `correlationId` y `actorRole` en la línea de tiempo del pedido, y `refundPaymentId` e `inventoryMovementId` en su incidencia | L y E (los campos llegan en `GET /orders/:id`) | Bajo | Alta | **Baja** | `app/orders/order-timeline.tsx:64-67`; `app/orders/[orderId]/incidents/[incidentId]/page.tsx:377,386` | Daniel Estuardo (pedidos) | Abierto | No mostrarlos en las vistas del cliente; dejarlos en las de soporte |
@@ -264,10 +264,22 @@ En ningún endpoint ni rol apareció `decision_checks`, un puntaje de crédito, 
 - **(E)** La solicitud de crédito no expone reglas, puntaje ni historial.
 - **(L)** La sesión vive en memoria y no hay HTML inyectado.
 
-### 9.4 Qué no se revisó
+### 9.4 Comprobación manual (E)
 
-- **Render visual y navegadores:** no se abrió la interfaz en ningún navegador ni se probó su comportamiento real (redirecciones del `RoleGuard`, mensajes en pantalla, caché del navegador). La revisión del frontend es estática.
-- **Cookie del refresh token:** no se verificaron los atributos `HttpOnly`, `Secure` y `SameSite` en una respuesta real.
+La hizo Javier (202307775) con una cuenta de prueba en el frontend desplegado en staging, por HTTPS y solo con lecturas. Staging corre una versión anterior a las correcciones de SGO3-14 (ver `ci-cd-despliegue.md`, sección 7).
+
+| Comprobación | Resultado | Fuente |
+| --- | --- | --- |
+| Atributos de la cookie del refresh token | `HttpOnly`: sí; `Secure`: sí; `SameSite=Strict`. OK | E |
+| Un cliente que abre `/operations/...` o `/admin/...` | Redirige a `/forbidden` sin mostrar datos. La protección real de los datos es la del backend (`403`, confirmado en la matriz por rol, sección 9.2) | E |
+| Respuestas de red de la pantalla del crédito | No traen campos internos (`decision_checks`, puntaje ni historial). OK | E |
+| H-22, token en `localStorage` | **No comprobado manualmente.** Sigue como leído (L), pendiente de observar; su severidad no cambia | L |
+
+Para observar H-22: en el detalle de un pedido con factura `CERTIFIED` (`/orders/[orderId]`), el botón "Descargar XML DTE" escribe la clave `sgo_access_token` en `localStorage`. Solo lo hace cuando la primera descarga responde `401` y la renovación de la sesión tiene éxito (`invoice-card.tsx:80-94`); por ejemplo, después de dejar la pantalla abierta más de lo que dura el access token (900 s).
+
+### 9.5 Qué no se revisó
+
+- **Render visual:** fuera de las comprobaciones del apartado 9.4, no se revisó el render de las pantallas ni su comportamiento en distintos navegadores (mensajes en pantalla, caché del navegador).
 - **XSS dinámico y CSP:** no se probaron cargas maliciosas en campos libres (por ejemplo, `evidenceUrl` de una incidencia, que se usa como `href`), ni las cabeceras de seguridad de Nginx.
 - **Incidencias con datos:** H-29 sigue por confirmar.
-- **Staging:** la matriz se hizo solo contra la pila local.
+- **Staging:** la matriz por rol se hizo solo contra la pila local; en staging solo se hicieron las comprobaciones manuales del apartado 9.4.
