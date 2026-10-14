@@ -2,6 +2,8 @@
 
 > **Estado:** contrato inicial **por aprobar**. Ningún valor de este documento es un SLO aprobado. Los umbrales con fuente se marcan "propuesto, por aprobar"; los que no tienen fuente, "a definir por el equipo". No se declara éxito de ningún perfil hasta que el equipo apruebe estos valores (puerta de cierre del ticket).
 
+> **Actualización 14/10/2026 (tras las correcciones de SGO3-14).** El defecto del id del crédito (H-02, [ADR-028](./adrs/ADR-028-id-canonico-cliente-credito.md)) y el cálculo de impagas del ERP (H-21) están corregidos. Ahora la solicitud de crédito nace en el checkout y el worker la decide en segundos. `GET .../credit-application` devuelve la solicitud a su dueño. El historial del simulador ERP vive en PostgreSQL. C11a se ejercita y C12b se redefinió (sección 3). Los resultados están en [`carga-resultados.md`](./carga-resultados.md). Las menciones al defecto que siguen en este documento se conservan como contexto de las corridas del 13/10 y quedan marcadas como corregidas.
+
 - **Ticket:** SGO3-13 — Medir cinco perfiles de carga de crédito y pago tradicional (Release 4, QA4).
 - **Relacionados:** SGO3-16 (estrés, Daniel Chinchilla reutiliza este harness), SGO3-18 (entorno cloud), SGO2-30 (carga de Fase 2), SGO3-9/SGO3-15 (crédito).
 - **Revisión base inspeccionada:** `fa57a32` (11 de octubre de 2026) para la versión inicial; actualizado el 12 de octubre de 2026 con develop integrado (`736a670`: crédito real, historial ERP y `record-sale`). Inspección del código más una sonda en un proyecto compose aislado; no es una medición de rendimiento.
@@ -20,7 +22,7 @@ Cada usuario virtual (VU) de k6 usa **su propio cliente y su propio carrito**; n
 
 `DELETE /carts/current` al inicio es necesario porque la limpieza del carrito después del checkout es *best-effort*. El monto de cada carrito queda muy por debajo del límite de monto de la política real (`CREDIT_MAX_AMOUNT_MINOR`, Q50,000; `credit-policy.ts:45`).
 
-El flujo k6 de crédito **no consulta la decisión por la API**: hoy `GET /checkouts/orders/:id/credit-application` responde `null` para los clientes con perfil, incluso después de aprobada la solicitud (defecto del id, sección 4). La decisión de cada orden se verifica por SQL al terminar la corrida (C10–C12) y su tiempo se mide por SQL (sección 1.3).
+El flujo k6 de crédito **no consulta la decisión por la API**: la decisión de cada orden se verifica por SQL al terminar la corrida (C10–C12) y su tiempo se mide por SQL (sección 1.3). Hasta el 13/10, `GET /checkouts/orders/:id/credit-application` respondía `null` a los clientes con perfil (defecto del id, sección 4); desde las correcciones del 14/10 devuelve la solicitud a su dueño.
 
 ### 1.1.1 Clientes elegibles para crédito (calentamiento)
 
@@ -28,7 +30,7 @@ La política v1.1 exige al menos 2 compras **y 2 pagos realizados** en el histor
 
 - **Calentamiento actualizado:** 2 checkouts PayKlik **pagados** por cliente, durante `prepare` y fuera de la medición. Se esperan los jobs ERP de venta y pago antes de consultar elegibilidad. El 13/10/2026 pasaron tanto la sonda del flujo completo (2 órdenes, 4 jobs `SUCCESS`, 2 compras/2 pagos, `ELIGIBLE` v1.1, 30 s local) como la ejecución exacta de `prepare.mjs --credit-users 1 --credit-warmup 2`; esta última esperó 86,3 s por las ventas y 6,2 s por los pagos, y su `cleanup.mjs` terminó correctamente. El tiempo varía con los reintentos.
 - **SKU dedicado al calentamiento** (`LOAD-<RUN-ID>-WARMUP`), con stock `clientes de crédito × 2 × cantidad` más margen. Las compras pagadas no consumen el stock de throughput.
-- **Verificación de elegibilidad** al terminar `prepare` y otra vez justo antes de medir: el historial vive en memoria del simulador ERP y se pierde si el contenedor `erp` se reinicia.
+- **Verificación de elegibilidad** al terminar `prepare` y otra vez justo antes de medir. Desde el 13/10 el historial del simulador ERP vive en PostgreSQL (`erp_simulator`) y ya no se pierde si el contenedor `erp` se reinicia; la doble verificación se conserva como salvaguarda.
 - **Iteraciones por VU:** el módulo de crédito no tiene límites por cliente (ni de solicitudes abiertas, ni de obligaciones vigentes, ni de monto acumulado). La unicidad es solo por orden y por llave de idempotencia (`1789005000000-create-credit-tables.ts:30-32,66-67`), y el monto se evalúa por orden (`credit-eligibility.service.ts:59,81`). Un cliente calentado puede iterar el flujo de crédito muchas veces: cada checkout vuelve a sumar historial y genera su propia solicitud y, si se aprueba, su obligación.
 
 La propuesta de implementarlo como `prepare.mjs --credit-users <n> --credit-warmup <k>` está pendiente de aprobación.
@@ -55,7 +57,7 @@ Los números de concurrencia y duración son **valores de trabajo para preparar 
 | LOAD-04 | `constant-arrival-rate` **120 iteraciones/min, 30 min**, 15–25 VUs, 8 % crédito | Tasa y duración eran "a definir"; sin rampa previa (el executor no la admite) |
 | LOAD-05 | `ramping-arrival-rate` base 120/min, pico **240/min** (2x), etapas 5-1-5-1-5 min, 25–40 VUs, 8 % crédito | Pico era "a definir"; 2x la base, crédito en el pico ~19 por minuto |
 
-Cada uno tiene una versión reducida de 2 a 3 minutos en `k6/profiles/reducidos/`. Con el código actual, las decisiones de crédito de LOAD-02 a LOAD-05 terminan `REJECTED / INSUFFICIENT_HISTORY` por el defecto del id (sección 4): miden el checkout y la latencia del barrido, no aprobaciones. Cada resumen registra la configuración efectiva del servidor (`ERP_EXPORT_INTERVAL_MS`, `CREDIT_*`, `JWT_ACCESS_TTL_SECONDS`) y el commit.
+Cada uno tiene una versión reducida de 2 a 3 minutos en `k6/profiles/reducidos/`. Hasta el 13/10, las decisiones de crédito de LOAD-02 a LOAD-05 terminaban `REJECTED / INSUFFICIENT_HISTORY` por el defecto del id (sección 4). Tras las correcciones del 14/10, los clientes calentados quedan `APPROVED` (78 de 78 en las corridas reducidas). Cada resumen registra la configuración efectiva del servidor (`ERP_EXPORT_INTERVAL_MS`, `CREDIT_*`, `JWT_ACCESS_TTL_SECONDS`) y el commit.
 
 Por qué difieren:
 
@@ -81,7 +83,7 @@ Todos los perfiles reportan las mismas métricas para que sean comparables:
 | Crédito | Solicitudes `PENDING_EVALUATION`; órdenes `CREDIT_PENDING` aún sin solicitud; jobs de evaluación de crédito en el outbox; decisiones `APPROVED`/`REJECTED` y sus códigos públicos; **tiempo hasta la decisión** | SQL al final y por muestreo |
 | Cola / notificaciones | Jobs del outbox activos, en `DEAD_LETTER`, intentos máximos y antigüedad del más viejo; filas en `notifications.notification_history` del run | SQL + `GET /admin/outbox/metrics` |
 
-**Tiempo hasta la decisión de crédito.** Se mide por SQL, no consultando la API (que hoy devuelve `null`): de `orders.created_at` a `credit_applications.created_at` (espera hasta tener solicitud) y de ahí a `credit_applications.decided_at` (evaluación). Hoy, por el defecto del id, la solicitud no se crea en el checkout sino en el barrido de recuperación del worker. El tiempo total incluye entonces `CREDIT_ORPHAN_ORDER_SECONDS` (120 s por defecto) más el intervalo del barrido (`CREDIT_RECOVERY_SWEEP_INTERVAL_MS`, 60 s; `credit-recovery.sweeper.ts:39-42`). En la sonda fue de 139.9 s. **No es la latencia de la evaluación**, y se reportan las dos partes por separado.
+**Tiempo hasta la decisión de crédito.** Se mide por SQL en dos tramos: de `orders.created_at` a `credit_applications.created_at` (espera hasta tener solicitud) y de ahí a `credit_applications.decided_at` (evaluación). Desde las correcciones del 14/10, la solicitud nace en el checkout y el primer tramo es de 0 a 0,1 s; la evaluación tarda de 0,3 a 1 s (p50 0,3 a 0,6 s). Hasta el 13/10, por el defecto del id, la solicitud la creaba el barrido de recuperación y el total incluía `CREDIT_ORPHAN_ORDER_SECONDS` (120 s) más el intervalo del barrido (60 s): de 140 a 180 s.
 
 **Configuración que se registra en cada reporte**, además del commit y el hardware:
 - `ERP_EXPORT_INTERVAL_MS`: fijado explícitamente; compose usa 180000 (3 min) por defecto (`compose.yaml:37`) y el código 1800000 (30 min). La exportación periódica genera picos de trabajo en el worker durante la corrida.
@@ -110,7 +112,7 @@ Todos los perfiles reportan las mismas métricas para que sean comparables:
 | Throughput objetivo (LOAD-04) y pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** |
 | Proporción crédito / tradicional (LOAD-03..05) | — | Sin fuente | **A definir por el equipo** |
 | Recuperación tras el pico (LOAD-05) | — | Sin fuente | **A definir por el equipo** |
-| Tiempo hasta la decisión de crédito | — | Sin fuente; hoy está dominado por el barrido de recuperación (sección 1.3) | **A definir por el equipo**; no tiene sentido fijarlo mientras exista el defecto del id |
+| Tiempo hasta la decisión de crédito | — | Medido el 14/10 en las corridas reducidas: orden → decisión, menos de 1,1 s (sección 1.3; [`carga-resultados.md`](./carga-resultados.md)) | **A definir por el equipo** |
 | CPU, memoria, conexiones de BD, backlog del outbox | — | Sin fuente; SGO2-30 los registró como observación | **A definir por el equipo** |
 | Duplicados (órdenes, cobros, solicitudes) | 0 | Ticket SGO3-13: "cero duplicados" | Criterio de corrección, no SLO de rendimiento |
 
@@ -131,9 +133,10 @@ Referencia, no umbral: en SGO2-30 (local, 23/09/2026) el p95 de checkout fue 1,2
 | C7 | Sin transacciones `idle in transaction` al terminar | Sí |
 | C8 | Un job `orders.order-placed.v1` por orden del run en el outbox; registro de `DEAD_LETTER` | Sí |
 | C9 | Sin notificación visible duplicada por orden y canal | Sí, sujeto a revisar el esquema de `notifications.notification_history` al implementar |
-| C10 | Cada orden de crédito tiene exactamente una solicitud de crédito (`credit.credit_applications`, única por orden) | **Por SQL, después del barrido de recuperación.** En el checkout no se cumple por diseño: en ese instante no hay fila de solicitud (defecto del id, sección 4). Se verifica al terminar la corrida, cuando el barrido ya creó las solicitudes; las órdenes `CREDIT_PENDING` aún sin solicitud se reportan aparte |
+| C10 | Cada orden de crédito tiene exactamente una solicitud de crédito (`credit.credit_applications`, única por orden) | **Por SQL, al terminar la corrida.** Desde el 14/10 la solicitud nace en el checkout; hasta el 13/10 la creaba el barrido de recuperación (defecto del id, sección 4). Las órdenes `CREDIT_PENDING` aún sin solicitud se reportan aparte |
 | C11 | Una obligación por solicitud `APPROVED` y ninguna por `REJECTED`; la orden es coherente con la decisión: `APPROVED` → `PENDING_FISCAL` o posterior (`CONFIRMED` tras la factura); `REJECTED` → `PENDING_PAYMENT` | **Sí, por SQL** (`credit_obligations` única por solicitud y por orden) |
 | C12 | La decisión se tomó con el historial real del ERP | **Sí, por SQL** (`policy_version`, `public_reason_codes` y `decision_checks` de la solicitud) **y contra el simulador ERP** (historial del cliente desde la red interna). Depende de tener clientes elegibles, es decir, del calentamiento (1.1.1) |
+| C12b (redefinida el 14/10) | La venta al ERP de cada orden decidida está bajo la **clave ERP del dueño de la solicitud**: su `customers.id`, o su `users.id` si no tiene perfil (ADR-028). Antes exigía el mismo id en la solicitud y en la venta, y fallaba por diseño | Por SQL (`lib/verify.mjs`) |
 
 ## 4. Límites conocidos
 
@@ -141,9 +144,9 @@ Referencia, no umbral: en SGO2-30 (local, 23/09/2026) el p95 de checkout fue 1,2
 - **Sin `/metrics`:** no hay endpoint de Prometheus. Las métricas del servidor salen de `pg_stat_activity`, `GET /admin/outbox/metrics` y `docker stats` (solo local).
 - **Access token de 900 s** (`JWT_ACCESS_TTL_SECONDS`): perfiles de más de 15 min deben renovar sesión (`POST /auth/refresh` o re-login) sin contarlo como parte del flujo de compra.
 - **Crédito real con defectos conocidos.** Desde develop `736a670` la elegibilidad usa la política v1 y el historial del simulador ERP, y las solicitudes y obligaciones se persisten en PostgreSQL; ya no hay fakes. Límites observados en el código y en la sonda del 12/10/2026:
-  - **Defecto del id.** El checkout calcula `customerId = user.customerId || user.id`, es decir `identity.customers.id` (`checkout.service.ts:112`), pero guarda la orden con `users.id` (`:218`). `createApplication` recibe `customers.id` (`:373-375`) y la FK de `credit_applications.customer_id` apunta a `identity.users`, así que el `INSERT` falla y el `catch {}` vacío lo oculta (`:382`). Por eso la solicitud la crea más tarde el barrido de recuperación, con `users.id`. Además, `GET .../credit-application` compara con `customers.id` (`:455`) y devuelve `null` siempre para clientes con perfil.
+  - **Defecto del id (corregido el 14/10, ADR-028).** El checkout calculaba `customerId = user.customerId || user.id`, es decir `identity.customers.id` (`checkout.service.ts:112`), pero guarda la orden con `users.id` (`:218`). `createApplication` recibe `customers.id` (`:373-375`) y la FK de `credit_applications.customer_id` apunta a `identity.users`, así que el `INSERT` falla y el `catch {}` vacío lo oculta (`:382`). Por eso la solicitud la crea más tarde el barrido de recuperación, con `users.id`. Además, `GET .../credit-application` compara con `customers.id` (`:455`) y devuelve `null` siempre para clientes con perfil.
   - **Reserva retenida en créditos rechazados.** El checkout reserva el carrito (`:131`) antes de evaluar la elegibilidad (`:166-186`). Un `400` por elegibilidad deja la reserva `ACTIVE` hasta su TTL (900 s), así que en perfiles con crédito hay que dimensionar el stock con ese margen.
-  - **Historial del ERP en memoria.** El simulador lo guarda en un `Map` del proceso (`erp.service.ts:57,518-554`): se pierde si el contenedor `erp` se reinicia, y entonces los clientes calentados vuelven a ser inelegibles.
+  - **Historial del ERP en memoria (resuelto el 13/10).** El simulador lo guardaba en un `Map` del proceso; desde `e373b6f` vive en PostgreSQL (`erp_simulator`) y sobrevive a los reinicios. Desde el 14/10 cuenta como impaga solo la venta vencida (`ERP_CREDIT_TERM_DAYS`, 30 días; H-21).
 - **Calentamiento de crédito adaptado a política v1.1.** Ya no basta con dos checkouts sin pagar: el fixture paga las órdenes y espera tanto ventas como pagos en ERP. Pasaron E2E local el flujo equivalente y el ejecutable `prepare.mjs` con un cliente de crédito; también pasó `cleanup.mjs`.
   - **Órdenes sin pagar retienen stock sin barrido.** Una orden `PENDING_PAYMENT` no expira: no hay barrido de órdenes en el worker. Su reserva queda `CONSUMED` y retiene `reserved` indefinidamente; solo baja lo disponible, no `physical`.
   - **Un crédito aprobado genera trabajo adicional:** pasa a `PENDING_FISCAL`, se factura (simulador SAT), queda `CONFIRMED` (`invoice-generation.handler.ts:115-119`), se despacha (en la sonda, `physical` bajó una unidad) y entra en la exportación periódica al ERP. Todo eso suma carga de worker, `sat`, `logiexpress` y `erp` en los perfiles de crédito.
@@ -220,6 +223,6 @@ La URL destino **no** va en el perfil: se pasa por variable de entorno (`TARGET_
 | Entorno cloud representativo: URL destino, tamaño de recursos y forma de medir CPU/memoria sin `docker stats` (por ejemplo, la monitorización del proveedor) | Jhonatan (SGO3-18) | Medición final en entorno representativo |
 | Acceso a la BD del entorno (URL con usuario de permisos mínimos o túnel) **o** una forma acordada de crear fixtures en cloud (usuarios y SKU; hoy los SKU solo se crean por SQL) | Jhonatan (SGO3-18) | Preparación y limpieza en cloud |
 | Aprobación de SLO, proporción crédito/tradicional, concurrencia/tasa de LOAD-04 y pico de LOAD-05 | Equipo / PO (D3) | Declarar éxito de cualquier perfil |
-| Corrección del defecto del id en el checkout de crédito y de la reserva retenida en créditos rechazados | Daniel Estuardo Salvatierra (SGO3-9) y Edison Garcia (SGO3-3) | Que el "tiempo hasta la decisión" mida la evaluación y no el barrido; C10 en el checkout; consulta de la decisión por la API |
+| Corrección del defecto del id en el checkout de crédito (**hecha el 14/10**, ADR-028) y de la reserva retenida en créditos rechazados (pendiente) | Daniel Estuardo Salvatierra (SGO3-9) y Edison Garcia (SGO3-3) | Que el "tiempo hasta la decisión" mida la evaluación y no el barrido; C10 en el checkout; consulta de la decisión por la API |
 | Decisión sobre `ERP_EXPORT_INTERVAL_MS` (3 o 30 min), registrada en un ADR | Equipo | Comparabilidad entre corridas |
 | Acuerdo sobre la interfaz de perfil y el formato del reporte | Daniel Chinchilla (SGO3-16) | Reutilización del harness en estrés |
