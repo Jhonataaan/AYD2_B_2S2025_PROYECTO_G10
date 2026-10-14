@@ -85,6 +85,7 @@ Los valores por defecto de las URL (`http://<servicio>:3000`) solo funcionan den
 | `MESSAGING_TIMEOUT_SCENARIO_DELAY_MS` | messaging | `5000` (compose) | No | compose |
 | `SGO_WEBHOOK_URL` / `LOGIEXPRESS_WEBHOOK_URL` | logiexpress | `http://api:3000/shipments/webhooks/logiexpress` | Sí en cloud si la API no se llama `api` | código; compose no la pasa |
 | `ERP_DB_HOST` / `ERP_DB_PORT` / `ERP_DB_NAME` | erp | sin valor de cloud | Sí | compose local; pipeline de staging usa la IP privada de Cloud SQL |
+| `ERP_CREDIT_TERM_DAYS` | erp | `30` (código del simulador) | No | Días hasta el vencimiento de una venta: solo una venta vencida y sin pago cuenta como impaga (H-21). Por defecto, el plazo del crédito propio (`CREDIT_REPAYMENT_PERIOD_DAYS`, 30). Un valor no entero o menor que 1 detiene el arranque |
 | `ERP_DB_USER` | erp | sin valor | Sí | usuario exclusivo `sgo_erp_history` en staging |
 | `ERP_DB_PASSWORD` | erp | sin valor | Sí | Secret Manager `sgo-erp-db-password-staging`; no guardar en GitHub |
 

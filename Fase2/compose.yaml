@@ -150,6 +150,7 @@ services:
       <<: *backend-environment
       NODE_ENV: test
       COREPACK_ENABLE_NETWORK: '0'
+      PNPM_CONFIG_OFFLINE: 'true'
       RUN_OUTBOX_POSTGRES_E2E: 'true'
       RUN_PAYKLIK_CONTRACT_E2E: 'true'
       RUN_RESERVATIONS_POSTGRES_E2E: 'true'

@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Inject,
   Param,
+  ParseUUIDPipe,
   Post,
   Query,
   Res,
@@ -77,7 +78,7 @@ export class CheckoutController {
   @Get('orders/:orderId/credit-application')
   @Roles('CLIENT', 'CALL_CENTER', 'ADMIN')
   async getCreditApplication(
-    @Param('orderId') orderId: string,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
     @CurrentUser() user: AuthUserContext,
   ): Promise<CreditApplicationResultV1 | null> {
     return this.checkoutService.getCreditApplication(orderId, user);
@@ -86,7 +87,7 @@ export class CheckoutController {
   @Post('orders/:orderId/switch-to-payklik')
   @Roles('CLIENT', 'CALL_CENTER', 'ADMIN')
   async switchToPayklik(
-    @Param('orderId') orderId: string,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
     @CurrentUser() user: AuthUserContext,
     @Headers('x-correlation-id') correlationId?: string,
   ): Promise<OrderDto> {
