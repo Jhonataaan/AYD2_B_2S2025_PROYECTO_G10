@@ -68,8 +68,24 @@ export interface CustomerSaleResponse {
   duplicate: boolean;
 }
 
+/**
+ * Días hasta el vencimiento de una venta (ERP_CREDIT_TERM_DAYS, 30 por defecto,
+ * igual que el crédito propio a 30 días). Un valor inválido detiene el arranque.
+ */
+export function creditTermDaysFromEnv(value = process.env.ERP_CREDIT_TERM_DAYS): number {
+  const days = Number(value ?? 30);
+  if (!Number.isInteger(days) || days < 1) {
+    throw new Error("ERP_CREDIT_TERM_DAYS debe ser un entero positivo");
+  }
+  return days;
+}
+
 @Injectable()
 export class ErpService {
+  // Plazo del crédito propio: CREDIT_REPAYMENT_PERIOD_DAYS (30) en
+  // backend/libs/contracts. Una venta sin pago es impaga solo cuando vence.
+  private readonly creditTermDays = creditTermDaysFromEnv();
+
   constructor(private readonly historyStore: ErpHistoryStore) {}
 
   private scenario: ErpScenario = "ACCEPTED";
@@ -555,7 +571,7 @@ export class ErpService {
     }
 
     // El historial real tiene prioridad sobre los fixtures fijos del simulador.
-    const history = await this.historyStore.getHistory(customerId);
+    const history = await this.historyStore.getHistory(customerId, this.creditTermDays);
     if (history) {
       return {
         customerId,
@@ -570,7 +586,7 @@ export class ErpService {
           dueCount: history.orderCount,
           paidOnTimeCount: history.paidCount,
           paidLateCount: 0,
-          unpaidCount: history.orderCount - history.paidCount,
+          unpaidCount: history.overdueUnpaidCount,
         },
         returns: { returnCount: 0, returnedAmount: { amountMinor: 0, currency: history.currency } },
       };

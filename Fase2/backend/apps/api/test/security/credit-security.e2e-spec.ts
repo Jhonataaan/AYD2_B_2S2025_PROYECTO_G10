@@ -488,6 +488,11 @@ securityDescribe('Seguridad del checkout y del crédito (SGO3-14)', () => {
 
       expect(owner.status).toBe(200);
       expect(owner.body).toMatchObject({ applicationId, orderId, status: 'PENDING_EVALUATION' });
+      // Privacidad: sin reglas internas, puntaje ni historial crudo del ERP.
+      const body = JSON.stringify(owner.body).toLowerCase();
+      for (const internal of ['decision_checks', 'decisionchecks', 'checks', 'score', 'purchases', 'payments', 'unpaid', 'history']) {
+        expect(body).not.toContain(internal);
+      }
       expect(other.status).toBe(403);
     });
   });
