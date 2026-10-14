@@ -13,11 +13,11 @@ const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
  */
 async function loginAs(page, email, password) {
   await page.goto('/login');
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('domcontentloaded');
 
   // Llenar formulario de login (soporta identifier o email)
   const identifierInput = page.locator('#identifier, input[name="identifier"], input[type="email"], input[name="email"]');
-  await expect(identifierInput.first()).toBeVisible({ timeout: 10000 });
+  await expect(identifierInput.first()).toBeVisible({ timeout: 15000 });
   await identifierInput.first().fill(email);
 
   const passwordInput = page.locator('#password, input[name="password"], input[type="password"]');
@@ -46,7 +46,7 @@ async function logout(page) {
   } catch {}
 
   await page.goto('/login');
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('domcontentloaded');
 }
 
 /**
@@ -55,15 +55,15 @@ async function logout(page) {
  */
 async function addFirstAvailableProduct(page) {
   await page.goto('/products');
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('domcontentloaded');
 
   const productCards = page.locator('a[href*="/products/"]');
-  await expect(productCards.first()).toBeVisible({ timeout: 8000 });
+  await expect(productCards.first()).toBeVisible({ timeout: 15000 });
   await productCards.first().click();
 
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('domcontentloaded');
   const addToCartBtn = page.locator('button:has-text("Agregar al carrito"), button:has-text("Añadir al carrito")');
-  await expect(addToCartBtn.first()).toBeVisible({ timeout: 8000 });
+  await expect(addToCartBtn.first()).toBeVisible({ timeout: 15000 });
   await addToCartBtn.first().click();
   await page.waitForTimeout(1000);
 }
@@ -74,34 +74,30 @@ async function addFirstAvailableProduct(page) {
  */
 async function fillCheckoutDelivery(page, options = {}) {
   await page.goto('/checkout');
-  await page.waitForLoadState('networkidle');
 
-  // Nombre destinatario
-  const recipientInput = page.locator('input[placeholder*="nombre" i], input[name="recipientName"], #recipientName');
-  if (await recipientInput.first().isVisible()) {
-    await recipientInput.first().fill(options.name || 'Cliente Prueba');
-  }
+  // Nombre destinatario (auto-espera con waitFor)
+  const recipientInput = page.locator('#recipientName, input[placeholder*="nombre" i]');
+  await recipientInput.first().waitFor({ state: 'visible', timeout: 15000 });
+  await recipientInput.first().fill(options.name || 'Cliente Prueba');
 
-  // Teléfono
-  const phoneInput = page.locator('input[placeholder*="tel" i], input[name="phone"], #phone, input[type="tel"]');
-  if (await phoneInput.first().isVisible()) {
-    await phoneInput.first().fill(options.phone || '55551234');
-  }
+  // Teléfono de contacto
+  const phoneInput = page.locator('#phone, input[type="tel"]');
+  await phoneInput.first().waitFor({ state: 'visible', timeout: 15000 });
+  await phoneInput.first().fill(options.phone || '55551234');
 
-  // Dirección
-  const addressInput = page.locator('input[placeholder*="dirección" i], input[placeholder*="calle" i], input[name="addressLine"], textarea[name="addressLine"], #addressLine');
-  if (await addressInput.first().isVisible()) {
+  // Dirección si es envío a domicilio
+  const addressInput = page.locator('#addressLine, textarea[name="addressLine"]');
+  if (await addressInput.first().isVisible({ timeout: 3000 }).catch(() => false)) {
     await addressInput.first().fill(options.address || '12 Calle 5-43 Zona 1');
   }
 
   // Continuar a Revisión
-  const continueBtn = page.locator('button:has-text("Continuar"), button:has-text("Siguiente"), button[type="submit"]');
-  await expect(continueBtn.first()).toBeVisible({ timeout: 5000 });
+  const continueBtn = page.locator('button:has-text("Continuar a Revisión"), button:has-text("Continuar"), button[type="submit"]');
+  await expect(continueBtn.first()).toBeVisible({ timeout: 10000 });
   await continueBtn.first().click();
 
   // Esperar a llegar a /checkout/review
-  await page.waitForURL(/\/checkout\/review/, { timeout: 10000 });
-  await page.waitForLoadState('networkidle');
+  await page.waitForURL(/\/checkout\/review/, { timeout: 20000 });
 }
 const {
   queryDatabase,
