@@ -8,7 +8,7 @@
 
 **Leer antes de usar estas cifras:**
 
-- **Los SLO no están aprobados** (contrato, sección 2): este documento presenta mediciones y **no declara éxito de ningún perfil**. Los perfiles no tienen thresholds.
+- **SLO aprobados el 13/10/2026 (en parte):** solo tres umbrales. El p95 de consulta de estado (`GET /orders/:id/status`) < 5 s, el p95 de las operaciones de usuario (carrito, elegibilidad, checkout) < 3 s y el p95 de consulta de pagos (`GET /orders/:id/payments`) < 1 s. Lo que se puede afirmar es si cada perfil reducido **cumple en esta muestra local** esos tres umbrales (sección 2.3). Los demás SLO no tienen valor definido y no se evalúan. Los perfiles no tienen thresholds en k6.
 - **Las muestras son cortas:** solo se ejecutaron las **versiones reducidas** (2 a 3 minutos de carga cada una, 5 a 15 VUs). Con 44 a 252 iteraciones por perfil, los p99 dependen de muy pocas peticiones. Las versiones completas no se ejecutaron (sección 7).
 - **El entorno es local** (un portátil; hardware y límites en la sección 1). k6 corre en Docker en la misma máquina que el sistema y compiten por CPU. **No es comparable con staging.**
 - **El intervalo de exportación al ERP es el de compose:** `ERP_EXPORT_INTERVAL_MS=180000` (3 min).
@@ -75,6 +75,27 @@ Con la política v1.1, cada cliente de crédito hace 2 compras PayKlik **pagadas
 - El tiempo apenas crece con el número de clientes: lo domina la espera de los **pagos al ERP**, unos 25 a 30 s.
 - Probablemente se debe al reintento del job de pago cuando llega antes que su venta (el ERP responde `404` y el outbox lo reprograma). No se midió el reintento por separado.
 - La medición anterior de 202300503 (86,3 s por las ventas con 1 cliente) se hizo antes de que el historial del ERP pasara a PostgreSQL; hoy las ventas tardan unos 3,4 s.
+
+### 2.3 Comparación con los SLO aprobados
+
+Umbrales aprobados el 13/10/2026, 20:00 (hora de Guatemala) por todo el equipo. Fuente: comunicado por Javier, sin acta ([contrato, sección 2](./carga-contrato-y-perfiles.md)).
+
+**Alcance:** "cumple en esta muestra local" significa que el p95 medido en esa corrida reducida (2 a 3 minutos, 5 a 15 VUs, un portátil con k6 en la misma máquina) quedó por debajo del umbral. **No significa que el sistema cumpla** en producción, con otra carga o en staging. Las corridas son de una sola repetición por perfil. Se usa la corrida más reciente de cada perfil: las del 14/10/2026 (commit `909d94e`) para LOAD-02 a LOAD-05 y la del 13/10/2026 (commit `331d444`) para LOAD-01, que no usa crédito.
+
+Valores en milisegundos.
+
+| SLO aprobado | Cómo se mide | LOAD-01 | LOAD-02 | LOAD-03 | LOAD-04 | LOAD-05 |
+| --- | --- | --- | --- | --- | --- | --- |
+| p95 de consulta de estado (`GET /orders/:id/status`) < 5000 ms | p95 del paso `order_status` | 21,6: **cumple en esta muestra local** | Sin dato (la ruta de crédito no consulta el estado): no se evalúa | 16,1: **cumple en esta muestra local** | 11,5: **cumple en esta muestra local** | 17,1: **cumple en esta muestra local** |
+| p95 de operaciones de usuario (carrito, elegibilidad, checkout) < 3000 ms | Mayor p95 entre los pasos de carrito (`cart_clear`, `cart_add`) y de checkout (`checkout_payklik`, `checkout_credit`). La elegibilidad va incluida en `checkout_credit` | 107,5 (`checkout_payklik`): **cumple en esta muestra local** | 125,7 (`checkout_credit`): **cumple en esta muestra local** | 93,9 (`checkout_credit`): **cumple en esta muestra local** | 55,2 (`checkout_credit`): **cumple en esta muestra local** | 101,3 (`checkout_payklik`): **cumple en esta muestra local** |
+| p95 de consulta de pagos (`GET /orders/:id/payments`) < 1000 ms | p95 del paso `order_payments` | 27,6: **cumple en esta muestra local** | Sin dato (la ruta de crédito no consulta pagos): no se evalúa | 19,0: **cumple en esta muestra local** | 17,3: **cumple en esta muestra local** | 21,1: **cumple en esta muestra local** |
+
+**Lo que no se evalúa:**
+
+- **Elegibilidad:** por decisión del equipo, el umbral de operaciones de usuario se evalúa sin medir la elegibilidad por separado. El checkout de crédito la evalúa internamente antes de crear la orden (`checkout.service.ts:220`), así que su tiempo ya está dentro del paso `checkout_credit`. **Lo que queda sin medir es el endpoint `GET /checkouts/credit-eligibility` en sí**: el harness solo lo llama en `setup()`, fuera de la medición. Tampoco se incluyen el catálogo (`product`) ni el pago (`payment`), que no figuran en esa fila.
+- **Duplicados = 0:** es un criterio de corrección, no un SLO, y no se compara aquí. Lo comprueban C2 y C5 de `verify` (y C10 para las solicitudes de crédito). Tras las correcciones, C5 y C10 quedaron en OK en las cuatro corridas, y C2 en OK en las tres con pagos PayKlik; en LOAD-02, que no tiene pagos, C2 queda NO EJERCITADO.
+- **SLO sin valor definido:** p99, tasa máxima de errores técnicos, throughput y pico, proporción de crédito, recuperación tras el pico, tiempo hasta la decisión de crédito, recursos y el umbral del pago con PayKlik. Siguen "Pendiente (sin valor definido)" en el contrato.
+- **Perfiles sin dato:** LOAD-02 para la consulta de estado y la de pagos.
 
 ## 3. Tras las correcciones: resultados por perfil (versiones reducidas)
 
@@ -334,7 +355,7 @@ No se ejecutan sin aprobación expresa. En este equipo, 25 VUs más k6 en la mis
 
 ## 8. Límites
 
-- **SLO sin aprobar:** no se declara éxito; las cifras no se comparan contra umbrales.
+- **SLO:** solo se comparan los tres umbrales aprobados el 13/10/2026, y solo como "cumple en esta muestra local" (sección 2.3). Los SLO sin valor definido (p99, tasa de errores, throughput, proporción de crédito, recuperación tras el pico, tiempo hasta la decisión y recursos) no se evalúan.
 - **Muestras cortas:** 2 a 3 minutos y pocas iteraciones; los p99 son poco estables. Las versiones completas están definidas y calibradas, pero no se ejecutaron. Cada perfil se corrió una vez tras las correcciones (LOAD-02, cuatro veces contando las del FIX 4).
 - **Crédito:** tras las correcciones, todas las decisiones de las corridas fueron `APPROVED`. Los clientes calentados cumplen la política, así que las corridas no ejercitan rechazos (C11b queda NO EJERCITADO). Los rechazos por política se comprobaron aparte: un cliente con 3 incidencias y otro con una venta vencida sin pago siguen rechazados (`Fase3/security/repro/h02-credit-decision.mjs` y `h21-moroso-fixture.mjs`).
 - **Barrido de recuperación:** ya no limita las decisiones, porque la solicitud nace en el checkout y el worker la decide en segundos. El barrido (25 órdenes por minuto, tras 120 s) solo atiende órdenes de crédito huérfanas, por ejemplo si falla el registro de la solicitud. La estimación de espera de `stock-plan.mjs` sigue usando su ritmo como **cota conservadora**, y los perfiles con crédito siguen acotados a ese ritmo; con la decisión en segundos se podría subir la proporción de crédito, pero no se recalibraron.
