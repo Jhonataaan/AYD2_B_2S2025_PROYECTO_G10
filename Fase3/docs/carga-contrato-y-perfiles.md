@@ -5,7 +5,7 @@
 > **Actualización 14/10/2026 (tras las correcciones de SGO3-14).** El defecto del id del crédito (H-02, [ADR-028](./adrs/ADR-028-id-canonico-cliente-credito.md)) y el cálculo de impagas del ERP (H-21) están corregidos. Ahora la solicitud de crédito nace en el checkout y el worker la decide en segundos. `GET .../credit-application` devuelve la solicitud a su dueño. El historial del simulador ERP vive en PostgreSQL. C11a se ejercita y C12b se redefinió (sección 3). Los resultados están en [`carga-resultados.md`](./carga-resultados.md). Las menciones al defecto que siguen en este documento se conservan como contexto de las corridas del 13/10 y quedan marcadas como corregidas.
 
 - **Ticket:** SGO3-13 — Medir cinco perfiles de carga de crédito y pago tradicional (Release 4, QA4).
-- **Relacionados:** SGO3-16 (estrés, Daniel Chinchilla reutiliza este harness), SGO3-18 (entorno cloud), SGO2-30 (carga de Fase 2), SGO3-9/SGO3-15 (crédito).
+- **Relacionados:** SGO3-16 (estrés, Daniel Chinchilla reutiliza este harness), SGO3-18 (entorno cloud; no medido: el entorno representativo aceptado es el stack local, sección 1.5), SGO2-30 (carga de Fase 2), SGO3-9/SGO3-15 (crédito).
 - **Revisión base inspeccionada:** `fa57a32` (11 de octubre de 2026) para la versión inicial; actualizado el 12 de octubre de 2026 con develop integrado (`736a670`: crédito real, historial ERP y `record-sale`). Inspección del código más una sonda en un proyecto compose aislado; no es una medición de rendimiento.
 - **Herramienta aprobada:** k6 ejecutado con la imagen Docker `grafana/k6` para la carga; Node (`.mjs`) para fixtures, verificación y limpieza. Estructura en `Fase3/load/`.
 
@@ -99,6 +99,35 @@ Todos los perfiles reportan las mismas métricas para que sean comparables:
 | **Rechazo válido** | `409 INSUFFICIENT_STOCK`; `400` por cliente no elegible (`INELIGIBLE`); pago `REJECTED` cuando el escenario de PayKlik lo provoca; repetición idempotente que devuelve el resultado original | No es error técnico, pero se reporta. En LOAD-01..05 el stock se dimensiona para que no haya `409` de stock: si aparece, se marca como hallazgo. Un `400 INDETERMINATE / HISTORY_UNAVAILABLE` (ERP no disponible) se cuenta aparte, como indisponibilidad de dependencia |
 | **Error técnico** | 5xx; error de red; timeout del cliente k6; `401` con token vigente; `400` de validación inesperado; `409 CART_VERSION_CONFLICT` (indica carrito compartido, es decir, un defecto del harness) | Cuenta para la tasa de errores técnicos |
 
+### 1.5 Entorno representativo
+
+**Aceptación:** el 14/10/2026 el equipo aceptó que el entorno representativo de SGO3-13 sea el **stack local de Docker Compose** (la topología on-premises de la Fase 1). Aceptó: todo el equipo. Fuente: comunicado por Javier, sin acta.
+
+**Límites aceptados:**
+
+1. **Corridas reducidas:** 2 a 3 minutos de carga por perfil.
+2. **Hardware de un portátil:** k6 corre en la misma máquina que el sistema y compiten por CPU.
+3. **Staging (Cloud Run) no medido:** no se ejecutó ninguna corrida de carga contra staging.
+4. **Resultados no comparables con staging:** las cifras valen para este stack y este hardware, no para Cloud Run.
+
+**El stack, según `Fase2/compose.yaml`** (límites por defecto; las corridas los usaron sin cambios):
+
+| Servicio | Función | Instancias | CPU | Memoria | Red |
+| --- | --- | --- | --- | --- | --- |
+| `nginx` (`nginx:1.27-alpine`) | Entrada única; publica el puerto 8080 (`HTTP_PORT`) y reparte `/api` entre `api` y `api-2` (`Fase2/infrastructure/nginx/nginx.conf:13-16`) | 1 | 0,25 | 128 MB | `edge` e `internal` |
+| `api` y `api-2` | API del backend | 2 réplicas | 1 cada una | 768 MB cada una | `internal` |
+| `worker` | Worker del outbox y barridos | 1 | 1 | 768 MB | `internal` |
+| `web` | Frontend | 1 | 1 | 512 MB | `edge` e `internal` |
+| `postgres` (`postgres:17-alpine`) | Base de datos, con volumen `postgres_data`; puerto publicado solo en `127.0.0.1` | 1 | 1 | 1 GB | `internal` |
+| `payklik`, `logiexpress`, `sat`, `erp`, `pos`, `messaging` | Simuladores externos | 1 cada uno | 0,5 cada uno | 256 MB cada uno | `internal` |
+| `migrate` | Migraciones; termina al aplicarlas (`restart: no`) | — | 1 | 768 MB | `internal` |
+
+- **Red `internal`:** está declarada `internal: true`. Desde fuera del stack solo se llega por `nginx` (y a `postgres` desde `127.0.0.1`).
+- **Límites configurables:** `BACKEND_CPU_LIMIT`, `BACKEND_MEMORY_LIMIT`, `SIMULATOR_*`, `POSTGRES_*`, `WEB_*` y `NGINX_*`.
+- **Servicios del perfil `tools`:** `identity-seed` (cuentas semilla), `backend-tests` y `postgres-outbox-test` no forman parte del stack medido.
+
+Hardware, versiones de herramientas y configuración efectiva de cada corrida: [`carga-resultados.md`](./carga-resultados.md), sección 1.
+
 ## 2. SLO propuestos
 
 | Métrica | Valor propuesto | Fuente | Estado | Estado de aprobación | Fecha | Aprobó |
@@ -156,7 +185,7 @@ Referencia, no umbral: en SGO2-30 (local, 23/09/2026) el p95 de checkout fue 1,2
 - **Login costoso y sin rate limiting:** argon2id (19 MiB, timeCost 2) en contenedores de 768 MB; el login se hace en la preparación, no dentro de la medición.
 - **Simulador de PayKlik:** limitado a 0.5 CPU; puede ser el cuello de botella antes que la API. Se reportará su CPU por separado.
 - **Productos de carga visibles durante la corrida:** el carrito exige `active=true` en el SKU, así que el producto de carga aparece en el catálogo mientras dura el perfil. Decisión aprobada: se desactiva al terminar con una limpieza idempotente por `run-id` ejecutada en `try/finally`, que también puede relanzarse a mano si el proceso se interrumpe.
-- **Local vs. entorno representativo:** una corrida local comparte CPU entre generador y sistema, y no se compara con una corrida cloud. Los resultados se reportan con el hardware/entorno, el commit y la configuración de límites de cada corrida.
+- **Entorno representativo = stack local (aceptado el 14/10/2026, sección 1.5):** una corrida local comparte CPU entre generador y sistema, y no se compara con staging, que no se midió. Los resultados se reportan con el hardware/entorno, el commit y la configuración de límites de cada corrida.
 
 ## 5. Diseño del harness compartido (SGO3-13 y SGO3-16)
 
@@ -222,8 +251,8 @@ La URL destino **no** va en el perfil: se pasa por variable de entorno (`TARGET_
 
 | Necesidad | De quién | Bloquea |
 | --- | --- | --- |
-| Entorno cloud representativo: URL destino, tamaño de recursos y forma de medir CPU/memoria sin `docker stats` (por ejemplo, la monitorización del proveedor) | Jhonatan (SGO3-18) | Medición final en entorno representativo |
-| Acceso a la BD del entorno (URL con usuario de permisos mínimos o túnel) **o** una forma acordada de crear fixtures en cloud (usuarios y SKU; hoy los SKU solo se crean por SQL) | Jhonatan (SGO3-18) | Preparación y limpieza en cloud |
+| Entorno cloud representativo: URL destino, tamaño de recursos y forma de medir CPU/memoria sin `docker stats` (por ejemplo, la monitorización del proveedor) | Jhonatan (SGO3-18) | **Ya no bloquea:** el 14/10/2026 el equipo aceptó el stack local como entorno representativo (sección 1.5); staging no se midió |
+| Acceso a la BD del entorno (URL con usuario de permisos mínimos o túnel) **o** una forma acordada de crear fixtures en cloud (usuarios y SKU; hoy los SKU solo se crean por SQL) | Jhonatan (SGO3-18) | Solo para medir en staging; no requerido por la decisión del 14/10/2026 |
 | Aprobación de SLO (hecha en parte el 13/10/2026: los tres umbrales con valor), proporción crédito/tradicional, concurrencia/tasa de LOAD-04 y pico de LOAD-05 | Equipo / PO (D3) | Evaluar los SLO que siguen sin valor definido |
 | Corrección del defecto del id en el checkout de crédito (**hecha el 14/10**, ADR-028) y de la reserva retenida en créditos rechazados (pendiente) | Daniel Estuardo Salvatierra (SGO3-9) y Edison Garcia (SGO3-3) | Que el "tiempo hasta la decisión" mida la evaluación y no el barrido; C10 en el checkout; consulta de la decisión por la API |
 | Decisión sobre `ERP_EXPORT_INTERVAL_MS` (3 o 30 min), registrada en un ADR | Equipo | Comparabilidad entre corridas |
