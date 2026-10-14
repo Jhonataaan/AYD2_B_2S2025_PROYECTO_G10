@@ -167,7 +167,7 @@ pnpm exec playwright test tests/02-experiencia-compra-credito.spec.js --headed
 pnpm exec playwright show-report
 ```
 ### Captura de pantalla
-![prueba](./images_DDA/Pruebase2e-compra.png)
+![prueba](../images_DDA/Pruebase2e-compra.png)
 ---
 
 ## 5. Trazabilidad con Requisitos de Calidad de Fase 3

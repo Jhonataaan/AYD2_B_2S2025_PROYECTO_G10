@@ -12,7 +12,7 @@ La Fase 3 extiende la solución de Fase 2 con una modalidad de crédito propio y
 1. **Ampliación in situ:** el código de aplicación continúa en el monorepo y backend existentes de `Fase2`; `Fase3/docs` contiene la documentación de esta fase.
 2. **Convivencia con PayKlik:** la ruta de pago existente debe continuar operando. La integración de crédito no debe cambiar el contrato de PayKlik sin una decisión explícita y pruebas de regresión.
 3. **Topología base:** se mantienen las dos réplicas de API, Nginx, PostgreSQL y el worker existentes en Fase 2. La configuración cloud se concreta en SGO3-18; este DDA no provisiona ni despliega recursos.
-4. **Notificaciones compartidas:** decisión aceptada: Outbox + registro durable en PostgreSQL + `LISTEN/NOTIFY` como señal + SSE desde API. No se añade un broker externo; `NOTIFY` no es el registro durable. Ver [ADR-027](./adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md).
+4. **Notificaciones compartidas:** decisión aceptada: Outbox + registro durable en PostgreSQL + `LISTEN/NOTIFY` como señal + SSE desde API. No se añade un broker externo; `NOTIFY` no es el registro durable. Ver [ADR-027](../adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md).
 5. **Decisiones financieras explícitas:** política, límites, elegibilidad y semántica de estados deben ser aprobados por el Product Owner; no se infieren métricas comerciales ni SLA a partir de ejemplos.
 
 ## 2. Línea base y decisiones aceptadas
@@ -29,11 +29,11 @@ La Fase 3 extiende la solución de Fase 2 con una modalidad de crédito propio y
 ## 3. Contexto del sistema
 
 
-![Diagrama C4 Nivel 1: Contexto del Sistema](./images_DDA/contexto.png)
+![Diagrama C4 Nivel 1: Contexto del Sistema](../images_DDA/contexto.png)
 
 ## 4. Contenedores y distribución de notificaciones aceptada
 
-![Diagrama C4 Nivel 2: Contenedores](./images_DDA/contenedores.png) 
+![Diagrama C4 Nivel 2: Contenedores](../images_DDA/contenedores.png)
 
 Este diagrama representa también la vista lógica de despliegue. La infraestructura cloud concreta, los secretos, redes, health checks y recursos del proveedor serán definidos e implementados por SGO3-18.
 
@@ -43,7 +43,7 @@ SGO3-15 implementa el contrato de SSE, la autenticación, la resincronización y
 
 ### 4.1 Componentes aceptados para notificaciones
 
-![Diagrama C4 Nivel 3: Componentes](./images_DDA/componentes.png)
+![Diagrama C4 Nivel 3: Componentes](../images_DDA/componentes.png)
 
 ## 5. Flujos de checkout aceptados a nivel arquitectónico
 
@@ -51,13 +51,13 @@ SGO3-15 implementa el contrato de SSE, la autenticación, la resincronización y
 
 Se conserva el flujo actual de PayKlik. Los cambios de Fase 3 deben evitar alterar sus estados y efectos secundarios sin acuerdo explícito. El comportamiento exacto se valida contra el código actual y las pruebas de regresión; no se promete que una caída externa jamás afecte el checkout.
 
-![Diagrama C4 Nivel 4: Flujo](./images_DDA/Payklik.png)
+![Diagrama C4 Nivel 4: Flujo](../images_DDA/Payklik.png)
 
 ### 5.2 Crédito propio
 
 El diseño acordado mantiene separados los medios de pago y hace asíncrono el resultado de crédito. La política financiera y los campos exactos del contrato v1 se implementan según las responsabilidades de Checkout, Crédito y Product Owner:
 
-![Diagrama C4 Nivel 4: Flujo](./images_DDA/Crédito.png) 
+![Diagrama C4 Nivel 4: Flujo](../images_DDA/Crédito.png)
 
 1. La interfaz consulta la elegibilidad usando el contrato de crédito que se acuerde. No se fija aquí un TTL, límite de crédito ni SLA de consulta.
 2. Al seleccionar crédito, se registra una solicitud idempotente; la orden queda en `CREDIT_PENDING` y la solicitud de crédito inicia en `PENDING_EVALUATION`, conforme al contrato inicial.
@@ -83,14 +83,14 @@ El adaptador consultará on-demand métricas factuales acordadas con ERP (por ej
 
 ## 8. ADRs aceptados
 
-1. [ADR-025: Modalidad de crédito y doble ruta de checkout](./adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md) — rutas separadas y respuesta asíncrona `202 Accepted`.
-2. [ADR-026: Acceso al historial ERP](./adrs/ADR-026-acceso-historial-erp-elegibilidad.md) — consulta on-demand inicial y caché solo si la evidencia la justifica.
-3. [ADR-027: Notificaciones event-driven con Outbox, PostgreSQL y SSE](./adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md) — distribución compartida para las dos réplicas, sin broker externo.
+1. [ADR-025: Modalidad de crédito y doble ruta de checkout](../adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md) — rutas separadas y respuesta asíncrona `202 Accepted`.
+2. [ADR-026: Acceso al historial ERP](../adrs/ADR-026-acceso-historial-erp-elegibilidad.md) — consulta on-demand inicial y caché solo si la evidencia la justifica.
+3. [ADR-027: Notificaciones event-driven con Outbox, PostgreSQL y SSE](../adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md) — distribución compartida para las dos réplicas, sin broker externo.
 
 Los detalles de política financiera y umbrales se definen con el Product Owner y las pruebas; no reabren las decisiones de arquitectura aceptadas en estos ADR.
 
 ## 9. Relación con despliegue y CI/CD
-![Topología de Despliegue Cloud en GCP](./images_DDA/Despliegue.png)
+![Topología de Despliegue Cloud en GCP](../images_DDA/Despliegue.png)
 
 Este documento define la arquitectura lógica aceptada para que los responsables de implementación y despliegue sepan qué componentes deben convivir; **no es la configuración cloud ni el procedimiento de despliegue**.
 
