@@ -29,7 +29,13 @@ El worker decidía con el id guardado en la solicitud (`users.id`) y consultaba 
 
 ## 4. Consecuencias
 
-- La decisión evalúa el historial real del cliente: la regla de incidencias se aplica y la verificación del harness de carga C12b queda en OK. Que un cliente que cumple la política quede `APPROVED` depende además de **H-21**: hoy la decisión cuenta como impaga la propia compra que evalúa, si su venta al ERP llegó antes ([`seguridad-credito-informe.md`](../seguridad-credito-informe.md)).
+- La decisión evalúa el historial real del cliente: la regla de incidencias se aplica y la verificación del harness de carga C12b queda en OK. Que un cliente que cumple la política quede `APPROVED` dependía además de **H-21**, ya corregido (sección 5).
 - La siembra doble de los E2E de compra deja de ser necesaria. Se recomienda retirarla cuando este cambio esté en `develop`, para que los E2E no oculten otra divergencia de ids.
 - Toda integración nueva con el ERP debe traducir `users.id` → `customers.id` en su borde, como el outbox de pagos y la decisión. No debe guardar `customers.id` en tablas del crédito.
 - Queda pendiente, fuera de este ADR, decidir si el carrito y la elegibilidad del checkout deben pasar también a `users.id`.
+
+## 5. Adenda (14/10/2026): ventas impagas en el ERP
+
+Al corregir el id apareció H-21: el simulador ERP contaba como impaga toda venta sin pago, incluida la compra a crédito que la decisión estaba evaluando, porque el checkout registra la venta antes de que el worker decida. El resultado dependía de qué job procesara antes el worker.
+
+**Decisión del equipo (opción 1):** el ERP cuenta como impaga solo una venta **vencida**, es decir, cuya fecha más el plazo (`ERP_CREDIT_TERM_DAYS`, 30 días por defecto, el mismo del crédito propio) ya pasó, y que no tiene pago. No cambia lo que guarda el ERP ni los umbrales de la política. Con esto, la decisión ya no depende del orden en que se procesen la venta y la evaluación: en el perfil reducido LOAD-02, 44 de 44 solicitudes quedaron `APPROVED` en tres corridas, y un cliente con una venta vencida sin pago sigue rechazado.

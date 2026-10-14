@@ -96,7 +96,7 @@ Estados:
 | T3.3 | Usar la elegibilidad como oráculo | Solo evalúa al usuario de la sesión (`checkout.service.ts:415`) y devuelve códigos públicos de una lista cerrada (`libs/contracts/src/credit/credit-eligibility.contracts.ts:19-25`) (L) | `INSUFFICIENT_HISTORY` (`credit-policy.ts:174,190`) revela al propio cliente que tiene menos de 2 compras o de 2 pagos, lo que le dice cuánto le falta para el umbral | Baja | Mitigado en parte |
 | T3.4 | Agotar el ERP con consultas de elegibilidad | Timeout del adaptador ERP | La API no tiene limitación de tasa (no hay `Throttler` en `apps/api/src`): cada consulta llega al ERP (L) | Media | Hueco |
 | T3.5 | ERP caído o lento que bloquea la compra | `INDETERMINATE` responde `400` con un mensaje que ofrece PayKlik (`checkout.service.ts:190-194`) (L) | — | — | Controlado |
-| T3.6 | **La decisión cuenta como impaga la compra que evalúa** (H-21, integridad) | — | La venta al ERP se encola en el checkout, y el simulador calcula `unpaidCount = compras − pagos` sin vencimiento (`Fase2/simulators/apps/erp/src/erp.service.ts:570-573`). Si el worker entrega la venta antes de evaluar, `NO_UNPAID_PAYMENTS` falla. E: en el perfil reducido LOAD-02, 3 de 5 solicitudes `REJECTED` solo por esa regla y 2 `APPROVED` según el orden de los jobs | **Alta** | Hueco |
+| T3.6 | **La decisión cuenta como impaga la compra que evalúa** (H-21, integridad) | — | La venta al ERP se encola en el checkout, y el simulador calcula `unpaidCount = compras − pagos` sin vencimiento (`Fase2/simulators/apps/erp/src/erp.service.ts:570-573`). Si el worker entrega la venta antes de evaluar, `NO_UNPAID_PAYMENTS` falla. E: en el perfil reducido LOAD-02, 3 de 5 solicitudes `REJECTED` solo por esa regla y 2 `APPROVED` según el orden de los jobs  **Corregido (14/10):** el simulador ERP cuenta como impaga solo la venta vencida (venta + `ERP_CREDIT_TERM_DAYS`, 30 por defecto) y sin pago (`erp-history.store.ts`, `erp.service.ts`). E: en el perfil reducido LOAD-02, 44 de 44 `APPROVED` en 3 corridas; un cliente con una venta vencida sin pago sigue `INELIGIBLE` (`h21-moroso-fixture.mjs`) | **Alta** | Corregido |
 
 ### S4. Outbox y notificaciones
 
@@ -128,11 +128,11 @@ Estados:
 
 ## 6. Resumen de huecos por severidad
 
-Corregidos el 14/10/2026 (fuera de esta tabla): T1.3, T1.4, T1.6, T1.8, T2.3, T2.4 y T3.2.
+Corregidos el 14/10/2026 (fuera de esta tabla): T1.3, T1.4, T1.6, T1.8, T2.3, T2.4, T3.2 y T3.6.
 
 | Severidad | Huecos |
 | --- | --- |
-| Alta | T3.1 crédito sin tope por cliente; T3.6 la decisión cuenta como impaga la compra que evalúa |
+| Alta | T3.1 crédito sin tope por cliente |
 | Media | T1.5 reserva retenida tras un rechazo; T3.4 sin limitación de tasa; T5.1 ERP sin autenticación propia; T6.2 token vigente tras desactivar; T6.3 credenciales e identificadores de staging |
 | Baja | T1.1 y T1.2 campos extra aceptados en silencio; T1.9 cuerpo enorme responde `500`; T3.3 código público revelador; T4.3 reintentos del pago; T5.2 usuario de BD local; T5.3 datos de prueba en el simulador; T6.1 cambio de escenario sin auditoría |
 
