@@ -16,7 +16,9 @@ El resultado confirmó 100 % en `sgo-api-staging-00007-g5w`. El smoke `GET /api/
 
 ## Respaldo y restauración
 
-Cloud SQL `sgo-postgres-staging` tiene respaldos automáticos exitosos del 12 y 13/10/2026. **Aún no se ha ensayado restaurar un respaldo**. No restaurar sobre la instancia activa: crear una instancia temporal aislada, comprobar conexión, tablas y datos, registrar tiempo de recuperación y eliminarla tras la verificación. Esto requiere aprobar el costo temporal y coordinar la ventana. Hasta ejecutar ese ensayo, la recuperación de base de datos no debe presentarse como validada.
+Cloud SQL `sgo-postgres-staging` tiene respaldos automáticos exitosos del 12 y 13/10/2026. Con autorización para el costo temporal, se creó `sgo-postgres-restore-drill-20261013` como instancia aislada `POSTGRES_17`, Enterprise `db-f1-micro`, con IP privada y sin respaldos propios. Se restauró **únicamente allí** el respaldo automático `1791860400000` del 13/10/2026; la operación `RESTORE_VOLUME` terminó en `DONE`, sin errores, entre `21:17:32` y `21:34:01` UTC (aproximadamente 16 minutos y 29 segundos). La instancia activa no recibió ninguna operación de restauración.
+
+La lista de bases de datos coincidió entre origen y restauración: `postgres` y `sgo`. Esto verifica que Cloud SQL pudo restaurar el volumen y exponer el catálogo de bases, **no** constituye una comparación de filas ni una prueba de conexión de la aplicación. Para un ensayo más profundo, ejecutar consultas de integridad desde un cliente aislado antes de eliminar la instancia; no atribuir esa comprobación a esta corrida. La instancia temporal **se eliminó** después de la verificación; el listado final mostró únicamente `sgo-postgres-staging`.
 
 ## Alcance operativo
 

@@ -178,18 +178,18 @@ export function evaluateC12(row) {
   const results = [];
   if (row.decided === 0) {
     results.push(check('C12a', 'Decisión registrada con política y reglas', RESULT.NOT_EXERCISED, 'Sin decisiones.'));
-    results.push(check('C12b', 'Solicitud evaluada con el mismo cliente que registra las ventas en el ERP', RESULT.NOT_EXERCISED, 'Sin decisiones.'));
+    results.push(check('C12b', 'Venta al ERP bajo la clave ERP del dueño de la solicitud (ADR-028)', RESULT.NOT_EXERCISED, 'Sin decisiones.'));
   } else {
     results.push(check('C12a', 'Decisión registrada con política y reglas', row.without_policy === 0 ? RESULT.OK : RESULT.FAIL,
       `${row.decided} decisiones; sin policy_version o decision_checks: ${row.without_policy}.`));
     const comparable = row.decided - row.without_erp_job;
     results.push(comparable === 0
-      ? check('C12b', 'Solicitud evaluada con el mismo cliente que registra las ventas en el ERP', RESULT.NOT_VERIFIABLE, 'Ninguna orden decidida tiene job de venta al ERP con el que comparar.')
-      : check('C12b', 'Solicitud evaluada con el mismo cliente que registra las ventas en el ERP', row.id_mismatch === 0 ? RESULT.OK : RESULT.FAIL,
+      ? check('C12b', 'Venta al ERP bajo la clave ERP del dueño de la solicitud (ADR-028)', RESULT.NOT_VERIFIABLE, 'Ninguna orden decidida tiene job de venta al ERP con el que comparar.')
+      : check('C12b', 'Venta al ERP bajo la clave ERP del dueño de la solicitud (ADR-028)', row.id_mismatch === 0 ? RESULT.OK : RESULT.FAIL,
         row.id_mismatch === 0
-          ? `${comparable} decisiones con el mismo id de cliente que la venta al ERP.`
-          : `${row.id_mismatch} de ${comparable} solicitudes se evaluaron con un id de cliente distinto al de su venta al ERP `
-            + '(la solicitud usa identity.users.id y la venta identity.customers.id): la decisión no usa el historial real. Defecto del id del checkout.'));
+          ? `${comparable} decisiones cuya venta al ERP está bajo la clave ERP de su dueño.`
+          : `${row.id_mismatch} de ${comparable} ventas al ERP no están bajo la clave ERP que corresponde al identity.users.id `
+            + 'de su solicitud (identity.customers.id, o users.id sin perfil): la decisión consultaría otro historial.'));
   }
   results.push(check('C12c', 'Historial consultado en el simulador ERP', RESULT.NOT_VERIFIABLE,
     'verify no consulta el simulador ERP (red interna); se comprueba de forma indirecta con C12b.'));
@@ -318,7 +318,9 @@ export function runVerify(db, { runId, manifest, exported = null }) {
       FROM d`)));
 
   checks.push(...evaluateC12(one(`/* verify:C12 */ WITH ${decided}, e AS (
-      SELECT d.id, d.customer_id::text AS app_customer,
+      -- ADR-028: la solicitud guarda users.id, y su clave ERP es el customers.id del perfil.
+      SELECT d.id, coalesce((SELECT c.id::text FROM identity.customers c WHERE c.user_id = d.customer_id),
+                            d.customer_id::text) AS app_customer,
              (SELECT j.payload->>'customerId' FROM integration.outbox_jobs j
                WHERE j.job_type = '${ERP_SALE}' AND j.aggregate_id::text = d.order_id::text LIMIT 1) AS erp_customer
         FROM d

@@ -123,7 +123,7 @@ export function planRun(profile, { decisionWaitMaxSeconds = DEFAULT_DECISION_WAI
   if (creditUsers > 0) {
     notes.push(`Crédito: los rechazos retienen su reserva ACTIVE hasta el TTL (${RESERVATION_TTL_SECONDS} s); los aprobados y pendientes la dejan CONSUMED. Ya cuentan en la cota.`);
     notes.push(`Calentamiento: ${creditUsers} × ${checkouts} compras pagadas consumen hasta ${creditUsers * checkouts * quantity} de las ${stock.warmup} unidades del SKU warmup. La elegibilidad exige venta y pago registrados en ERP.`);
-    notes.push(`Decisiones: el barrido de recuperación atiende ${SWEEP_ORDERS_PER_MINUTE} órdenes por minuto con un desfase de ~${CREDIT_DECISION_LAG_SECONDS} s; para hasta ${timeline.creditOrders} órdenes de crédito necesita ~${Math.round(timeline.sweepSeconds / 60)} min, ~${Math.round(timeline.waitAfterK6Seconds / 60)} min después de k6.`);
+    notes.push(`Decisiones: la solicitud nace en el checkout y el worker la decide en segundos (0,4 a 0,8 s medidos el 14/10/2026). El barrido de recuperación (${SWEEP_ORDERS_PER_MINUTE} órdenes por minuto, desfase ~${CREDIT_DECISION_LAG_SECONDS} s) solo atiende órdenes huérfanas: la espera estimada para ${timeline.creditOrders} órdenes de crédito (~${Math.round(timeline.waitAfterK6Seconds / 60)} min tras k6) es una cota conservadora.`);
     if (timeline.waitAfterK6Seconds > decisionWaitMaxSeconds) {
       warnings.push(`La espera de decisiones (~${timeline.waitAfterK6Seconds} s tras k6) supera el tope de ${decisionWaitMaxSeconds} s (LOAD_DECISION_WAIT_MAX_S): quedarán decisiones sin medir. Acota el crédito del perfil (creditRatio, duración o tasa) a ~${SWEEP_ORDERS_PER_MINUTE} órdenes por minuto o sube el tope.`);
     }

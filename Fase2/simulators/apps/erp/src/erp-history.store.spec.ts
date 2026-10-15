@@ -70,14 +70,16 @@ describe('ErpHistoryStore', () => {
   it('calcula el historial desde las ventas y pagos persistidos', async () => {
     const { store, query } = storeWithResponses({ rowCount: 1, rows: [{
       order_count: '2', total_amount_minor: '50000', currency: 'GTQ',
-      currencies: '1', paid_count: '2',
+      currencies: '1', paid_count: '2', overdue_unpaid_count: '0',
       period_from: new Date('2026-10-13T10:00:00.000Z'),
       period_to: new Date('2026-10-13T10:05:00.000Z'),
     }] });
-    await expect(store.getHistory('customer-1')).resolves.toEqual({
-      orderCount: 2, totalAmountMinor: 50000, currency: 'GTQ', paidCount: 2,
+    await expect(store.getHistory('customer-1', 30)).resolves.toEqual({
+      orderCount: 2, totalAmountMinor: 50000, currency: 'GTQ', paidCount: 2, overdueUnpaidCount: 0,
       periodFrom: '2026-10-13T10:00:00.000Z', periodTo: '2026-10-13T10:05:00.000Z',
     });
-    expect(query.mock.calls[0][1]).toEqual(['customer-1']);
+    // El plazo viaja como parámetro (make_interval), nunca concatenado al SQL.
+    expect(query.mock.calls[0][1]).toEqual(['customer-1', 30]);
+    expect(query.mock.calls[0][0]).toContain('make_interval(days => $2::int)');
   });
 });

@@ -3,13 +3,12 @@
 > **Estado:** decisiones de arquitectura aceptadas; escenarios de validación. Los perfiles de carga y umbrales numéricos deben medirse antes de llamarlos SLA.
 
 ## 1. Trazabilidad de requisitos
-
 | Código | Requisito / driver | Cobertura documental inicial |
 | --- | --- | --- |
-| RF1 | Ruta existente PayKlik y nueva modalidad de crédito propio | [ADR-025](./adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md), contratos iniciales en `Fase2/backend/libs/contracts/src/credit` |
-| RF2 | Elegibilidad con hechos del ERP, sin convertir ausencia de datos en una decisión arbitraria | [ADR-026](./adrs/ADR-026-acceso-historial-erp-elegibilidad.md), contratos de historial y elegibilidad |
-| RF3 | Nuevo estilo de notificaciones que conviva con Outbox y funcione a través de las réplicas API | [ADR-027 aceptado](./adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md), [DDA](./DDA-ampliacion-credito.md) |
-| AR1 | Aislar fallas del ERP/Crédito y evitar regresiones en PayKlik | [ADR-025](./adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md), [ADR-026](./adrs/ADR-026-acceso-historial-erp-elegibilidad.md) |
+| RF1 | Ruta existente PayKlik y nueva modalidad de crédito propio | [ADR-025](../adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md), contratos iniciales en `Fase2/backend/libs/contracts/src/credit` |
+| RF2 | Elegibilidad con hechos del ERP, sin convertir ausencia de datos en una decisión arbitraria | [ADR-026](../adrs/ADR-026-acceso-historial-erp-elegibilidad.md), contratos de historial y elegibilidad |
+| RF3 | Nuevo estilo de notificaciones que conviva con Outbox y funcione a través de las réplicas API | [ADR-027 aceptado](../adrs/ADR-027-estilo-event-driven-notificaciones-outbox.md), [DDA](./DDA-ampliacion-credito.md) |
+| AR1 | Aislar fallas del ERP/Crédito y evitar regresiones en PayKlik | [ADR-025](../adrs/ADR-025-modalidad-credito-doble-ruta-checkout.md), [ADR-026](../adrs/ADR-026-acceso-historial-erp-elegibilidad.md) |
 | DOC1 | Mantener decisiones, diagramas editables y casos de validación trazables | Documentación de `Fase3/docs/`; ADR aceptados y refinamientos de implementación trazables |
 
 ## 2. Escenarios propuestos de validación

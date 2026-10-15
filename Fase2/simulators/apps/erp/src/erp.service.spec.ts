@@ -5,8 +5,11 @@ import {
   type ErpPaymentEntry, type ErpSaleEntry,
 } from './erp-history.store.js';
 
-const sale = { orderId: 'order-1', amountMinor: 25000, currency: 'GTQ', occurredAt: '2026-10-11T12:00:00.000Z' };
-const payment = { orderId: 'order-1', paidAt: '2026-10-11T12:05:00.000Z' };
+// Fechas relativas a "ahora": la mora depende del vencimiento (venta + plazo).
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
+const sale = { orderId: 'order-1', amountMinor: 25000, currency: 'GTQ', occurredAt: daysAgo(2) };
+const payment = { orderId: 'order-1', paidAt: daysAgo(1) };
 
 function serviceWithStore(): ErpService {
   const sales = new Map<string, ErpSaleEntry>();
@@ -38,11 +41,15 @@ function serviceWithStore(): ErpService {
       payments.set(entry.orderId, entry);
       return { duplicate: false };
     },
-    async getHistory(customerId: string) {
+    async getHistory(customerId: string, creditTermDays: number) {
       const items = [...sales.values()].filter((entry) => entry.customerId === customerId);
       if (!items.length) return null;
       const paid = items.filter((entry) => payments.has(entry.orderId));
+      // Igual que la consulta SQL: impaga solo si ya venció (venta + plazo) y no tiene pago.
+      const overdueUnpaid = items.filter((entry) => !payments.has(entry.orderId)
+        && Date.parse(entry.occurredAt) + creditTermDays * DAY_MS < Date.now());
       return {
+        overdueUnpaidCount: overdueUnpaid.length,
         orderCount: items.length,
         totalAmountMinor: items.reduce((sum, entry) => sum + entry.amountMinor, 0),
         currency: items[0].currency,
@@ -63,7 +70,50 @@ describe('ErpService - historial crediticio persistente', () => {
     await expect(service.recordCustomerSale('customer-new', sale, key)).resolves.toMatchObject({ duplicate: true });
     const history = await service.getCustomerCreditHistory('customer-new');
     expect(history.purchases.orderCount).toBe(1);
-    expect(history.payments.unpaidCount).toBe(1);
+    // La venta es de hace 2 días: aún no vence, no cuenta como impaga.
+    expect(history.payments.unpaidCount).toBe(0);
+  });
+
+  describe('impaga solo si está vencida (SGO3-14, H-21)', () => {
+    async function historyWith(occurredDaysAgo: number, paid: boolean) {
+      const service = serviceWithStore();
+      const entry = { ...sale, occurredAt: daysAgo(occurredDaysAgo) };
+      await service.recordCustomerSale('customer-due', entry, 'erp-sale:order-1:customer-due');
+      if (paid) {
+        await service.recordCustomerPayment('customer-due', payment, 'erp-payment:order-1:customer-due');
+      }
+      return (await service.getCustomerCreditHistory('customer-due')).payments;
+    }
+
+    it('una venta no vencida y sin pago no cuenta como impaga', async () => {
+      expect(await historyWith(2, false)).toMatchObject({ dueCount: 1, unpaidCount: 0 });
+    });
+
+    it('una venta vencida y sin pago cuenta como impaga', async () => {
+      expect(await historyWith(40, false)).toMatchObject({ dueCount: 1, unpaidCount: 1 });
+    });
+
+    it('una venta vencida y pagada no cuenta como impaga', async () => {
+      expect(await historyWith(40, true)).toMatchObject({ dueCount: 1, paidOnTimeCount: 1, unpaidCount: 0 });
+    });
+
+    it('la venta de la compra en evaluación no cambia la mora: da igual si llega antes o después', async () => {
+      const service = serviceWithStore();
+      for (const [index, days] of [40, 35].entries()) {
+        const orderId = `order-paid-${index}`;
+        await service.recordCustomerSale('customer-order', { ...sale, orderId, occurredAt: daysAgo(days) }, `erp-sale:${orderId}:customer-order`);
+        await service.recordCustomerPayment('customer-order', { orderId, paidAt: daysAgo(days - 1) }, `erp-payment:${orderId}:customer-order`);
+      }
+      // Evaluación antes de que el worker entregue la venta de la compra actual.
+      const before = (await service.getCustomerCreditHistory('customer-order')).payments;
+      await service.recordCustomerSale('customer-order', { ...sale, orderId: 'order-current', occurredAt: daysAgo(0) }, 'erp-sale:order-current:customer-order');
+      // Evaluación después de que la venta ya llegó al ERP.
+      const after = (await service.getCustomerCreditHistory('customer-order')).payments;
+
+      expect(before.unpaidCount).toBe(0);
+      expect(after.unpaidCount).toBe(0);
+      expect(after.dueCount).toBe(before.dueCount + 1);
+    });
   });
 
   it('falla primero y permite que el Outbox entregue después', async () => {

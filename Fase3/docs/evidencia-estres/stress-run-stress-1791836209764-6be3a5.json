@@ -1,0 +1,208 @@
+{
+  "STRESS-01": {
+    "scenario": "STRESS-01",
+    "description": "Rampa de Concurrencia de Checkout",
+    "totalRequests": 1960,
+    "successfulRequests": 0,
+    "errorRequests": 1960,
+    "successRate": "0.00%",
+    "baselineLatencyMs": 11,
+    "recoveryLatencyMs": 12,
+    "recoveryTimeSec": 5,
+    "recoveredToBaseline": true,
+    "percentiles": {
+      "p50": 225,
+      "p90": 607,
+      "p95": 792,
+      "p99": 968,
+      "min": 24,
+      "max": 1097,
+      "avg": 298
+    },
+    "stages": [
+      {
+        "stage": "Nivel 1 (Normal 20 c/s)",
+        "p50": 100,
+        "p90": 403,
+        "p95": 470,
+        "p99": 511,
+        "min": 24,
+        "max": 520,
+        "avg": 143
+      },
+      {
+        "stage": "Nivel 2 (Sobrecarga 60 c/s)",
+        "p50": 143,
+        "p90": 254,
+        "p95": 286,
+        "p99": 349,
+        "min": 39,
+        "max": 388,
+        "avg": 155
+      },
+      {
+        "stage": "Nivel 3 (Estrés Alto 120 c/s)",
+        "p50": 294,
+        "p90": 864,
+        "p95": 941,
+        "p99": 989,
+        "min": 111,
+        "max": 1042,
+        "avg": 386
+      },
+      {
+        "stage": "Nivel 4 (Estrés Extremo 200 c/s)",
+        "p50": 298,
+        "p90": 670,
+        "p95": 794,
+        "p99": 918,
+        "min": 122,
+        "max": 1097,
+        "avg": 369
+      }
+    ],
+    "dbConnections": {
+      "initial": {
+        "total_conns": "4",
+        "active_conns": "1",
+        "idle_conns": "3",
+        "waiting_conns": "3"
+      },
+      "final": {
+        "total_conns": "10",
+        "active_conns": "1",
+        "idle_conns": "9",
+        "waiting_conns": "9"
+      }
+    },
+    "audit": {
+      "integrityOk": true,
+      "duplicateOrders": 0,
+      "duplicateCredits": 0,
+      "orphanObligations": 0
+    }
+  },
+  "STRESS-02": {
+    "scenario": "STRESS-02",
+    "description": "Pico Abrupto (Spike/Burst Test)",
+    "spikeVolume": 300,
+    "burstDurationMs": 3121,
+    "throughputReqSec": 96,
+    "success": 143,
+    "rejectedControlled": 0,
+    "errors": 157,
+    "percentiles": {
+      "p50": 2701,
+      "p90": 2781,
+      "p95": 2800,
+      "p99": 2826,
+      "min": 1401,
+      "max": 2840,
+      "avg": 2694
+    },
+    "baselineLatencyMs": 7,
+    "recoveryTimeSec": 1,
+    "recoveredToBaseline": true,
+    "audit": {
+      "integrityOk": true,
+      "duplicateOrders": 0,
+      "duplicateCredits": 0,
+      "orphanObligations": 0
+    }
+  },
+  "STRESS-03": {
+    "scenario": "STRESS-03",
+    "description": "Sobrecarga Sostenida y Contrapresión",
+    "durationSec": 25,
+    "concurrency": 60,
+    "totalRequests": 5040,
+    "throughputAvg": 202,
+    "okCount": 0,
+    "rateLimited": 0,
+    "errorCount": 5040,
+    "peakDbStats": {
+      "total_conns": "22",
+      "active_conns": "1",
+      "idle_conns": "21",
+      "waiting_conns": "21"
+    },
+    "finalDbStats": {
+      "total_conns": "2",
+      "active_conns": "1",
+      "idle_conns": "1",
+      "waiting_conns": "1"
+    },
+    "percentiles": {
+      "p50": 104,
+      "p90": 181,
+      "p95": 226,
+      "p99": 748,
+      "min": 28,
+      "max": 1010,
+      "avg": 119
+    },
+    "baselineLatencyMs": 42,
+    "recoveryLatencyMs": 8,
+    "recoveredToBaseline": true,
+    "audit": {
+      "integrityOk": true,
+      "duplicateOrders": 0,
+      "duplicateCredits": 0,
+      "orphanObligations": 0
+    }
+  },
+  "STRESS-04": {
+    "scenario": "STRESS-04",
+    "description": "Sobrecarga de Evaluación ERP Lento y Aislamiento",
+    "durationMs": 2718,
+    "credit": {
+      "total": 80,
+      "unavailableDegraded": 0,
+      "ok": 0,
+      "percentiles": {
+        "p50": 2458,
+        "p90": 2510,
+        "p95": 2603,
+        "p99": 2644,
+        "min": 779,
+        "max": 2644,
+        "avg": 2331
+      }
+    },
+    "payklikTraditional": {
+      "total": 40,
+      "ok": 40,
+      "percentiles": {
+        "p50": 1368,
+        "p90": 1777,
+        "p95": 1781,
+        "p99": 1862,
+        "min": 1129,
+        "max": 1862,
+        "avg": 1417
+      },
+      "isolationPreserved": false
+    },
+    "audit": {
+      "integrityOk": true,
+      "duplicateOrders": 0,
+      "duplicateCredits": 0,
+      "orphanObligations": 0
+    }
+  },
+  "STRESS-05": {
+    "scenario": "STRESS-05",
+    "description": "Sobrecarga de Notificaciones en Outbox y Drenaje",
+    "jobsInjected": 250,
+    "peakPendingJobs": 555,
+    "drainedSuccessfully": false,
+    "totalDrainSeconds": 0,
+    "drainRateJobsPerSec": 0,
+    "audit": {
+      "integrityOk": true,
+      "duplicateOrders": 0,
+      "duplicateCredits": 0,
+      "orphanObligations": 0
+    }
+  }
+}
