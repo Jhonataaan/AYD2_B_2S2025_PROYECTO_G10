@@ -7,7 +7,7 @@
 
 ## 1. Alcance y principios
 
-La Fase 3 extiende la solución de Fase 2 con una modalidad de crédito propio y un estilo arquitectónico nuevo para notificaciones, manteniendo la compatibilidad con los módulos existentes.
+La Fase 3 extiende la solución de Fase 2 con una modalidad de crédito propio y un estilo arquitectónico nuevo para notificaciones, manteniendo la compatibilidad con los módulos ex
 
 1. **Ampliación in situ:** el código de aplicación continúa en el monorepo y backend existentes de `Fase2`; `Fase3/docs` contiene la documentación de esta fase.
 2. **Convivencia con PayKlik:** la ruta de pago existente debe continuar operando. La integración de crédito no debe cambiar el contrato de PayKlik sin una decisión explícita y pruebas de regresión.
